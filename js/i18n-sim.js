@@ -2,7 +2,7 @@
 I18N.extend({
   ru: {
     "s.close": "Закрыть", "s.limit": "Ограничение, км/ч", "s.apply": "Применить", "s.per": "перегон {a} — {b}",
-    "s.dspT": "ДСП станции {s}: прилегающие перегоны", "s.hint2": "Двойной щелчок по поезду открывает экран машиниста, по рабочему месту ДСП на станции — прилегающие перегоны. Ограничение скорости перегона меняется в панели блок-участка.",
+    "s.dspT": "АРМ ДСП станции {s}", "s.hint2": "Двойной щелчок по поезду открывает экран машиниста, по рабочему месту ДСП на станции — прилегающие перегоны. Ограничение скорости перегона меняется в панели блок-участка.",
     "s.toSt": "До станции", "s.eta": "Прибытие", "s.min": "через {m} мин", "s.dir": "Движение", "s.appr": "приближается", "s.depart": "удаляется",
     "s.sidings": "Боковые пути", "s.cabT": "Экран машиниста: поезд № {n}", "r.lim": "Ограничение скорости",
     "v.limAlsn": "без радиоканала АЛСН допускает не более 160 км/ч", "v.limW": "белый огонь: не более 40 км/ч",
@@ -62,7 +62,7 @@ I18N.extend({
   },
   uz: {
     "s.close": "Yopish", "s.limit": "Cheklov, km/soat", "s.apply": "Qo'llash", "s.per": "{a} — {b} peregoni",
-    "s.dspT": "{s} stansiyasi navbatchisi: qo'shni peregonlar", "s.hint2": "Poyezdni ikki marta bossangiz mashinist ekrani, stansiyadagi navbatchi ish joyini ikki marta bossangiz qo'shni peregonlar ochiladi. Peregon tezlik cheklovi blok-uchastka panelida o'zgartiriladi.",
+    "s.dspT": "{s} stansiyasi АРМ ДСП", "s.hint2": "Poyezdni ikki marta bossangiz mashinist ekrani, stansiyadagi navbatchi ish joyini ikki marta bossangiz qo'shni peregonlar ochiladi. Peregon tezlik cheklovi blok-uchastka panelida o'zgartiriladi.",
     "s.toSt": "Stansiyagacha", "s.eta": "Yetib kelish", "s.min": "{m} daqiqadan keyin", "s.dir": "Harakat", "s.appr": "yaqinlashmoqda", "s.depart": "uzoqlashmoqda",
     "s.sidings": "Yon yo'llar", "s.cabT": "Mashinist ekrani: {n}-poyezd", "r.lim": "Tezlik cheklovi",
     "v.limAlsn": "radiokanalsiz ALSN 160 km/soatdan oshirmaydi", "v.limW": "oq chiroq: 40 km/soatdan oshmaydi",
@@ -122,7 +122,7 @@ I18N.extend({
   },
   en: {
     "s.close": "Close", "s.limit": "Limit, km/h", "s.apply": "Apply", "s.per": "{a} – {b} section",
-    "s.dspT": "{s} station dispatcher: adjacent sections", "s.hint2": "Double-click a train to open the driver's screen, or the dispatcher's desk at a station to see the adjacent sections. Change a section's speed limit in the block section panel.",
+    "s.dspT": "{s} station dispatcher workstation (АРМ ДСП)", "s.hint2": "Double-click a train to open the driver's screen, or the dispatcher's desk at a station to see the adjacent sections. Change a section's speed limit in the block section panel.",
     "s.toSt": "To station", "s.eta": "Arrives", "s.min": "in {m} min", "s.dir": "Movement", "s.appr": "approaching", "s.depart": "leaving",
     "s.sidings": "Sidings", "s.cabT": "Driver's screen: train {n}", "r.lim": "Speed limit",
     "v.limAlsn": "without radio, ALSN allows at most 160 km/h", "v.limW": "white lamp: at most 40 km/h",
@@ -179,5 +179,65 @@ I18N.extend({
     "log.dep": "Train {t} ({k}) left {s}", "log.arr": "Train {t} arrived at {s}", "log.end": "Train {t} passed the end of the section at {s}",
     "log.hoN": "Train {t}: handover {a} → {b}", "log.linkN": "Train {t} → {bs}: link established", "log.noRadioN": "Train {t}: no radio link, running on ALSN (km {km})",
     "log.start2": "Section {a} – {b}: {km} km, {s} stops, {n} base stations, RBC at {r}"
+  }
+});
+/* signals per ПТЭ, level crossings, АРМ ДСП */
+I18N.extend({
+  ru: {
+    "r.sigKind": "Тип", "v.sig_entry": "входной", "v.sig_exit": "выходной", "v.sig_block": "проходной (автоблокировка)", "v.closedDsp": "закрыт ДСП",
+    "a.sigClose": "Закрыть сигнал", "a.sigOpen": "Открыть сигнал",
+    "s.xing": "Переезд", "o.xing": "Переезд {x}", "r.xState": "Состояние", "v.x_open": "открыт", "v.x_warn": "извещение: переездные светофоры мигают", "v.x_lower": "шлагбаумы опускаются", "v.x_closed": "закрыт, УЗП подняты",
+    "r.xNote": "Участок извещения", "v.xNote": "{m} м = {s} с при {v} км/ч", "r.xTrains": "Поезда на извещении", "r.xBarrier": "Заградительные светофоры", "v.zsOn": "горят красным", "v.zsOff": "не горят",
+    "r.xEquip": "Оборудование", "v.xEquip": "АПС, автошлагбаумы, УЗП, переездные и заградительные светофоры, знаки «С» за 1 км",
+    "a.xClose": "Закрыть переезд", "a.xOpen": "Открыть переезд", "a.xObst": "Включить заграждение", "a.xClear": "Снять заграждение",
+    "log.xClose": "Переезд {x}: извещение, переезд закрывается", "log.xOpen": "Переезд {x} открыт", "log.xMan": "ДСП закрыл переезд {x}", "log.xObst": "Переезд {x}: включены заградительные светофоры", "log.xClear": "Переезд {x}: заграждение снято",
+    "log.sigClose": "ДСП станции {s} закрыл светофор {n}", "log.sigOpen": "ДСП станции {s} открыл светофор {n}",
+    "arm.views": "Вид экрана", "arm.station": "Станция {s}", "arm.per": "Перегон {a} — {b}", "arm.noPer": "Нет перегона", "arm.day": "День", "arm.night": "Ночь",
+    "arm.cancel": "Открыть закрытые светофоры", "arm.tabTr": "Поезда", "arm.tabSig": "Светофоры", "arm.tabX": "Переезды", "arm.tabPow": "Электропитание и связь",
+    "arm.hint": "Нажмите на входной или выходной светофор, чтобы закрыть или открыть его. Нажмите на номер поезда, чтобы открыть экран машиниста. Красный — участок занят, белый — маршрут установлен.",
+    "arm.even": "чётное направление", "arm.odd": "нечётное направление", "arm.platform": "пассажирская платформа",
+    "arm.xNotice": "Извещение", "arm.xOpenL": "Открыт", "arm.xClosedL": "Закрыт", "arm.lineEnd": "конец участка", "arm.xBar": "Заграждение", "arm.open": "Открыть", "arm.close": "Закрыть", "arm.obst": "Заградить", "arm.clear": "Снять",
+    "arm.send": "отправление", "arm.recv": "приём", "arm.busy": "занят", "arm.free": "свободен", "arm.busyN": "занято блок-участков: {n}", "arm.ctl": "Контроль перегона",
+    "arm.ws": "АРМ ДСП", "arm.server": "Сервер МПЦ", "arm.thSig": "Светофор", "arm.thKind": "Тип", "arm.thState": "Управление", "arm.auto": "автоматически", "arm.yy": "два жёлтых",
+    "arm.noX": "На прилегающих перегонах переездов нет.", "arm.f1": "Фидер 1", "arm.f2": "Фидер 2", "arm.ups": "УБП", "arm.dga": "ДГА", "arm.on": "под нагрузкой", "arm.reserve": "в резерве", "arm.mains": "от сети", "arm.stopped": "останов",
+    "arm.off": "выключено", "arm.rbcOk": "связь с RBC", "arm.linkOk": "на связи", "arm.falseCode": "ложный код"
+  },
+  uz: {
+    "r.sigKind": "Turi", "v.sig_entry": "kirish", "v.sig_exit": "chiqish", "v.sig_block": "o'tish (avtoblokirovka)", "v.closedDsp": "ДСП yopgan",
+    "a.sigClose": "Signalni yopish", "a.sigOpen": "Signalni ochish",
+    "s.xing": "Pereyezd", "o.xing": "Pereyezd {x}", "r.xState": "Holati", "v.x_open": "ochiq", "v.x_warn": "izveshcheniye: pereyezd svetoforlari miltillaydi", "v.x_lower": "shlagbaumlar tushmoqda", "v.x_closed": "yopiq, УЗП ko'tarilgan",
+    "r.xNote": "Izveshcheniye uchastkasi", "v.xNote": "{m} m = {v} km/soatda {s} s", "r.xTrains": "Izveshcheniyedagi poyezdlar", "r.xBarrier": "Zagraditelniy svetoforlar", "v.zsOn": "qizil yonmoqda", "v.zsOff": "yonmaydi",
+    "r.xEquip": "Jihozlar", "v.xEquip": "АПС, avtoshlagbaumlar, УЗП, pereyezd va zagraditelniy svetoforlar, 1 km oldin «С» belgilari",
+    "a.xClose": "Pereyezdni yopish", "a.xOpen": "Pereyezdni ochish", "a.xObst": "Zagrajdeniyeni yoqish", "a.xClear": "Zagrajdeniyeni olib tashlash",
+    "log.xClose": "Pereyezd {x}: izveshcheniye, pereyezd yopilmoqda", "log.xOpen": "Pereyezd {x} ochildi", "log.xMan": "ДСП pereyezd {x} ni yopdi", "log.xObst": "Pereyezd {x}: zagraditelniy svetoforlar yoqildi", "log.xClear": "Pereyezd {x}: zagrajdeniye olib tashlandi",
+    "log.sigClose": "{s} stansiyasi ДСП {n} svetoforini yopdi", "log.sigOpen": "{s} stansiyasi ДСП {n} svetoforini ochdi",
+    "arm.views": "Ekran ko'rinishi", "arm.station": "{s} stansiyasi", "arm.per": "{a} — {b} peregoni", "arm.noPer": "Peregon yo'q", "arm.day": "Kunduz", "arm.night": "Tun",
+    "arm.cancel": "Yopilgan svetoforlarni ochish", "arm.tabTr": "Poyezdlar", "arm.tabSig": "Svetoforlar", "arm.tabX": "Pereyezdlar", "arm.tabPow": "Elektr ta'minoti va aloqa",
+    "arm.hint": "Kirish yoki chiqish svetoforini bosib yoping yoki oching. Poyezd raqamini bossangiz mashinist ekrani ochiladi. Qizil — uchastka band, oq — marshrut o'rnatilgan.",
+    "arm.even": "juft yo'nalish", "arm.odd": "toq yo'nalish", "arm.platform": "yo'lovchi platformasi",
+    "arm.xNotice": "Izveshcheniye", "arm.xOpenL": "Ochiq", "arm.xClosedL": "Yopiq", "arm.lineEnd": "uchastka oxiri", "arm.xBar": "Zagrajdeniye", "arm.open": "Ochish", "arm.close": "Yopish", "arm.obst": "Zagradit", "arm.clear": "Olib tashlash",
+    "arm.send": "jo'natish", "arm.recv": "qabul", "arm.busy": "band", "arm.free": "bo'sh", "arm.busyN": "band blok-uchastkalar: {n}", "arm.ctl": "Peregon nazorati",
+    "arm.ws": "АРМ ДСП", "arm.server": "МПЦ serveri", "arm.thSig": "Svetofor", "arm.thKind": "Turi", "arm.thState": "Boshqaruv", "arm.auto": "avtomatik", "arm.yy": "ikki sariq",
+    "arm.noX": "Qo'shni peregonlarda pereyezd yo'q.", "arm.f1": "Fider 1", "arm.f2": "Fider 2", "arm.ups": "УБП", "arm.dga": "ДГА", "arm.on": "yuklamada", "arm.reserve": "zaxirada", "arm.mains": "tarmoqdan", "arm.stopped": "to'xtatilgan",
+    "arm.off": "o'chiq", "arm.rbcOk": "RBC bilan aloqa", "arm.linkOk": "aloqada", "arm.falseCode": "yolg'on kod"
+  },
+  en: {
+    "r.sigKind": "Type", "v.sig_entry": "entry", "v.sig_exit": "exit", "v.sig_block": "block (automatic block)", "v.closedDsp": "closed by the dispatcher",
+    "a.sigClose": "Close signal", "a.sigOpen": "Open signal",
+    "s.xing": "Level crossing", "o.xing": "Level crossing {x}", "r.xState": "State", "v.x_open": "open", "v.x_warn": "warning: crossing lights flashing", "v.x_lower": "barriers lowering", "v.x_closed": "closed, barrier plates raised",
+    "r.xNote": "Warning section", "v.xNote": "{m} m = {s} s at {v} km/h", "r.xTrains": "Trains in the warning section", "r.xBarrier": "Barrier signals", "v.zsOn": "showing red", "v.zsOff": "dark",
+    "r.xEquip": "Equipment", "v.xEquip": "automatic crossing signalling, automatic barriers, barrier plates, crossing and barrier signals, \"С\" whistle signs 1 km out",
+    "a.xClose": "Close crossing", "a.xOpen": "Open crossing", "a.xObst": "Switch on barrier signals", "a.xClear": "Switch off barrier signals",
+    "log.xClose": "Level crossing {x}: warning, crossing closing", "log.xOpen": "Level crossing {x} open", "log.xMan": "Dispatcher closed level crossing {x}", "log.xObst": "Level crossing {x}: barrier signals on", "log.xClear": "Level crossing {x}: barrier signals off",
+    "log.sigClose": "{s} dispatcher closed signal {n}", "log.sigOpen": "{s} dispatcher opened signal {n}",
+    "arm.views": "Screen view", "arm.station": "{s} station", "arm.per": "{a} – {b} stretch", "arm.noPer": "No stretch", "arm.day": "Day", "arm.night": "Night",
+    "arm.cancel": "Open closed signals", "arm.tabTr": "Trains", "arm.tabSig": "Signals", "arm.tabX": "Level crossings", "arm.tabPow": "Power and links",
+    "arm.hint": "Click an entry or exit signal to close or open it. Click a train number to open the driver's screen. Red means the section is occupied, white means a route is set.",
+    "arm.even": "even direction", "arm.odd": "odd direction", "arm.platform": "passenger platform",
+    "arm.xNotice": "Warning", "arm.xOpenL": "Open", "arm.xClosedL": "Closed", "arm.lineEnd": "end of section", "arm.xBar": "Barrier signals", "arm.open": "Open", "arm.close": "Close", "arm.obst": "Block", "arm.clear": "Clear",
+    "arm.send": "departure", "arm.recv": "arrival", "arm.busy": "occupied", "arm.free": "clear", "arm.busyN": "occupied block sections: {n}", "arm.ctl": "Stretch check",
+    "arm.ws": "Dispatcher desk", "arm.server": "Interlocking server", "arm.thSig": "Signal", "arm.thKind": "Type", "arm.thState": "Control", "arm.auto": "automatic", "arm.yy": "two yellow",
+    "arm.noX": "No level crossings on the adjacent stretches.", "arm.f1": "Feeder 1", "arm.f2": "Feeder 2", "arm.ups": "UPS", "arm.dga": "Diesel generator", "arm.on": "on load", "arm.reserve": "standby", "arm.mains": "on mains", "arm.stopped": "stopped",
+    "arm.off": "off", "arm.rbcOk": "linked to RBC", "arm.linkOk": "online", "arm.falseCode": "false code"
   }
 });
