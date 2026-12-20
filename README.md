@@ -1,8 +1,12 @@
 # alsn-radio-double-track-sim
 
-Interactive 2D simulation of a double-track railway section: trackside sensors at KPTSh-5/7 send ALSN codes over a fibre ring to the RBC, while trains keep two-way radio with base stations on both sides of the line, with handover and base-station failure. Two static pages, no build: `index.html` (schematic section) and `map.html` (Tashkent – Jizzakh on OpenRailwayMap).
+Interactive 2D simulation of a double-track railway section: trackside sensors at KPTSh-5/7 send ALSN codes over a fibre ring to the RBC, while trains keep two-way radio with base stations on both sides of the line, with handover and base-station failure. Three static pages, no build:
 
-Both pages work the same way in three languages: Russian, Uzbek (Latin) and English. Switch with the Ру / O'z / En buttons in the header; the choice is remembered in the browser and shared by both pages. Station names on the map follow the language when OpenStreetMap has them (`name:ru`, `name:uz`, `name:en`).
+- `index.html`: short schematic section.
+- `line.html`: the long Tashkent – Jizzakh section (about 230 km, 16 stations) on our own diagram, no map tiles. Click a station to open it; click any train, base station, fibre cable, sensor (KPTSh-5/7), block, signal or the RBC to see how it works and what it is connected to. Base stations, fibre cables and sensors can be switched off, damaged or made to send a false code, to see how trains and the RBC react.
+- `map.html`: the same model on OpenRailwayMap.
+
+All pages work the same way in three languages: Russian, Uzbek (Latin) and English. Switch with the Ру / O'z / En buttons in the header; the choice is remembered in the browser and shared by all pages. Station names on the map follow the language when OpenStreetMap has them (`name:ru`, `name:uz`, `name:en`).
 
 ## What it shows
 

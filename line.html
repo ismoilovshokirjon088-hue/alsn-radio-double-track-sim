@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ташкент — Джизак: АЛСН, БС, ВОЛС и RBC на схеме участка</title>
+<meta name="description" content="Интерактивная схема двухпутного участка Ташкент — Джизак: поезда с кодами АЛСН, КПТШ-5/7 с датчиками, кольцо ВОЛС, БС по обе стороны пути и RBC. Каждый объект показывает своё состояние и подключение.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#111827;--mute:#5b6475;--zone:#eef2ff;--line:#d5dbeb;--cob:#1240e0;--fib:#1f6fd1;--rad:#c55a11;--ok:#2f7d32;--warn:#b26b00;--bad:#c00000}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--cob);color:#fff;padding:12px 20px}
+.hd{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;max-width:1440px;margin:0 auto}
+header h1{font:600 clamp(20px,2.8vw,30px)/1.15 "Space Grotesk",Inter,sans-serif;margin:0}
+header p{margin:4px auto 0;max-width:1440px;color:#dfe6ff;font-size:15px}
+header a{color:#fff}
+.langs{display:flex;border:1px solid rgba(255,255,255,.6);border-radius:6px;overflow:hidden}
+.langs button{font:600 15px Inter,sans-serif;min-height:40px;min-width:48px;padding:0 10px;border:0;background:transparent;color:#fff;cursor:pointer}
+.langs button[aria-pressed=true]{background:#fff;color:var(--cob)}
+main{max-width:1440px;margin:0 auto;padding:12px 16px 32px}
+h2{font:600 19px/1.2 "Space Grotesk",Inter,sans-serif;margin:8px 0}
+.box{border:1px solid var(--line);border-radius:6px;background:#fff}
+#ov{display:block;width:100%;height:auto;cursor:pointer}
+#ov text{font:11.5px Inter,sans-serif;fill:var(--ink)}
+#ov .stn text{cursor:pointer}#ov .stn:hover text,#ov .stn:focus text{fill:var(--cob);font-weight:600}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:end;margin:12px 0}
+.ctl label{display:grid;gap:2px;font-size:14px;color:var(--mute)}
+.ctl output{color:var(--ink);font-weight:600}
+input[type=range]{width:140px;height:32px;accent-color:var(--cob)}
+select,button.b{font:600 16px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+button.main{background:var(--cob);border-color:var(--cob);color:#fff}
+:focus-visible{outline:3px solid var(--cob);outline-offset:2px}
+.work{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px;align-items:start}
+@media(max-width:1000px){.work{grid-template-columns:minmax(0,1fr)}}
+.dbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:6px 10px;border-bottom:1px solid var(--line)}
+.dbar .grp{display:flex;gap:6px;align-items:center}
+.dbar button{min-height:40px;min-width:44px}
+#win{color:var(--mute);font-variant-numeric:tabular-nums;font-size:14px}
+#det{display:block;width:100%;height:auto;touch-action:none;cursor:grab;user-select:none}
+#det.drag{cursor:grabbing}
+#det text{font:11px Inter,sans-serif;fill:var(--ink)}
+#det [data-o]{cursor:pointer}
+#det .lab{font-size:10px;fill:var(--mute)}
+#det .stname{font:600 13px Inter,sans-serif}
+#det .sel{filter:drop-shadow(0 0 3px #1240e0)}
+aside.box{padding:12px 14px;position:sticky;top:8px}
+aside h3{font:600 18px/1.25 "Space Grotesk",Inter,sans-serif;margin:0 0 2px}
+aside .sub{color:var(--mute);font-size:14px;margin:0 0 8px}
+aside dl{margin:0;display:grid;grid-template-columns:minmax(0,46%) minmax(0,1fr);gap:4px 10px;font-size:14px}
+aside dt{color:var(--mute)}aside dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+aside .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+aside .acts button{min-height:40px;font-size:15px}
+.lnk{font:inherit;font-weight:600;color:var(--cob);background:none;border:0;padding:0 2px;margin:0;text-decoration:underline;cursor:pointer;min-height:24px}
+.good{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.lamp{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-inline-end:6px}
+.kpi{display:flex;flex-wrap:wrap;gap:6px 22px;margin:4px 0 10px}
+.kpi b{font:600 22px/1.1 "Space Grotesk",Inter,sans-serif;display:block}.kpi span{font-size:13px;color:var(--mute)}
+.cols{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;margin-top:14px}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:start;white-space:nowrap}
+th{color:var(--mute);font-weight:600}
+tbody tr{cursor:pointer}tbody tr.on{background:var(--zone)}
+ol{margin:0;padding:0;list-style:none;max-height:340px;overflow:auto;font-size:14px;border-top:1px solid var(--line)}
+ol li{padding:5px 2px;border-bottom:1px solid var(--line)}ol time{color:var(--mute);margin-inline-end:8px;font-variant-numeric:tabular-nums}
+.note{font-size:14px;color:var(--mute);margin:6px 0}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+<div class="hd"><h1 data-i18n="ln.title">Ташкент — Джизак: АЛСН, БС, ВОЛС и RBC на схеме участка</h1><div class="langs" role="group" aria-label="Язык / Til / Language"><button data-lang="ru">Ру</button><button data-lang="uz">O'z</button><button data-lang="en">En</button></div></div>
+<p><span data-i18n="ln.lead">Двухпутный участок длиной около 230 км.</span> <a href="index.html" data-i18n="ln.toIndex">Короткая схема</a> · <a href="map.html" data-i18n="ln.toMap">Карта OpenRailwayMap</a></p>
+</header>
+<main>
+<section class="box" style="padding:4px 10px 0">
+  <h2 data-i18n="ln.overview">Весь участок</h2>
+  <svg id="ov" viewBox="0 0 1200 150" role="img" data-i18n-attr="aria-label:ln.ovAria" aria-label=""></svg>
+</section>
+
+<div class="ctl">
+  <button class="b main" id="play">Пауза</button>
+  <button class="b" id="reset" data-i18n="ctl.reset">Сброс</button>
+  <button class="b" id="repair" data-i18n="ln.repair">Устранить все неисправности</button>
+  <label><span data-i18n="ln.goto">Станция</span> <select id="stSel"></select></label>
+  <label><span data-i18n="ctl.speed">Скорость, км/ч</span> <output id="vO"></output><input type="range" id="v" min="60" max="250" step="10" value="160"></label>
+  <label><span data-i18n="ctl.trains">Поездов в каждую сторону</span> <output id="nO"></output><input type="range" id="n" min="2" max="12" step="1" value="6"></label>
+  <label><span data-i18n="ctl.isd">Шаг БС, км</span> <output id="isdO"></output><input type="range" id="isd" min="4" max="12" step="0.5" value="7"></label>
+  <label><span data-i18n="ctl.radius">Радиус БС, км</span> <output id="rO"></output><input type="range" id="r" min="3" max="10" step="0.5" value="5"></label>
+  <label><span data-i18n="ctl.accel">Ускорение</span> <select id="k"><option value="10">×10</option><option value="60" selected>×60</option><option value="300">×300</option></select></label>
+</div>
+
+<div class="work">
+  <section class="box">
+    <div class="dbar">
+      <h2 data-i18n="ln.detail" style="margin:0">Участок крупно</h2>
+      <span id="win"></span>
+      <div class="grp">
+        <button class="b" id="pl" data-i18n-attr="aria-label:ln.left;title:ln.left">◀</button>
+        <button class="b" id="zo" data-i18n-attr="aria-label:ln.zout;title:ln.zout">−</button>
+        <button class="b" id="zi" data-i18n-attr="aria-label:ln.zin;title:ln.zin">+</button>
+        <button class="b" id="pr" data-i18n-attr="aria-label:ln.right;title:ln.right">▶</button>
+      </div>
+    </div>
+    <svg id="det" viewBox="0 0 1200 492" tabindex="0" role="img" data-i18n-attr="aria-label:ln.detAria" aria-label="">
+      <defs>
+        <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#c00000" stroke-width="2"/></pattern>
+      </defs>
+      <g id="gS"></g><g id="gD"></g><g id="gL" pointer-events="none"></g><g id="gT"></g><g id="gH" pointer-events="none"></g><g id="gE"></g>
+    </svg>
+  </section>
+  <aside class="box" id="panel" aria-live="polite">
+    <h2 data-i18n="ln.panel">Состояние объекта</h2>
+    <div id="pbody"><p class="note" data-i18n="ln.empty">Нажмите на любой объект.</p></div>
+  </aside>
+</div>
+<p class="note" data-i18n="ln.hint"></p>
+
+<div class="cols">
+  <section>
+    <h2 data-i18n="h.dsp">АРМ ДСП: поезда</h2>
+    <div class="kpi" id="kpi"></div>
+    <div class="scroll"><table><thead><tr><th data-i18n="th.train">Поезд</th><th data-i18n="th.track">Путь</th><th data-i18n="th.km">Км</th><th data-i18n="th.stretch">Перегон</th><th data-i18n="th.kmh">км/ч</th><th data-i18n="th.alsn">АЛСН</th><th data-i18n="th.radio">Радио</th><th data-i18n="th.bs">БС</th><th data-i18n="th.channel">Канал</th></tr></thead><tbody id="tb"></tbody></table></div>
+  </section>
+  <section>
+    <h2 data-i18n="h.log">Журнал RBC</h2>
+    <ol id="log"></ol>
+  </section>
+</div>
+</main>
+<script src="js/i18n.js"></script>
+<script src="js/i18n-line.js"></script>
+<script>
+{
+"use strict";
+/* ---------- section data ----------
+   Stations: suburban timetable Toshkent-Janubiy – Xovos (wikiroutes route 47864) and the Tashkent – Jizzakh long-distance trains.
+   Kilometres are illustrative, not official chainage. */
+const ST = [
+  { k: 0, ru: "Ташкент-Южный", uz: "Toshkent-Janubiy", en: "Tashkent-Yuzhny", y: 3 },
+  { k: 12, ru: "Уртааул", uz: "O'rtaovul", en: "Urtaaul", y: 1 },
+  { k: 19, ru: "Узбекистан", uz: "O'zbekiston", en: "Uzbekistan", y: 1 },
+  { k: 27, ru: "Янгиюль", uz: "Yangiyo'l", en: "Yangiyul", y: 2 },
+  { k: 37, ru: "Пахта", uz: "Paxta", en: "Pakhta", y: 1 },
+  { k: 47, ru: "Алмазар", uz: "Olmazor", en: "Almazar", y: 1 },
+  { k: 58, ru: "Чиназ", uz: "Chinoz", en: "Chinaz", y: 2 },
+  { k: 65, ru: "Новый Чиназ", uz: "Yangi Chinoz", en: "Novy Chinaz", y: 1 },
+  { k: 79, ru: "Сырдарья", uz: "Sirdaryo", en: "Syrdarya", y: 2 },
+  { k: 90, ru: "Бахт", uz: "Baxt", en: "Bakht", y: 1 },
+  { k: 101, ru: "Акалтын", uz: "Oqoltin", en: "Akaltyn", y: 1 },
+  { k: 113, ru: "Гулистан", uz: "Guliston", en: "Gulistan", y: 3 },
+  { k: 127, ru: "Баяут", uz: "Boyovut", en: "Bayaut", y: 1 },
+  { k: 141, ru: "Янгиер", uz: "Yangiyer", en: "Yangiyer", y: 2 },
+  { k: 154, ru: "Хаваст", uz: "Xovos", en: "Khavast", y: 2 },
+  { k: 230, ru: "Джизак", uz: "Jizzax", en: "Jizzakh", y: 3 }
+];
+const LEN = 230, LB = 2, NB = Math.ceil(LEN / LB), RBC_ST = 11;          // RBC at Gulistan
+const YARD = 0.65;                                                          // half-length of a station yard, km
+const CODES = { "З": ["#00b050", "#00b050"], "Ж": ["#ffc000", "#ffc000"], "КЖ": ["#ff3030", "#ffc000"] };
+const RANK = { "З": 0, "Ж": 1, "КЖ": 2 };
+const ASP = { "З": "#00b050", "Ж": "#ffc000", "К": "#ff3030" };
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const t_ = (k, v) => I18N.t(k, v);
+const disp = v => { v = String(v); if (/^БС\d/.test(v)) return t_("abbr.bs") + v.slice(2); if (/^Т\d/.test(v)) return t_("abbr.train") + v.slice(1); if (/^Д\d/.test(v)) return t_("abbr.sensor") + v.slice(1); if (v in CODES) return t_("code." + v); return v; };
+const stName = st => st[I18N.lang] || st.ru;
+const f1 = x => x.toFixed(1);
+
+/* ---------- topology ---------- */
+let T;   // { bs:[], seg:[], sen:[] }
+function buildTopology(isd) {
+  const bs = [];
+  let i = 0;
+  for (let s = isd / 2; s < LEN; s += isd, i++) bs.push({ i, id: "БС" + (i + 1), km: +s.toFixed(2), top: i % 2 === 0 });
+  const seg = [];
+  for (let j = 0; j < bs.length - 1; j++) seg.push({ j, a: bs[j], b: bs[j + 1], k0: j === 0 ? 0 : bs[j].km, k1: j === bs.length - 2 ? LEN : bs[j + 1].km });
+  const segOf = km => { let j = 0; while (j < seg.length - 1 && km >= bs[j + 1].km) j++; return j; };
+  const sen = [];
+  for (const tr of [1, 2]) for (let b = 0; b < NB; b++) {
+    const km = tr === 1 ? Math.min(LEN, (b + 1) * LB) - 0.06 : b * LB + 0.06;   // feed (exit) end for the direction of travel
+    sen.push({ key: tr + ":" + b, id: "Д" + (b + 1) + (tr === 2 ? "'" : ""), tr, b, km, seg: segOf(km) });
+  }
+  let rbcNode = 0, best = Infinity;
+  bs.forEach(b => { const d = Math.abs(b.km - ST[RBC_ST].k); if (d < best) { best = d; rbcNode = b.i; } });
+  T = { bs, seg, sen, senBy: Object.fromEntries(sen.map(x => [x.key, x])), rbcNode };
+}
+
+/* ---------- state ---------- */
+let S, ROUTE, follow = null, SEL = null, timers = {}, last = 0;
+const MACS = n => "02:4A:" + [n * 7 + 16, n * 13 + 32, n * 29 + 48, n * 3 + 64].map(x => (x % 256).toString(16).padStart(2, "0").toUpperCase()).join(":");
+function fresh(n = 6, keep) {
+  const v = keep ? keep.v : 160, trains = [];
+  for (let i = 0; i < n; i++) {
+    trains.push({ id: "Т" + (i + 1), mac: MACS(i + 1), tr: 1, dir: 1, s: (i + 0.5) * LEN / n, f: 0.9 + 0.2 * ((i * 37) % 10) / 10, vel: v * 0.8, bs: null, blk: null, rail: "З", radio: null, eff: "З", mis: false });
+    trains.push({ id: "Т" + (i + 1) + "'", mac: MACS(i + 41), tr: 2, dir: -1, s: (i + 0.2) * LEN / n, f: 0.9 + 0.2 * ((i * 53) % 10) / 10, vel: v * 0.8, bs: null, blk: null, rail: "З", radio: null, eff: "З", mis: false });
+  }
+  return { v, n, isd: keep ? keep.isd : 7, r: keep ? keep.r : 5, k: keep ? keep.k : 60, play: true, clock: 8 * 3600, bsOff: new Set(), cutA: new Set(), cutB: new Set(), sen: {}, log: [], msgs: 0, mism: 0, trains, broken: 0 };
+}
+const senState = s => S.sen[s.key] || "ok";
+const hms = s => { s = Math.floor(s) % 86400; return [s / 3600, s / 60 % 60, s % 60].map(v => String(Math.floor(v)).padStart(2, "0")).join(":"); };
+function log(key, vars) { S.log.unshift([hms(S.clock), key, vars || {}]); S.log.length = Math.min(S.log.length, 80); renderLog(); }
+function renderLog() { if (!S) return; $("log").innerHTML = S.log.map(([tm, key, vars]) => { const v = {}; for (const k in vars) v[k] = typeof vars[k] === "object" ? stName(vars[k]) : disp(vars[k]); return `<li><time>${tm}</time>${esc(t_(key, v))}</li>`; }).join(""); }
+
+/* fibre routing: a span works if cable A or B works; nodes reach the RBC through working spans */
+function route() {
+  const M = T.bs.length, alive = T.seg.map(g => !(S.cutA.has(g.j) && S.cutB.has(g.j)));
+  const path = new Array(M).fill(null); path[T.rbcNode] = [];
+  for (let j = T.rbcNode - 1; j >= 0; j--) path[j] = alive[j] && path[j + 1] ? [j, ...path[j + 1]] : null;
+  for (let j = T.rbcNode + 1; j < M; j++) path[j] = alive[j - 1] && path[j - 1] ? [j - 1, ...path[j - 1]] : null;
+  const lost = path.filter(p => !p).length;
+  if (S) { if (lost && lost !== S.broken) log("log.broken", { n: lost }); else if (!lost && S.broken) log("log.rejoin"); S.broken = lost; }
+  ROUTE = { path, alive, load: null };
+}
+const cableUsed = j => S.cutA.has(j) ? "B" : "A";
+const nodeOk = i => !!ROUTE.path[i];
+function senRoute(s) {
+  if (senState(s) === "off") return null;
+  if ((s.tr === 1 ? S.cutA : S.cutB).has(s.seg)) return null;
+  const g = T.seg[s.seg], cand = [g.a, g.b].filter(b => nodeOk(b.i)).sort((x, y) => ROUTE.path[x.i].length - ROUTE.path[y.i].length);
+  return cand.length ? { via: cand[0], edges: ROUTE.path[cand[0].i], cable: s.tr === 1 ? "A" : "B" } : null;
+}
+
+/* ---------- codes ---------- */
+const blockOf = s => Math.max(0, Math.min(NB - 1, Math.floor(s / LB)));
+let OCC = { 1: new Map(), 2: new Map() };
+function occ() { const o = { 1: new Map(), 2: new Map() }; for (const t of S.trains) o[t.tr].set(blockOf(t.s), t.id); OCC = o; return o; }
+function railCode(tr, b) { const d = tr === 1 ? 1 : -1, n1 = b + d, n2 = b + 2 * d; if (n1 < 0 || n1 >= NB) return "З"; if (OCC[tr].has(n1)) return "КЖ"; if (n2 >= 0 && n2 < NB && OCC[tr].has(n2)) return "Ж"; return "З"; }
+function aspect(tr, b) { const d = tr === 1 ? 1 : -1; if (OCC[tr].has(b)) return "К"; const n = b + d; if (n >= 0 && n < NB && OCC[tr].has(n)) return "Ж"; return "З"; }
+function radioCode(tr, b) { const s = T.senBy[tr + ":" + b], st = senState(s); if (!senRoute(s)) return null; return st === "false" ? "З" : railCode(tr, b); }
+
+/* ---------- step ---------- */
+const bsDist = (b, t) => Math.hypot(b.km - t.s, 0.35);
+function cands(t) { return T.bs.filter(b => !S.bsOff.has(b.i)).map(b => ({ b, d: bsDist(b, t) })).filter(c => c.d <= S.r).sort((x, y) => x.d - y.d); }
+function stretchOf(s) { let a = ST[0], b = ST[ST.length - 1]; for (let i = 0; i < ST.length - 1; i++) if (s >= ST[i].k && s <= ST[i + 1].k) { a = ST[i]; b = ST[i + 1]; break; } return [a, b]; }
+function step(dt) {
+  if (!S.play) return;
+  const sim = dt * S.k; S.clock += sim;
+  occ();
+  for (const t of S.trains) {
+    const b = blockOf(t.s);
+    t.rail = railCode(t.tr, b);
+    const c = cands(t), cur = c.find(z => z.b.i === t.bs);
+    let nb = t.bs;
+    if (!c.length) nb = null; else if (!cur) nb = c[0].b.i; else if (c[0].b.i !== t.bs && cur.d - c[0].d > 0.5) nb = c[0].b.i;
+    if (nb !== t.bs) { if (nb === null) log("log.noRadioKm", { t: t.id, km: f1(t.s) }); else if (t.bs === null) log("log.linked", { t: t.id, bs: T.bs[nb].id }); else log("log.ho", { t: t.id, a: T.bs[t.bs].id, b: T.bs[nb].id }); t.bs = nb; }
+    t.radio = t.bs !== null && nodeOk(t.bs) ? radioCode(t.tr, b) : null;
+    t.eff = t.radio && RANK[t.radio] > RANK[t.rail] ? t.radio : t.rail;
+    const mis = !!t.radio && t.radio !== t.rail;
+    if (mis && (!t.mis || b !== t.blk)) { S.mism++; log("log.mism", { t: t.id, a: t.rail, b: t.radio, c: t.eff }); }
+    t.mis = mis;
+    let vt = S.v * t.f;
+    if (t.eff === "Ж") vt = Math.min(vt, S.v * 0.6);
+    if (t.eff === "КЖ") vt = Math.min(vt, S.v * 0.3);
+    let gap = Infinity; for (const u of S.trains) if (u !== t && u.tr === t.tr) { const d = (u.s - t.s) * t.dir; if (d > 0) gap = Math.min(gap, d); }
+    if (gap < 1.0) vt = 0;
+    t.vel += Math.max(-80, Math.min(30, vt - t.vel)) * Math.min(1, sim / 30);
+    t.s += t.dir * t.vel / 3600 * sim;
+    if (t.s > LEN) { t.s -= LEN; log("log.arrive", { t: t.id, a: ST[ST.length - 1], b: ST[0] }); }
+    if (t.s < 0) { t.s += LEN; log("log.arrive", { t: t.id, a: ST[0], b: ST[ST.length - 1] }); }
+    t.blk = blockOf(t.s);
+    if (t.radio) S.msgs += sim / 5;
+  }
+  let on = 0; for (const s of T.sen) if (senRoute(s)) on++;
+  S.msgs += on * sim / 60;
+  S.senOn = on;
+}
+
+/* ---------- close-up drawing ---------- */
+const W = 1200, Y = { st: 14, bsT: 100, bsTtop: 50, cA: 124, cabI: 146, yardI: 180, trI: 205, sigI: 220, sigII: 232, trII: 247, yardII: 272, cabII: 298, cB: 330, rbc: 352, bsB: 452, bsBtop: 402, ruler: 474 };
+const NS = "http://www.w3.org/2000/svg";
+const sv = (tag, at, parent, txt) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (txt != null) e.textContent = txt; parent && parent.appendChild(e); return e; };
+let V = { k0: ST[0].k - 1, w: 10 };      // visible window
+let R = null;                              // render cache { rk0, w, refs }
+const pxk = () => W / V.w;
+function clampView() { V.w = Math.max(3, Math.min(40, V.w)); V.k0 = Math.max(-1, Math.min(LEN + 1 - V.w, V.k0)); }
+const XC = km => (km - V.k0) * pxk();     // current screen x
+
+function mast(g, x, top) {
+  const b = top ? Y.bsT : Y.bsB, t = top ? Y.bsTtop : Y.bsBtop;
+  sv("path", { d: `M${x - 8},${b} L${x},${t + 8} L${x + 8},${b} M${x - 6},${b - 14} H${x + 6} M${x - 4},${b - 28} H${x + 4} M${x - 6},${b - 14} L${x + 4},${b - 28} M${x + 6},${b - 14} L${x - 4},${b - 28}`, stroke: "#333", "stroke-width": 1.4, fill: "none" }, g);
+  for (const dx of [-8, -1.5, 5]) sv("rect", { x: x + dx, y: t, width: 4, height: 11, rx: 1, fill: "#f2f2f2", stroke: "#333", "stroke-width": 1 }, g);
+}
+function renderStatic() {
+  const g = $("gS"); g.textContent = "";
+  const rk0 = V.k0 - V.w, rk1 = V.k0 + 2 * V.w, k = pxk(), X = km => (km - rk0) * k, vis = (a, b) => b >= rk0 && a <= rk1;
+  const refs = { blk: {}, sig: {}, sen: {}, cab: {}, bs: {} };
+  // stations: name boxes, platforms, yard tracks
+  ST.forEach((st, i) => {
+    if (!vis(st.k - 2, st.k + 2)) return;
+    const x = X(st.k), y0 = X(st.k - YARD), y1 = X(st.k + YARD), gs = sv("g", { "data-o": "st:" + i }, g);
+    const nm = stName(st), wbox = Math.max(90, nm.length * 8 + 20);
+    sv("rect", { x: x - wbox / 2, y: 2, width: wbox, height: 24, rx: 4, fill: "#eef2ff", stroke: "#1240e0", "stroke-width": 1.5 }, gs);
+    sv("text", { x, y: Y.st + 4, "text-anchor": "middle", class: "stname" }, gs, nm);
+    sv("line", { x1: x, y1: 26, x2: x, y2: Y.yardI - 6, stroke: "#1240e0", "stroke-width": 1, "stroke-dasharray": "3 4", opacity: 0.5 }, gs);
+    sv("rect", { x: y0 + 6, y: Y.yardI + 5, width: Math.max(4, y1 - y0 - 12), height: 12, fill: "#d9dde7" }, gs);
+    for (let n = 0; n < st.y; n++) {
+      const up = n % 2 === 0, yy = up ? Y.yardI - Math.floor(n / 2) * 0 : Y.yardII, main = up ? Y.trI : Y.trII;
+      if (n >= 2) break;
+      sv("line", { x1: y0, y1: yy, x2: y1, y2: yy, stroke: "#2b2b2b", "stroke-width": 2.5 }, gs);
+      sv("line", { x1: y0 - 16 * Math.min(1, k / 60), y1: main, x2: y0, y2: yy, stroke: "#2b2b2b", "stroke-width": 2 }, gs);
+      sv("line", { x1: y1, y1: yy, x2: y1 + 16 * Math.min(1, k / 60), y2: main, stroke: "#2b2b2b", "stroke-width": 2 }, gs);
+    }
+    sv("rect", { x: Math.min(y0, x - 30), y: 2, width: Math.max(y1 - y0, 60), height: Y.yardII - 2, fill: "transparent" }, gs).setAttribute("pointer-events", "none");
+  });
+  // fibre spans (cable A above, cable B below), with a wide invisible hit line
+  for (const sg of T.seg) {
+    if (!vis(sg.k0, sg.k1)) continue;
+    for (const c of ["A", "B"]) {
+      const y = c === "A" ? Y.cA : Y.cB, gc = sv("g", { "data-o": "cab:" + sg.j + ":" + c }, g);
+      const ln = sv("line", { x1: X(sg.k0), y1: y, x2: X(sg.k1), y2: y, stroke: "#1f6fd1", "stroke-width": 3.5 }, gc);
+      sv("line", { x1: X(sg.k0), y1: y, x2: X(sg.k1), y2: y, stroke: "transparent", "stroke-width": 16 }, gc);
+      const mx = X((Math.max(sg.k0, rk0) + Math.min(sg.k1, rk1)) / 2);
+      const lb = sv("text", { x: mx, y: y + (c === "A" ? -5 : 13), "text-anchor": "middle", class: "lab" }, gc, t_(c === "A" ? "ln.cableA" : "ln.cableB"));
+      refs.cab[sg.j + ":" + c] = { ln, lb };
+    }
+  }
+  // tracks: rails per block, occupancy overlay, block joints, hit lines
+  for (const tr of [1, 2]) {
+    const y = tr === 1 ? Y.trI : Y.trII;
+    sv("text", { x: X(Math.max(0, rk0)) + 4, y: y - 5, class: "lab" }, g, tr === 1 ? "I" : "II");
+    for (let b = Math.max(0, Math.floor(rk0 / LB)); b <= Math.min(NB - 1, Math.floor(rk1 / LB)); b++) {
+      const a = X(b * LB), e = X(Math.min(LEN, (b + 1) * LB)), gb = sv("g", { "data-o": "blk:" + tr + ":" + b }, g);
+      const o = sv("rect", { x: a, y: y - 6, width: e - a, height: 12, fill: "transparent" }, gb);
+      sv("line", { x1: a, y1: y, x2: e, y2: y, stroke: "#2b2b2b", "stroke-width": 3 }, gb);
+      sv("line", { x1: a, y1: y - 5, x2: a, y2: y + 5, stroke: "#2b2b2b", "stroke-width": 1.5 }, gb);
+      sv("rect", { x: a, y: y - 10, width: e - a, height: 20, fill: "transparent" }, gb);
+      refs.blk[tr + ":" + b] = o;
+      // entry signal of block b for this track's direction, skipped inside station yards
+      const ek = tr === 1 ? b * LB : Math.min(LEN, (b + 1) * LB);
+      if (!ST.some(st => Math.abs(st.k - ek) < YARD + 0.1)) {
+        const sx = X(ek) + (tr === 1 ? 5 : -5), gsg = sv("g", { "data-o": "blk:" + tr + ":" + b }, g);
+        if (tr === 1) { sv("line", { x1: sx, y1: y + 2, x2: sx, y2: Y.sigI + 4, stroke: "#333", "stroke-width": 1.2 }, gsg); }
+        else { sv("line", { x1: sx, y1: y - 2, x2: sx, y2: Y.sigII - 4, stroke: "#333", "stroke-width": 1.2 }, gsg); }
+        const lamp = sv("circle", { cx: sx, cy: tr === 1 ? Y.sigI : Y.sigII, r: 4, fill: "#00b050", stroke: "#222", "stroke-width": 1 }, gsg);
+        refs.sig[tr + ":" + b] = lamp;
+      }
+    }
+  }
+  // KPTSh-5/7 cabinets with sensors, wired to the rails and spliced into the fibre
+  for (const s of T.sen) {
+    if (!vis(s.km, s.km)) continue;
+    const x = X(s.km), gs = sv("g", { "data-o": "sen:" + s.key }, g), top = s.tr === 1, yc = top ? Y.cabI : Y.cabII;
+    sv("line", { x1: x, y1: top ? yc + 12 : yc, x2: x, y2: top ? Y.trI : Y.trII, stroke: "#7a4b00", "stroke-width": 1.2 }, gs);
+    sv("line", { x1: x, y1: top ? yc : yc + 12, x2: x, y2: top ? Y.cA : Y.cB, stroke: "#1f6fd1", "stroke-width": 1.6 }, gs);
+    const box = sv("rect", { x: x - 8, y: yc, width: 16, height: 12, rx: 2, fill: "#d0d0d0", stroke: "#1f6fd1", "stroke-width": 1.6 }, gs);
+    if (k >= 50) sv("text", { x: x + 10, y: yc + 10, class: "lab" }, gs, disp(s.id));
+    refs.sen[s.key] = box;
+  }
+  // base stations: mast, feeder to the fibre node, cross-connection between cables A and B
+  for (const b of T.bs) {
+    if (!vis(b.km, b.km)) continue;
+    const x = X(b.km), gb = sv("g", { "data-o": "bs:" + b.i }, g);
+    sv("line", { x1: x, y1: Y.cA, x2: x, y2: Y.cB, stroke: "#1f6fd1", "stroke-width": 1, "stroke-dasharray": "2 4", opacity: 0.6 }, gb);
+    sv("line", { x1: x, y1: b.top ? Y.bsT : Y.bsBtop, x2: x, y2: b.top ? Y.cA : Y.cB, stroke: "#1f6fd1", "stroke-width": 2 }, gb);
+    for (const yy of [Y.cA, Y.cB]) sv("rect", { x: x - 5, y: yy - 5, width: 10, height: 10, fill: "#fff", stroke: "#1f6fd1", "stroke-width": 2 }, gb);
+    const gm = sv("g", {}, gb); mast(gm, x, b.top);
+    sv("text", { x: x + 12, y: b.top ? Y.bsTtop + 12 : Y.bsBtop + 26, "font-weight": 600 }, gb, disp(b.id));
+    sv("rect", { x: x - 14, y: b.top ? Y.bsTtop - 2 : Y.bsBtop - 2, width: 28, height: 54, fill: "transparent" }, gb);
+    refs.bs[b.i] = gm;
+  }
+  // RBC next to its fibre node
+  const rn = T.bs[T.rbcNode];
+  if (vis(rn.km, rn.km + 1)) {
+    const x = X(rn.km) + 26, gr = sv("g", { "data-o": "rbc" }, g);
+    sv("line", { x1: X(rn.km), y1: Y.cB, x2: x + 34, y2: Y.rbc, stroke: "#1f6fd1", "stroke-width": 2 }, gr);
+    sv("rect", { x, y: Y.rbc, width: 68, height: 28, rx: 4, fill: "#1240e0" }, gr);
+    sv("text", { x: x + 34, y: Y.rbc + 18, "text-anchor": "middle", fill: "#fff", "font-weight": 600, style: "fill:#fff" }, gr, "RBC");
+  }
+  // kilometre ruler
+  const stp = V.w <= 6 ? 0.5 : V.w <= 15 ? 1 : V.w <= 30 ? 2 : 5;
+  for (let km = Math.ceil(Math.max(0, rk0) / stp) * stp; km <= Math.min(LEN, rk1); km += stp) {
+    const x = X(km), major = Math.abs(km / (stp * 2) - Math.round(km / (stp * 2))) < 1e-6;
+    sv("line", { x1: x, y1: Y.ruler - 6, x2: x, y2: Y.ruler + (major ? 4 : 0), stroke: "#8a93a6", "stroke-width": 1 }, g);
+    if (major) sv("text", { x, y: Y.ruler + 15, "text-anchor": "middle", class: "lab" }, g, km + " " + t_("u.km"));
+  }
+  sv("line", { x1: X(Math.max(0, rk0)), y1: Y.ruler - 6, x2: X(Math.min(LEN, rk1)), y2: Y.ruler - 6, stroke: "#8a93a6", "stroke-width": 1 }, g);
+  R = { rk0, w: V.w, refs };
+  placeStatic();
+}
+function placeStatic() { $("gS").setAttribute("transform", `translate(${-(V.k0 - R.rk0) * pxk()},0)`); }
+function viewChanged() {
+  clampView();
+  if (!R || R.w !== V.w || V.k0 < R.rk0 + 0.1 || V.k0 + V.w > R.rk0 + 3 * V.w - 0.1) renderStatic(); else placeStatic();
+  $("win").textContent = t_("ln.window", { a: f1(Math.max(0, V.k0)), b: f1(Math.min(LEN, V.k0 + V.w)) });
+  drawOverviewWindow();
+}
+
+/* trains in the close-up: persistent groups moved every frame */
+let TG = {};
+function buildTrains() {
+  const g = $("gT"); g.textContent = ""; TG = {};
+  for (const t of S.trains) {
+    const gt = sv("g", { "data-o": "tr:" + t.id }, g);
+    sv("rect", { x: -26, y: -7, width: 52, height: 14, rx: 3, fill: "#fff", stroke: "#262626", "stroke-width": 1.6 }, gt);
+    sv("line", { x1: -26, y1: -3, x2: 26, y2: -3, stroke: "#1f64b4", "stroke-width": 2 }, gt);
+    for (const dx of [-14, 0, 14]) sv("line", { x1: dx, y1: -7, x2: dx, y2: 7, stroke: "#262626", "stroke-width": 1 }, gt);
+    const nose = sv("path", { d: "M26,-7 L33,0 L26,7 Z", fill: "#262626" }, gt);
+    sv("line", { x1: 18, y1: -7, x2: 18, y2: -13, stroke: "#262626", "stroke-width": 1.4 }, gt);
+    sv("circle", { cx: 18, cy: -14, r: 2, fill: "#c55a11" }, gt);
+    const lamp = sv("circle", { cx: 22, cy: 2.5, r: 3.2, stroke: "#262626", "stroke-width": 1 }, gt);
+    const lab = sv("text", { x: 0, y: t.tr === 1 ? -11 : 22, "text-anchor": "middle", "font-weight": 600 }, gt, disp(t.id));
+    sv("rect", { x: -30, y: -16, width: 66, height: 40, fill: "transparent" }, gt);
+    TG[t.id] = { g: gt, lamp, lab, nose };
+  }
+}
+function bsXY(b) { return [XC(b.km), b.top ? Y.bsTtop + 4 : Y.bsBtop + 4]; }
+function drawDynamic() {
+  const k = pxk(), refs = R.refs;
+  for (const key in refs.blk) { const [tr, b] = key.split(":").map(Number), o = OCC[tr].has(b); refs.blk[key].setAttribute("fill", o ? "rgba(192,0,0,.28)" : "transparent"); }
+  for (const key in refs.sig) { const [tr, b] = key.split(":").map(Number); refs.sig[key].setAttribute("fill", ASP[aspect(tr, b)]); }
+  for (const key in refs.sen) {
+    const s = T.senBy[key], st = senState(s), ok = senRoute(s), lit = OCC[s.tr].has(s.b);
+    const box = refs.sen[key];
+    box.setAttribute("fill", st === "off" ? "#fff" : st === "false" ? "url(#hatch)" : lit ? "#1f6fd1" : "#d0d0d0");
+    box.setAttribute("stroke", st === "off" || !ok ? "#c00000" : "#1f6fd1");
+    box.setAttribute("stroke-dasharray", st === "off" ? "3 2" : "none");
+  }
+  for (const key in refs.cab) {
+    const [j, c] = key.split(":"), cut = (c === "A" ? S.cutA : S.cutB).has(+j), r = refs.cab[key];
+    const reach = nodeOk(T.seg[j].a.i) || nodeOk(T.seg[j].b.i);
+    r.ln.setAttribute("stroke", cut ? "#c00000" : reach ? "#1f6fd1" : "#9aa3b5");
+    r.ln.setAttribute("stroke-dasharray", cut ? "10 6" : "none");
+  }
+  for (const i in refs.bs) refs.bs[i].setAttribute("opacity", S.bsOff.has(+i) ? 0.3 : 1);
+  // trains
+  for (const t of S.trains) {
+    const G = TG[t.id]; if (!G) continue;
+    const x = XC(t.s), y = t.tr === 1 ? Y.trI : Y.trII;
+    if (x < -60 || x > W + 60) { G.g.setAttribute("display", "none"); continue; }
+    G.g.removeAttribute("display");
+    G.g.setAttribute("transform", `translate(${x},${y - 9}) scale(${t.dir},1)`);
+    G.lab.setAttribute("transform", `scale(${t.dir},1)`);
+    const [c1, c2] = CODES[t.eff]; G.lamp.setAttribute("fill", c1); G.lamp.setAttribute("stroke", c1 === c2 ? "#262626" : c2);
+    G.g.classList.toggle("sel", SEL === "tr:" + t.id);
+  }
+  // radio links (two-way): serving BS dashed, second BS dotted
+  const gl = $("gL"); gl.textContent = "";
+  for (const t of S.trains) {
+    const x = XC(t.s); if (x < -200 || x > W + 200) continue;
+    const y = (t.tr === 1 ? Y.trI : Y.trII) - 16;
+    for (const c of cands(t).slice(0, 2)) {
+      const [bx, by] = bsXY(c.b), serving = c.b.i === t.bs, linked = serving && nodeOk(c.b.i);
+      sv("line", { x1: x, y1: y, x2: bx, y2: by, stroke: serving ? (linked ? "#c55a11" : "#b26b00") : "#c55a11", "stroke-width": serving ? 2 : 1, "stroke-dasharray": serving ? "8 5" : "2 5", opacity: serving ? 0.9 : 0.5 }, gl);
+    }
+  }
+  drawHighlight();
+  // RBC direction marker when the RBC is off screen
+  const ge = $("gE"); ge.textContent = "";
+  const rk = T.bs[T.rbcNode].km, rx = XC(rk);
+  if (rx < 0 || rx > W) {
+    const left = rx < 0, gx = sv("g", { "data-o": "rbc" }, ge);
+    sv("rect", { x: left ? 4 : W - 112, y: Y.rbc, width: 108, height: 24, rx: 12, fill: "#1240e0" }, gx);
+    sv("text", { x: left ? 58 : W - 58, y: Y.rbc + 16, "text-anchor": "middle", style: "fill:#fff", "font-weight": 600 }, gx, (left ? "◀ " : "") + t_("ln.toRbc", { km: Math.round(rk) }) + (left ? "" : " ▶"));
+  }
+}
+/* highlight the selected object's connections: radio hop, sensor, fibre path to the RBC */
+function hlEdges(g, edges, from) {
+  for (const j of edges) {
+    const sg = T.seg[j], c = cableUsed(j), y = c === "A" ? Y.cA : Y.cB;
+    sv("line", { x1: XC(sg.a.km), y1: y, x2: XC(sg.b.km), y2: y, stroke: "#1240e0", "stroke-width": 9, opacity: 0.25, "stroke-linecap": "round" }, g);
+  }
+}
+function ring(g, x, y, r = 16) { sv("circle", { cx: x, cy: y, r, fill: "none", stroke: "#1240e0", "stroke-width": 3, opacity: 0.8 }, g); }
+function drawHighlight() {
+  const g = $("gH"); g.textContent = "";
+  if (!SEL) return;
+  const [kind, a, b] = SEL.split(":");
+  if (kind === "tr") {
+    const t = S.trains.find(x => x.id === a); if (!t) return;
+    const x = XC(t.s), y = (t.tr === 1 ? Y.trI : Y.trII) - 9;
+    ring(g, x, y, 30);
+    if (t.bs !== null) { const B = T.bs[t.bs], [bx, by] = bsXY(B); sv("line", { x1: x, y1: y, x2: bx, y2: by, stroke: "#1240e0", "stroke-width": 4, opacity: 0.45 }, g); ring(g, bx, by + 20, 24); if (ROUTE.path[t.bs]) hlEdges(g, ROUTE.path[t.bs]); }
+    const s = T.senBy[t.tr + ":" + blockOf(t.s)]; ring(g, XC(s.km), (s.tr === 1 ? Y.cabI : Y.cabII) + 6, 12);
+    const r = senRoute(s); if (r) hlEdges(g, r.edges);
+  } else if (kind === "bs") {
+    const B = T.bs[+a], [bx, by] = bsXY(B); ring(g, bx, by + 20, 26);
+    if (ROUTE.path[B.i]) hlEdges(g, ROUTE.path[B.i]);
+    for (const t of S.trains) if (t.bs === B.i) sv("line", { x1: XC(t.s), y1: (t.tr === 1 ? Y.trI : Y.trII) - 16, x2: bx, y2: by, stroke: "#1240e0", "stroke-width": 4, opacity: 0.45 }, g);
+  } else if (kind === "sen") {
+    const s = T.senBy[a + ":" + b], x = XC(s.km); ring(g, x, (s.tr === 1 ? Y.cabI : Y.cabII) + 6, 13);
+    const r = senRoute(s); if (r) { hlEdges(g, r.edges); ring(g, XC(r.via.km), r.cable === "A" ? Y.cA : Y.cB, 10); }
+  } else if (kind === "cab") {
+    const sg = T.seg[+a], y = b === "A" ? Y.cA : Y.cB;
+    sv("line", { x1: XC(sg.k0), y1: y, x2: XC(sg.k1), y2: y, stroke: "#1240e0", "stroke-width": 11, opacity: 0.3, "stroke-linecap": "round" }, g);
+  } else if (kind === "blk") {
+    const tr = +a, bl = +b, y = tr === 1 ? Y.trI : Y.trII;
+    sv("rect", { x: XC(bl * LB), y: y - 12, width: LB * pxk(), height: 24, fill: "none", stroke: "#1240e0", "stroke-width": 3, rx: 4 }, g);
+    const s = T.senBy[tr + ":" + bl]; ring(g, XC(s.km), (tr === 1 ? Y.cabI : Y.cabII) + 6, 12);
+  } else if (kind === "st") {
+    const st = ST[+a]; sv("rect", { x: XC(st.k - YARD - 0.2), y: 0, width: (2 * YARD + 0.4) * pxk(), height: Y.yardII + 10, fill: "rgba(18,64,224,.06)", stroke: "#1240e0", "stroke-width": 2, rx: 6 }, g);
+  } else if (kind === "rbc") {
+    const rn = T.bs[T.rbcNode]; sv("rect", { x: XC(rn.km) + 22, y: Y.rbc - 4, width: 76, height: 36, fill: "none", stroke: "#1240e0", "stroke-width": 3, rx: 6 }, g);
+  }
+}
+
+/* ---------- overview strip ---------- */
+const OX0 = 40, OX1 = 1160, OYI = 112, OYII = 124, ox = km => OX0 + (OX1 - OX0) * km / LEN;
+let OV = {};
+function buildOverview() {
+  const svg = $("ov"); svg.textContent = "";
+  OV.win = sv("rect", { y: 86, height: 50, fill: "rgba(18,64,224,.10)", stroke: "#1240e0", "stroke-width": 1.5, rx: 3 }, svg);
+  for (const [y, lab] of [[OYI, "I"], [OYII, "II"]]) { sv("line", { x1: OX0, y1: y, x2: OX1, y2: y, stroke: "#2b2b2b", "stroke-width": 2.5 }, svg); sv("text", { x: OX0 - 8, y: y + 4, "text-anchor": "end", "font-weight": 600 }, svg, lab); }
+  OV.cut = sv("g", {}, svg);
+  OV.bs = sv("g", {}, svg);
+  ST.forEach((st, i) => {
+    const x = ox(st.k), g = sv("g", { class: "stn", "data-st": i, tabindex: 0, role: "button", "aria-label": t_("o.st", { s: stName(st) }) }, svg);
+    sv("rect", { x: x - 4, y: OYI - 7, width: 8, height: OYII - OYI + 14, rx: 2, fill: "#fff", stroke: "#111", "stroke-width": 1.5 }, g);
+    const tx = sv("text", { x: x + 2, y: OYI - 12, transform: `rotate(-50 ${x + 2} ${OYI - 12})` }, g, stName(st));
+    if (i === RBC_ST) tx.setAttribute("font-weight", 600);
+  });
+  const rx = ox(ST[RBC_ST].k); sv("text", { x: rx, y: 147, "text-anchor": "middle", "font-weight": 600, style: "fill:#1240e0" }, svg, "RBC");
+  OV.tr = sv("g", { "pointer-events": "none" }, svg);
+  drawOverviewBS(); drawOverviewWindow();
+}
+function drawOverviewBS() {
+  if (!OV.bs) return; OV.bs.textContent = ""; OV.cut.textContent = "";
+  for (const b of T.bs) { const x = ox(b.km), y = b.top ? OYI - 6 : OYII + 6, off = S.bsOff.has(b.i), lost = !nodeOk(b.i);
+    sv("path", { d: b.top ? `M${x - 3},${y} L${x + 3},${y} L${x},${y - 6}Z` : `M${x - 3},${y} L${x + 3},${y} L${x},${y + 6}Z`, fill: off ? "#bbb" : lost ? "#c00000" : "#1f6fd1" }, OV.bs); }
+  for (const sg of T.seg) if (S.cutA.has(sg.j) || S.cutB.has(sg.j)) { const x = ox((sg.k0 + sg.k1) / 2), both = S.cutA.has(sg.j) && S.cutB.has(sg.j);
+    sv("text", { x, y: 147, "text-anchor": "middle", "font-weight": 600, style: `fill:${both ? "#c00000" : "#b26b00"}` }, OV.cut, "✕"); }
+}
+function drawOverviewWindow() { if (!OV.win) return; const a = ox(Math.max(0, V.k0)), b = ox(Math.min(LEN, V.k0 + V.w)); OV.win.setAttribute("x", a); OV.win.setAttribute("width", Math.max(3, b - a)); }
+function drawOverviewTrains() {
+  OV.tr.textContent = "";
+  for (const t of S.trains) { const [c1] = CODES[t.eff]; sv("rect", { x: ox(t.s) - 4, y: (t.tr === 1 ? OYI : OYII) - 4, width: 8, height: 8, rx: 2, fill: c1, stroke: follow === t.id || SEL === "tr:" + t.id ? "#1240e0" : "#262626", "stroke-width": follow === t.id || SEL === "tr:" + t.id ? 2.5 : 1 }, OV.tr); }
+}
+$("ov").addEventListener("click", e => {
+  const st = e.target.closest("[data-st]");
+  if (st) { goStation(+st.dataset.st); return; }
+  const r = $("ov").getBoundingClientRect(); if (!r.width) return;
+  const vx = (e.clientX - r.left) * 1200 / r.width, km = (vx - OX0) / (OX1 - OX0) * LEN;
+  follow = null; V.k0 = km - V.w / 2; viewChanged();
+});
+$("ov").addEventListener("keydown", e => { const st = e.target.closest("[data-st]"); if (st && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); goStation(+st.dataset.st); } });
+
+/* ---------- selection and status panel ---------- */
+const L = (o, label) => `<button class="lnk" data-o="${esc(o)}">${esc(label)}</button>`;
+const C = (cls, txt) => `<span class="${cls}">${esc(txt)}</span>`;
+const lampH = c => { const [a, b] = CODES[c]; return `<span class="lamp" style="background:${a};box-shadow:${a !== b ? "0 0 0 3px " + b : "none"}"></span>${esc(disp(c))}`; };
+const bsL = i => L("bs:" + i, disp(T.bs[i].id));
+const trL = id => L("tr:" + id, disp(id));
+function pathText(node, cable) {
+  if (node == null || !ROUTE.path[node]) return C("bad", t_("v.linkNo"));
+  const e = ROUTE.path[node], spare = e.filter(j => S.cutA.has(j)).length;
+  let s = e.length ? esc(t_("v.path", { n: e.length, via: disp(T.bs[node].id) })) : esc(t_("v.pathRbc", { via: disp(T.bs[node].id) }));
+  if (spare) s += " · " + C("warn", t_("v.ringRes", { c: t_("ln.cableB") }));
+  return s;
+}
+function senLabel(s) { return L("sen:" + s.key, disp(s.id)); }
+function senStatus(s) { const st = senState(s); if (st === "off") return C("bad", t_("v.senOff")); if (!senRoute(s)) return C("bad", t_("v.senNoLink")); if (st === "false") return C("warn", t_("v.senFalse")); return C("good", t_("v.senOk")); }
+function spec(o) {
+  const [kind, a, b] = o.split(":");
+  if (kind === "tr") {
+    const t = S.trains.find(x => x.id === a); if (!t) return null;
+    const [s1, s2] = stretchOf(t.s), to = t.dir > 0 ? ST[ST.length - 1] : ST[0], bl = blockOf(t.s), sen = T.senBy[t.tr + ":" + bl];
+    const c = cands(t), second = c.find(z => z.b.i !== t.bs);
+    const cmp = !t.radio ? C("warn", t_("v.radioMissing")) : t.radio === t.rail ? C("good", t_("v.match")) : C("bad", t_("v.mism", { c: disp(t.eff) }));
+    const lvl = t.bs !== null ? (() => { const d = bsDist(T.bs[t.bs], t); return t_("v.dbm", { d: Math.round(-55 - 32 * Math.log10(Math.max(0.3, d))), km: f1(d) }); })() : "—";
+    return { title: t_("o.train", { id: disp(t.id) }), sub: t_("r.mac") + ": " + t.mac, rows: [
+      [t_("r.track"), esc(t_("v.trackv", { tr: t.tr === 1 ? "I" : "II", d: t_("v.to", { s: stName(to) }) }))],
+      [t_("r.km"), esc(t_("v.kmv", { km: f1(t.s) }))],
+      [t_("r.stretch"), L("st:" + ST.indexOf(s1), stName(s1)) + " — " + L("st:" + ST.indexOf(s2), stName(s2))],
+      [t_("r.speed"), esc(t_("v.speedv", { v: Math.round(t.vel) }))],
+      [t_("r.block"), L("blk:" + t.tr + ":" + bl, String(bl + 1))],
+      [t_("r.rail"), lampH(t.rail)],
+      [t_("r.radio"), t.radio ? lampH(t.radio) : C("warn", t_("v.noData"))],
+      [t_("r.cmp"), cmp],
+      [t_("r.serving"), t.bs !== null ? bsL(t.bs) : C("bad", t_("v.none"))],
+      [t_("r.level"), esc(lvl)],
+      [t_("r.second"), second ? bsL(second.b.i) : esc(t_("v.none"))],
+      [t_("r.bsRbc"), t.bs !== null ? pathText(t.bs) : "—"],
+      [t_("r.sensor"), senLabel(sen) + " · " + senStatus(sen)]
+    ], acts: [follow === t.id ? ["unfollow", t_("a.unfollow")] : ["follow", t_("a.follow")]] };
+  }
+  if (kind === "bs") {
+    const B = T.bs[+a]; if (!B) return null;
+    const served = S.trains.filter(t => t.bs === B.i), zone = S.trains.filter(t => bsDist(B, t) <= S.r && !S.bsOff.has(B.i));
+    const sens = T.sen.filter(s => s.seg === B.i || s.seg === B.i - 1);
+    const neigh = [B.i - 1, B.i + 1].filter(i => i >= 0 && i < T.bs.length).map(bsL).join(", ");
+    const spans = [B.i - 1, B.i].filter(j => j >= 0 && j < T.seg.length).map(j => L("cab:" + j + ":A", disp(T.seg[j].a.id) + " — " + disp(T.seg[j].b.id))).join(", ");
+    return { title: t_("o.bs", { id: disp(B.id) }), sub: t_("v.kmv", { km: f1(B.km) }) + " · " + t_(B.top ? "v.sideI" : "v.sideII"), rows: [
+      [t_("r.state"), S.bsOff.has(B.i) ? C("bad", t_("v.bsOffRadio")) : C("good", t_("v.on"))],
+      [t_("r.rbcLink"), pathText(B.i)],
+      [t_("r.served"), served.length ? served.map(t => trL(t.id)).join(", ") : esc(t_("v.none"))],
+      [t_("r.inZone"), zone.length ? zone.map(t => trL(t.id)).join(", ") : esc(t_("v.none"))],
+      [t_("r.neigh"), neigh],
+      [t_("r.wire"), spans],
+      [t_("r.sensors"), esc(String(sens.length)) + " · " + C("good", sens.filter(senRoute).length + " ✓")]
+    ], acts: [S.bsOff.has(B.i) ? ["bsOn", t_("a.bsOn")] : ["bsOff", t_("a.bsOff")]] };
+  }
+  if (kind === "cab") {
+    const sg = T.seg[+a]; if (!sg) return null;
+    const ca = S.cutA.has(sg.j), cb = S.cutB.has(sg.j);
+    const state = ca && cb ? C("bad", t_("v.ringCut")) : ca ? C("warn", t_("v.ringRes", { c: t_("ln.cableB") })) : cb ? C("warn", t_("v.ringRes", { c: t_("ln.cableA") })) : C("good", t_("v.ringOk"));
+    const sens = T.sen.filter(s => s.seg === sg.j), viaHere = T.bs.filter(B => ROUTE.path[B.i] && ROUTE.path[B.i].includes(sg.j));
+    const trains = S.trains.filter(t => t.bs !== null && ROUTE.path[t.bs] && ROUTE.path[t.bs].includes(sg.j)).length;
+    const senVia = T.sen.filter(s => { const r = senRoute(s); return r && r.edges.includes(sg.j); }).length;
+    const sl = sens.slice(0, 6).map(senLabel).join(", ") + (sens.length > 6 ? " …" : "");
+    return { title: t_("o.cab", { a: disp(sg.a.id), b: disp(sg.b.id) }), sub: t_("ln.window", { a: f1(sg.k0), b: f1(sg.k1) }), rows: [
+      [t_("r.cabA"), ca ? C("bad", t_("v.cut")) : C("good", t_("v.ok"))],
+      [t_("r.cabB"), cb ? C("bad", t_("v.cut")) : C("good", t_("v.ok"))],
+      [t_("r.seg"), state],
+      [t_("r.load"), esc(t_("v.msgMin", { n: Math.round((senVia + sens.filter(senRoute).length) * 1 + trains * 12) }))],
+      [t_("r.neigh"), bsL(sg.a.i) + ", " + bsL(sg.b.i)],
+      [t_("r.sensors"), sl || esc(t_("v.none"))],
+      [t_("r.path"), viaHere.length ? viaHere.length + " " + esc(t_("abbr.bs")) + " → RBC" : esc(t_("v.none"))]
+    ], acts: [ca ? ["fixA", t_("a.fixA")] : ["cutA", t_("a.cutA")], cb ? ["fixB", t_("a.fixB")] : ["cutB", t_("a.cutB")]] };
+  }
+  if (kind === "sen") {
+    const s = T.senBy[a + ":" + b]; if (!s) return null;
+    const r = senRoute(s), sg = T.seg[s.seg], occBy = OCC[s.tr].get(s.b), st = senState(s);
+    return { title: t_("o.sen", { id: disp(s.id) }), sub: t_("v.kmv", { km: f1(s.km) }) + " · " + t_("r.track") + " " + (s.tr === 1 ? "I" : "II"), rows: [
+      [t_("r.state"), senStatus(s)],
+      [t_("r.block"), L("blk:" + s.tr + ":" + s.b, String(s.b + 1))],
+      [t_("r.occ"), occBy ? esc(t_("v.occ", { t: disp(occBy) })) + " " + trL(occBy) : C("good", t_("v.free"))],
+      [t_("r.fed"), lampH(railCode(s.tr, s.b))],
+      [t_("r.cabinet"), esc(t_("v.spliced", { c: t_(s.tr === 1 ? "ln.cableA" : "ln.cableB"), a: disp(sg.a.id), b: disp(sg.b.id) })) + " " + L("cab:" + sg.j + ":" + (s.tr === 1 ? "A" : "B"), "↗")],
+      [t_("r.path"), r ? pathText(r.via.i) : C("bad", t_("v.linkNo"))]
+    ], acts: [st === "off" ? ["senOn", t_("a.senOn")] : ["senOff", t_("a.senOff")], st === "false" ? ["senFix", t_("a.senFix")] : ["senFalse", t_("a.senFalse")]] };
+  }
+  if (kind === "blk") {
+    const tr = +a, bl = +b, s = T.senBy[tr + ":" + bl], occBy = OCC[tr].get(bl), asp = aspect(tr, bl);
+    return { title: t_("o.blk", { b: bl + 1, tr: tr === 1 ? "I" : "II" }), sub: t_("ln.window", { a: f1(bl * LB), b: f1(Math.min(LEN, (bl + 1) * LB)) }), rows: [
+      [t_("r.occ"), occBy ? esc(t_("v.occ", { t: disp(occBy) })) + " " + trL(occBy) : C("good", t_("v.free"))],
+      [t_("r.fed"), lampH(railCode(tr, bl))],
+      [t_("r.signal"), `<span class="lamp" style="background:${ASP[asp]}"></span>` + esc(asp === "К" ? (I18N.lang === "en" ? "R" : I18N.lang === "uz" ? "Q" : "К") : disp(asp))],
+      [t_("r.sensor"), senLabel(s) + " · " + senStatus(s)]
+    ], acts: [] };
+  }
+  if (kind === "st") {
+    const st = ST[+a]; if (!st) return null;
+    const here = S.trains.filter(t => Math.abs(t.s - st.k) <= YARD + 0.3);
+    const near = T.bs.slice().sort((x, y) => Math.abs(x.km - st.k) - Math.abs(y.km - st.k)).slice(0, 2).map(B => bsL(B.i)).join(", ");
+    return { title: t_("o.st", { s: stName(st) }), sub: t_("v.kmv", { km: st.k }), rows: [
+      [t_("r.yard"), esc(String(2 + Math.min(2, st.y)))],
+      [t_("r.trHere"), here.length ? here.map(t => trL(t.id)).join(", ") : esc(t_("v.none"))],
+      [t_("r.near"), near],
+      [t_("r.place"), +a === RBC_ST ? L("rbc", "RBC") : "—"]
+    ], acts: [["show", t_("a.show")]] };
+  }
+  if (kind === "rbc") {
+    const nodes = T.bs.filter(B => nodeOk(B.i)).length, trR = S.trains.filter(t => t.radio).length;
+    return { title: t_("o.rbc"), sub: t_("v.rbcAt", { s: stName(ST[RBC_ST]), km: ST[RBC_ST].k }), rows: [
+      [t_("r.nodes"), esc(nodes + " / " + T.bs.length)],
+      [t_("r.senOn"), esc((S.senOn ?? 0) + " / " + T.sen.length)],
+      [t_("r.trRadio"), esc(trR + " / " + S.trains.length)],
+      [t_("r.mism"), S.mism ? C("bad", String(S.mism)) : C("good", "0")],
+      [t_("r.msgs"), esc(String(Math.floor(S.msgs)))],
+      [t_("r.wire"), bsL(T.rbcNode)]
+    ], acts: [] };
+  }
+  return null;
+}
+let PS = null;   // panel structure cache
+function select(o, center) {
+  SEL = o; PS = null; renderPanel();
+  if (center) centerOn(o);
+}
+function renderPanel() {
+  const body = $("pbody");
+  const sp = SEL && spec(SEL);
+  if (!sp) { if (PS !== "empty") { body.innerHTML = `<p class="note">${esc(t_("ln.empty"))}</p>`; PS = "empty"; } return; }
+  const sig = sp.title + "|" + sp.rows.length + "|" + sp.acts.map(x => x[0]).join(",");
+  if (!PS || PS.sig !== sig) {
+    body.innerHTML = `<h3>${esc(sp.title)}</h3><p class="sub">${esc(sp.sub)}</p><dl>${sp.rows.map((r, i) => `<dt>${esc(r[0])}</dt><dd id="pr${i}">${r[1]}</dd>`).join("")}</dl>` +
+      (sp.acts.length ? `<div class="acts">${sp.acts.map(x => `<button class="b" data-act="${x[0]}">${esc(x[1])}</button>`).join("")}</div>` : "");
+    PS = { sig, rows: sp.rows.map(r => r[1]) };
+    return;
+  }
+  sp.rows.forEach((r, i) => { if (PS.rows[i] !== r[1]) { $("pr" + i).innerHTML = r[1]; PS.rows[i] = r[1]; } });
+}
+function kmOf(o) {
+  const [kind, a, b] = o.split(":");
+  if (kind === "tr") { const t = S.trains.find(x => x.id === a); return t ? t.s : null; }
+  if (kind === "bs") return T.bs[+a].km;
+  if (kind === "cab") { const sg = T.seg[+a]; return (sg.k0 + sg.k1) / 2; }
+  if (kind === "sen") return T.senBy[a + ":" + b].km;
+  if (kind === "blk") return (+b + 0.5) * LB;
+  if (kind === "st") return ST[+a].k;
+  if (kind === "rbc") return T.bs[T.rbcNode].km + 0.5;
+  return null;
+}
+function centerOn(o) { const km = kmOf(o); if (km == null) return; const x = XC(km); if (x < 80 || x > W - 80) { V.k0 = km - V.w / 2; viewChanged(); } }
+function goStation(i) { follow = null; V.w = Math.min(V.w, 6); V.k0 = ST[i].k - V.w / 2; $("stSel").value = i; viewChanged(); select("st:" + i); }
+$("pbody").addEventListener("click", e => {
+  const l = e.target.closest("[data-o]"); if (l) { const o = l.dataset.o; if (o.startsWith("st:")) goStation(+o.slice(3)); else select(o, true); return; }
+  const a = e.target.closest("[data-act]"); if (a) act(a.dataset.act);
+});
+function act(id) {
+  const [kind, a, b] = SEL.split(":");
+  if (kind === "bs") { const B = T.bs[+a]; if (id === "bsOff") { S.bsOff.add(B.i); log("log.bsOff", { bs: B.id }); } else { S.bsOff.delete(B.i); log("log.bsOn", { bs: B.id }); } drawOverviewBS(); }
+  if (kind === "cab") {
+    const sg = T.seg[+a], set = id.endsWith("A") ? S.cutA : S.cutB, c = t_(id.endsWith("A") ? "ln.cableA" : "ln.cableB");
+    if (id.startsWith("cut")) { set.add(sg.j); log("log.cut", { c, a: sg.a.id, b: sg.b.id }); } else { set.delete(sg.j); log("log.fix", { c, a: sg.a.id, b: sg.b.id }); }
+    route(); drawOverviewBS();
+  }
+  if (kind === "sen") {
+    const s = T.senBy[a + ":" + b];
+    if (id === "senOff") { S.sen[s.key] = "off"; log("log.senOff", { s: s.id }); }
+    else if (id === "senOn") { delete S.sen[s.key]; log("log.senOn", { s: s.id }); }
+    else if (id === "senFalse") { S.sen[s.key] = "false"; log("log.senFalse", { s: s.id }); }
+    else { delete S.sen[s.key]; log("log.senFix", { s: s.id }); }
+  }
+  if (kind === "tr") follow = id === "follow" ? a : null;
+  if (kind === "st" && id === "show") goStation(+a);
+  PS = null; renderPanel(); syncCtl();
+}
+
+/* ---------- close-up interaction: click objects, drag to pan, wheel to zoom ---------- */
+const det = $("det");
+let drag = null;
+const svgX = e => { const r = det.getBoundingClientRect(); return r.width ? (e.clientX - r.left) * W / r.width : 0; };
+det.addEventListener("pointerdown", e => { drag = { x: e.clientX, k0: V.k0, moved: false, id: e.pointerId }; });
+det.addEventListener("pointermove", e => {
+  if (!drag) return;
+  const r = det.getBoundingClientRect(), dx = e.clientX - drag.x;
+  if (!drag.moved && Math.abs(dx) > 4) { drag.moved = true; det.classList.add("drag"); try { det.setPointerCapture(drag.id); } catch (er) { /* not capturable */ } follow = null; }
+  if (drag.moved && r.width) { V.k0 = drag.k0 - dx * W / r.width / pxk(); viewChanged(); }
+});
+const endDrag = () => { if (drag && drag.moved) setTimeout(() => { drag = null; }, 0); else drag = null; det.classList.remove("drag"); };
+det.addEventListener("pointerup", endDrag); det.addEventListener("pointercancel", endDrag);
+det.addEventListener("click", e => {
+  if (drag && drag.moved) return;
+  const o = e.target.closest("[data-o]"); if (!o) return;
+  const id = o.dataset.o; if (id.startsWith("st:")) goStation(+id.slice(3)); else select(id);
+});
+det.addEventListener("wheel", e => { e.preventDefault(); const kx = V.k0 + svgX(e) / pxk(), f = e.deltaY > 0 ? 1.2 : 1 / 1.2; V.w *= f; V.k0 = kx - svgX(e) / (W / Math.max(3, Math.min(40, V.w))); viewChanged(); }, { passive: false });
+det.addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft") { V.k0 -= V.w * 0.2; follow = null; } else if (e.key === "ArrowRight") { V.k0 += V.w * 0.2; follow = null; }
+  else if (e.key === "+" || e.key === "=") zoom(1 / 1.4); else if (e.key === "-") zoom(1.4); else return;
+  e.preventDefault(); viewChanged();
+});
+function zoom(f) { const c = V.k0 + V.w / 2; V.w *= f; clampView(); V.k0 = c - V.w / 2; viewChanged(); }
+$("zi").addEventListener("click", () => zoom(1 / 1.4)); $("zo").addEventListener("click", () => zoom(1.4));
+$("pl").addEventListener("click", () => { follow = null; V.k0 -= V.w * 0.6; viewChanged(); }); $("pr").addEventListener("click", () => { follow = null; V.k0 += V.w * 0.6; viewChanged(); });
+
+/* ---------- tables, KPIs ---------- */
+let frameN = 0;
+function drawTables() {
+  const lost = S.trains.filter(t => t.bs === null).length, on = T.bs.length - S.bsOff.size, nodes = T.bs.filter(B => nodeOk(B.i)).length;
+  $("kpi").innerHTML = [[hms(S.clock), t_("kpi.time")], [LEN + " " + t_("u.km"), t_("kpi.len")], [ST.length, t_("kpi.st")], [on + " / " + T.bs.length, t_("kpi.bsOn")],
+    [nodes + " / " + T.bs.length, t_("kpi.nodes"), nodes < T.bs.length ? "bad" : "good"], [(S.senOn ?? 0) + " / " + T.sen.length, t_("kpi.sen"), (S.senOn ?? 0) < T.sen.length ? "warn" : "good"],
+    [lost, t_("kpi.lost"), lost ? "bad" : "good"], [S.mism, t_("kpi.mism"), S.mism ? "bad" : "good"], [Math.floor(S.msgs), t_("kpi.msgs")]]
+    .map(([v, l, c]) => `<div><b class="${c || ""}">${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
+  $("tb").innerHTML = S.trains.map(t => { const [a, b] = stretchOf(t.s), ch = t.bs === null ? ["bad", t_("ch.alsn")] : !nodeOk(t.bs) ? ["warn", t_("ch.noRbc")] : ["good", t_("ch.both")];
+    return `<tr data-o="tr:${esc(t.id)}" class="${SEL === "tr:" + t.id ? "on" : ""}"><td>${esc(disp(t.id))}</td><td>${t.tr === 1 ? "I" : "II"}</td><td>${f1(t.s)}</td><td>${esc(stName(a) + " — " + stName(b))}</td><td>${Math.round(t.vel)}</td>` +
+      `<td>${lampH(t.rail)}</td><td>${t.radio ? lampH(t.radio) : "—"}</td><td>${t.bs !== null ? esc(disp(T.bs[t.bs].id)) : "—"}</td><td class="${ch[0]}">${esc(ch[1])}</td></tr>`; }).join("");
+}
+$("tb").addEventListener("click", e => { const tr = e.target.closest("tr"); if (tr) select(tr.dataset.o, true); });
+
+/* ---------- controls ---------- */
+function syncCtl() { for (const k of ["v", "n", "isd", "r"]) { $(k).value = S[k]; $(k + "O").textContent = S[k]; } $("k").value = S.k; $("play").textContent = S.play ? t_("ctl.pause") : t_("ctl.play"); }
+function fillStations() { $("stSel").innerHTML = ST.map((st, i) => `<option value="${i}">${esc(stName(st))} · ${st.k} ${esc(t_("u.km"))}</option>`).join(""); }
+$("stSel").addEventListener("change", e => goStation(+e.target.value));
+$("v").addEventListener("input", e => { S.v = +e.target.value; syncCtl(); });
+$("r").addEventListener("input", e => { S.r = +e.target.value; syncCtl(); });
+$("k").addEventListener("change", e => { S.k = +e.target.value; });
+$("play").addEventListener("click", () => { S.play = !S.play; syncCtl(); });
+$("n").addEventListener("input", e => { $("nO").textContent = e.target.value; });
+$("n").addEventListener("change", e => { const n = +e.target.value, old = S.trains, f = fresh(n, S); S.n = n; S.trains = f.trains.map(t => old.find(o => o.id === t.id) || t); buildTrains(); log("log.ntr", { n }); if (SEL && SEL.startsWith("tr:") && !S.trains.some(t => "tr:" + t.id === SEL)) select(null); });
+$("isd").addEventListener("input", e => { $("isdO").textContent = e.target.value; });
+$("isd").addEventListener("change", e => { S.isd = +e.target.value; rebuildNet(); log("log.isd", { k: S.isd, n: T.bs.length }); });
+function rebuildNet() { buildTopology(S.isd); S.bsOff.clear(); S.cutA.clear(); S.cutB.clear(); S.trains.forEach(t => t.bs = null); route(); R = null; viewChanged(); drawOverviewBS(); if (SEL && /^(bs|cab):/.test(SEL)) select(null); }
+$("repair").addEventListener("click", () => { S.bsOff.clear(); S.cutA.clear(); S.cutB.clear(); S.sen = {}; route(); drawOverviewBS(); log("log.repair"); PS = null; renderPanel(); });
+$("reset").addEventListener("click", () => { const keep = S; S = fresh(keep.n, keep); timers = {}; follow = null; route(); buildTrains(); drawOverviewBS(); log("log.reset"); syncCtl(); PS = null; renderPanel(); });
+I18N.onChange(() => { if (!S) return; syncCtl(); fillStations(); buildOverview(); R = null; viewChanged(); buildTrains(); renderLog(); PS = null; renderPanel(); frameN = 0; });
+
+/* ---------- loop ---------- */
+let pT = 0;
+function frame(now) {
+  const dt = Math.min(0.1, (now - (last || now)) / 1000); last = now;
+  step(dt);
+  if (follow) { const t = S.trains.find(x => x.id === follow); if (t) { V.k0 = t.s - V.w / 2; viewChanged(); } }
+  drawDynamic();
+  if (frameN++ % 10 === 0) { drawTables(); drawOverviewTrains(); }
+  if (now - pT > 300) { pT = now; renderPanel(); drawOverviewBS(); }
+  requestAnimationFrame(frame);
+}
+
+buildTopology(7);
+S = fresh();
+I18N.apply(); fillStations(); syncCtl();
+route(); occ();
+buildOverview(); viewChanged(); buildTrains();
+log("log.line2", { a: ST[0], b: ST[ST.length - 1], km: LEN, s: ST.length, n: T.bs.length, r: ST[RBC_ST] });
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

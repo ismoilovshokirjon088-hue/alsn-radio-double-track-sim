@@ -23,7 +23,7 @@
       "idx.svg": "Схема участка с движущимися поездами",
       "map.title": "Ташкент — Джизак: АЛСН, радио и RBC на реальной линии",
       "map.lead": "Поезда получают код АЛСН по рельсам и связь с БС по обе стороны пути; путевые датчики и БС передают данные по ВОЛС в RBC.",
-      "map.toscheme": "Схема участка",
+      "map.toscheme": "Схема участка", "nav.line": "Длинный участок Ташкент — Джизак на своей схеме",
       "map.stnote": "Нажмите на станцию, чтобы перейти к ней.",
       "map.hint": "Нажмите на БС на карте, чтобы отключить или включить её. Нажмите на строку поезда, чтобы следить за ним. Датчики видны при увеличении карты. Блок-участки по 2 км, скорости и размещение БС условные.",
       "map.credit": "Данные: © участники OpenStreetMap (ODbL). Слой: OpenRailwayMap (CC-BY-SA 2.0).",
@@ -58,7 +58,7 @@
       "idx.svg": "Harakatlanayotgan poyezdlar bilan uchastka sxemasi",
       "map.title": "Toshkent — Jizzax: ALSN, radio va RBC haqiqiy liniyada",
       "map.lead": "Poyezdlar ALSN kodini relsdan va yo'lning ikki tomonidagi BS dan radio aloqa oladi; yo'l datchiklari va BS ma'lumotni OTAL orqali RBC ga uzatadi.",
-      "map.toscheme": "Uchastka sxemasi",
+      "map.toscheme": "Uchastka sxemasi", "nav.line": "Toshkent — Jizzax uzun uchastkasi o'z sxemamizda",
       "map.stnote": "Stansiyaga o'tish uchun uni bosing.",
       "map.hint": "BS ni o'chirish yoki yoqish uchun xaritada uni bosing. Poyezd ortidan borish uchun uning qatorini bosing. Datchiklar xarita yaqinlashtirilganda ko'rinadi. Blok-uchastkalar 2 km, tezlik va BS joylashuvi shartli.",
       "map.credit": "Ma'lumotlar: © OpenStreetMap ishtirokchilari (ODbL). Qatlam: OpenRailwayMap (CC-BY-SA 2.0).",
@@ -93,7 +93,7 @@
       "idx.svg": "Diagram of the section with moving trains",
       "map.title": "Tashkent – Jizzakh: ALSN, radio and RBC on the real line",
       "map.lead": "Trains read the ALSN code from the rails and keep radio contact with base stations on both sides of the line; trackside sensors and base stations send data over fibre to the RBC.",
-      "map.toscheme": "Section diagram",
+      "map.toscheme": "Section diagram", "nav.line": "Long Tashkent – Jizzakh section on our own diagram",
       "map.stnote": "Click a station to go to it.",
       "map.hint": "Click a base station on the map to switch it off or on. Click a train's row to follow it. Sensors appear when you zoom in. Block sections are 2 km; speeds and base-station placement are illustrative.",
       "map.credit": "Data: © OpenStreetMap contributors (ODbL). Layer: OpenRailwayMap (CC-BY-SA 2.0).",
@@ -132,5 +132,6 @@
   }
   /* language switch: <div class="langs"><button data-lang="ru">…</button>…</div> */
   document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-lang]"); if (b) set(b.dataset.lang); });
-  self.I18N = { t, apply, set, get lang() { return lang; }, onChange: f => listeners.push(f) };
+  const extend = d => { for (const l in d) D[l] = Object.assign(D[l] || {}, d[l]); };
+  self.I18N = { t, apply, set, extend, get lang() { return lang; }, onChange: f => listeners.push(f) };
 })();
