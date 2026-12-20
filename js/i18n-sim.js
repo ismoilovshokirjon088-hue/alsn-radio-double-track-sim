@@ -241,3 +241,81 @@ I18N.extend({
     "arm.off": "off", "arm.rbcOk": "linked to RBC", "arm.linkOk": "online", "arm.falseCode": "false code"
   }
 });
+/* train radio between the station dispatcher and the driver */
+I18N.extend({
+  ru: {
+    "arm.tabPrs": "Радиосвязь", "prs.title": "Переговоры ДСП — машинист", "prs.thCh": "Канал связи",
+    "prs.chDig": "цифровой радиоканал: {bs}, ВОЛС", "prs.chVhf": "ПРС 160 МГц", "prs.chNone": "нет связи",
+    "prs.call": "Вызов", "prs.stop": "Остановить", "prs.go": "Разрешить движение", "prs.lim": "Не более 40 км/ч", "prs.att": "Бдительность",
+    "prs.whoDsp": "ДСП ст. {s}:", "prs.whoDrv": "Машинист № {t}:", "prs.whoSys": "Система:",
+    "prs.d_call": "Машинист поезда № {t}, ответьте ДСП станции {s}.", "prs.r_call": "Машинист поезда № {t} слушает.",
+    "prs.d_stop": "Поезд № {t}, остановитесь.", "prs.r_stop": "Понял, останавливаюсь.",
+    "prs.d_go": "Поезд № {t}, разрешаю продолжить движение по показаниям сигналов.", "prs.r_go": "Понял, продолжаю движение по показаниям сигналов.",
+    "prs.d_lim": "Поезд № {t}, следуйте до станции {n} со скоростью не более 40 км/ч.", "prs.r_lim": "Понял, до станции {n} не более 40 км/ч.",
+    "prs.d_att": "Поезд № {t}, следуйте с особой бдительностью.", "prs.r_att": "Понял, следую с особой бдительностью.",
+    "prs.m_permit": "ДСП станции {s}, поезд № {t} к отправлению готов, прошу разрешения.", "prs.a_permit": "Поезд № {t}, отправление по показанию выходного светофора.",
+    "prs.m_fault": "ДСП станции {s}, поезд № {t}: неисправность локомотива, остановился на {km} км.", "prs.a_fault": "Поезд № {t}, понял. Ограждайте поезд, высылаю помощь.",
+    "prs.m_obst": "ДСП станции {s}, поезд № {t}: на {km} км препятствие у пути.", "prs.a_obst": "Поезд № {t}, понял, предупреждаю следующие поезда.",
+    "prs.noLink": "Нет связи с поездом № {t}: радиомодем неисправен, поезд вне зоны ПРС станции.",
+    "prs.empty": "Переговоров пока нет.", "prs.callDsp": "Связь с ДСП ст. {s}", "prs.permit": "Прошу отправление", "prs.fault": "Неисправность локомотива", "prs.obst": "Препятствие у пути",
+    "prs.hint": "Связь идёт по цифровому радиоканалу через БС и ВОЛС. Если радиомодем поезда неисправен или БС не на связи, связь идёт по ПРС 160 МГц в радиусе 15 км от станции.",
+    "log.prs": "Радиосвязь ДСП ст. {s} — поезд № {t} ({c})"
+  },
+  uz: {
+    "arm.tabPrs": "Radioaloqa", "prs.title": "ДСП — mashinist muloqoti", "prs.thCh": "Aloqa kanali",
+    "prs.chDig": "raqamli radiokanal: {bs}, ВОЛС", "prs.chVhf": "ПРС 160 MHz", "prs.chNone": "aloqa yo'q",
+    "prs.call": "Chaqirish", "prs.stop": "To'xtatish", "prs.go": "Harakatga ruxsat", "prs.lim": "40 km/soatdan oshmasin", "prs.att": "Hushyorlik",
+    "prs.whoDsp": "{s} st. ДСП:", "prs.whoDrv": "{t}-poyezd mashinisti:", "prs.whoSys": "Tizim:",
+    "prs.d_call": "{t}-poyezd mashinisti, {s} stansiyasi ДСП ga javob bering.", "prs.r_call": "{t}-poyezd mashinisti eshitmoqda.",
+    "prs.d_stop": "{t}-poyezd, to'xtang.", "prs.r_stop": "Tushundim, to'xtayapman.",
+    "prs.d_go": "{t}-poyezd, signallar ko'rsatkichi bo'yicha harakatni davom ettirishga ruxsat beraman.", "prs.r_go": "Tushundim, signallar bo'yicha harakatni davom ettiryapman.",
+    "prs.d_lim": "{t}-poyezd, {n} stansiyasigacha 40 km/soatdan oshmagan tezlikda yuring.", "prs.r_lim": "Tushundim, {n} gacha 40 km/soatdan oshmayman.",
+    "prs.d_att": "{t}-poyezd, alohida hushyorlik bilan yuring.", "prs.r_att": "Tushundim, alohida hushyorlik bilan yuryapman.",
+    "prs.m_permit": "{s} stansiyasi ДСП, {t}-poyezd jo'nashga tayyor, ruxsat so'rayman.", "prs.a_permit": "{t}-poyezd, jo'nash chiqish svetofori ko'rsatkichi bo'yicha.",
+    "prs.m_fault": "{s} stansiyasi ДСП, {t}-poyezd: lokomotiv nosoz, {km} km da to'xtadim.", "prs.a_fault": "{t}-poyezd, tushundim. Poyezdni to'sing, yordam yuboryapman.",
+    "prs.m_obst": "{s} stansiyasi ДСП, {t}-poyezd: {km} km da yo'l yonida to'siq.", "prs.a_obst": "{t}-poyezd, tushundim, keyingi poyezdlarni ogohlantiraman.",
+    "prs.noLink": "{t}-poyezd bilan aloqa yo'q: radiomodem nosoz, poyezd stansiya ПРС zonasidan tashqarida.",
+    "prs.empty": "Hozircha muloqot yo'q.", "prs.callDsp": "{s} st. ДСП bilan aloqa", "prs.permit": "Jo'nashga ruxsat so'rash", "prs.fault": "Lokomotiv nosoz", "prs.obst": "Yo'l yonida to'siq",
+    "prs.hint": "Aloqa BS va ВОЛС orqali raqamli radiokanalda boradi. Poyezd radiomodemi nosoz yoki BS aloqada bo'lmasa, stansiyadan 15 km radiusda ПРС 160 MHz orqali boradi.",
+    "log.prs": "Radioaloqa: {s} st. ДСП — {t}-poyezd ({c})"
+  },
+  en: {
+    "arm.tabPrs": "Train radio", "prs.title": "Dispatcher – driver calls", "prs.thCh": "Channel",
+    "prs.chDig": "digital radio: {bs}, fibre", "prs.chVhf": "train radio 160 MHz", "prs.chNone": "no link",
+    "prs.call": "Call", "prs.stop": "Stop", "prs.go": "Allow to proceed", "prs.lim": "Max 40 km/h", "prs.att": "Extra caution",
+    "prs.whoDsp": "{s} dispatcher:", "prs.whoDrv": "Driver of {t}:", "prs.whoSys": "System:",
+    "prs.d_call": "Driver of train {t}, answer the {s} dispatcher.", "prs.r_call": "Driver of train {t} here.",
+    "prs.d_stop": "Train {t}, stop.", "prs.r_stop": "Understood, stopping.",
+    "prs.d_go": "Train {t}, you may proceed by the signals.", "prs.r_go": "Understood, proceeding by the signals.",
+    "prs.d_lim": "Train {t}, proceed to {n} at no more than 40 km/h.", "prs.r_lim": "Understood, no more than 40 km/h to {n}.",
+    "prs.d_att": "Train {t}, proceed with extra caution.", "prs.r_att": "Understood, proceeding with extra caution.",
+    "prs.m_permit": "{s} dispatcher, train {t} ready to depart, requesting permission.", "prs.a_permit": "Train {t}, depart on the exit signal.",
+    "prs.m_fault": "{s} dispatcher, train {t}: locomotive fault, stopped at km {km}.", "prs.a_fault": "Train {t}, understood. Protect the train, help is on the way.",
+    "prs.m_obst": "{s} dispatcher, train {t}: obstruction beside the track at km {km}.", "prs.a_obst": "Train {t}, understood, warning the following trains.",
+    "prs.noLink": "No link to train {t}: radio modem failed and the train is outside the station's train-radio range.",
+    "prs.empty": "No calls yet.", "prs.callDsp": "Link to {s} dispatcher", "prs.permit": "Request departure", "prs.fault": "Locomotive fault", "prs.obst": "Obstruction by the track",
+    "prs.hint": "Calls go over the digital radio channel through the base station and fibre. If the train's radio modem has failed or the base station is down, they go over the 160 MHz train radio within 15 km of the station.",
+    "log.prs": "Train radio: {s} dispatcher – train {t} ({c})"
+  }
+});
+/* controls and shorter texts */
+I18N.extend({
+  ru: {
+    "s.more": "Ещё", "s.faults": "Отказы", "arm.closedSw": "Закрыт ДСП", "sw.bsOff": "БС выключена", "sw.xClosed": "Переезд закрыт", "prs.toDsp": "ДСП ст. {s}",
+    "s.empty": "Выберите объект на схеме.", "s.cabHint": "Выберите поезд.",
+    "s.tip": "Перетаскивание и колесо мыши — движение и масштаб. Щелчок — свойства объекта. Двойной щелчок: по поезду — кабина, по столу ДСП — АРМ ДСП. Километраж приблизительный.",
+    "arm.hint": "Щелчок по входному или выходному светофору закрывает или открывает его, по номеру поезда — кабина. Красный — занято, белый — маршрут."
+  },
+  uz: {
+    "s.more": "Yana", "s.faults": "Nosozliklar", "arm.closedSw": "ДСП yopgan", "sw.bsOff": "BS o'chiq", "sw.xClosed": "Pereyezd yopiq", "prs.toDsp": "{s} st. ДСП",
+    "s.empty": "Sxemadan obyektni tanlang.", "s.cabHint": "Poyezdni tanlang.",
+    "s.tip": "Sudrash va g'ildirak — harakat va masshtab. Bosish — obyekt xossalari. Ikki marta bosish: poyezd — kabina, ДСП stoli — АРМ ДСП. Kilometrlar taxminiy.",
+    "arm.hint": "Kirish yoki chiqish svetoforini bosish uni yopadi yoki ochadi, poyezd raqami — kabina. Qizil — band, oq — marshrut."
+  },
+  en: {
+    "s.more": "More", "s.faults": "Faults", "arm.closedSw": "Closed by dispatcher", "sw.bsOff": "Base station off", "sw.xClosed": "Crossing closed", "prs.toDsp": "{s} dispatcher",
+    "s.empty": "Pick an object on the diagram.", "s.cabHint": "Pick a train.",
+    "s.tip": "Drag and wheel: move and zoom. Click: object details. Double-click a train for the cab, the dispatcher's desk for the АРМ ДСП. Distances are approximate.",
+    "arm.hint": "Click an entry or exit signal to close or open it, a train number for the cab. Red: occupied, white: route set."
+  }
+});
