@@ -319,3 +319,39 @@ I18N.extend({
     "arm.hint": "Click an entry or exit signal to close or open it, a train number for the cab. Red: occupied, white: route set."
   }
 });
+/* voice on the train radio, folding panes with filters, connection diagrams, RBC in the interlocking post */
+I18N.extend({
+  ru: {
+    "vc.voice": "Голос", "vc.talk": "Сказать", "vc.listening": "Слушаю…",
+    "vc.tip": "Скажите приказ, например «Поезд 3, остановитесь»", "vc.tipDrv": "Скажите, например «Прошу отправление»",
+    "vc.noSr": "Распознавание речи работает в Chrome и Edge", "vc.miss": "Приказ не распознан: «{h}».", "vc.denied": "Нет доступа к микрофону.",
+    "f.all": "Все поезда", "f.allTr": "Оба пути", "f.allTy": "Все категории",
+    "f.log_all": "Все записи", "f.log_train": "Движение поездов", "f.log_fault": "Отказы", "f.log_radio": "Радиосвязь", "f.log_sig": "Сигналы и переезды",
+    "sch.aria": "Схема подключения {id}", "sch.rail": "РЦ {b}, путь {tr}", "sch.pt": "ПТ", "sch.kpt": "КПТШ-5/7", "sch.rbc": "RBC · {s}",
+    "sch.hops": "пролётов ВОЛС: {n}", "sch.direct": "напрямую", "sch.pwr": "Питание · АКБ", "sch.sw": "Коммутатор", "sch.served": "поездов: {n}",
+    "sch.toRbc": "до RBC ({s}): пролётов {n}", "sch.rbcHere": "RBC ({s}) подключён к этому узлу",
+    "v.rbcAt": "станция {s}, пост ЭЦ рядом с ДСП, {km} км"
+  },
+  uz: {
+    "vc.voice": "Ovoz", "vc.talk": "Gapirish", "vc.listening": "Eshityapman…",
+    "vc.tip": "Buyruqni ayting, masalan «3-poyezd, to'xtang»", "vc.tipDrv": "Masalan «Jo'nashga ruxsat so'rayman» deb ayting",
+    "vc.noSr": "Nutqni tanish Chrome va Edge'da ishlaydi", "vc.miss": "Buyruq tanilmadi: «{h}».", "vc.denied": "Mikrofonga ruxsat yo'q.",
+    "f.all": "Barcha poyezdlar", "f.allTr": "Ikkala yo'l", "f.allTy": "Barcha toifalar",
+    "f.log_all": "Barcha yozuvlar", "f.log_train": "Poyezdlar harakati", "f.log_fault": "Nosozliklar", "f.log_radio": "Radioaloqa", "f.log_sig": "Signallar va pereyezdlar",
+    "sch.aria": "{id} ulanish sxemasi", "sch.rail": "RZ {b}, {tr} yo'l", "sch.pt": "YT", "sch.kpt": "KPTSh-5/7", "sch.rbc": "RBC · {s}",
+    "sch.hops": "OTAL oraliqlari: {n}", "sch.direct": "to'g'ridan-to'g'ri", "sch.pwr": "Ta'minot · AKB", "sch.sw": "Kommutator", "sch.served": "poyezdlar: {n}",
+    "sch.toRbc": "RBC gacha ({s}): {n} oraliq", "sch.rbcHere": "RBC ({s}) shu tugunga ulangan",
+    "v.rbcAt": "{s} stansiyasi, EM posti DSP yonida, {km} km"
+  },
+  en: {
+    "vc.voice": "Voice", "vc.talk": "Speak", "vc.listening": "Listening…",
+    "vc.tip": "Say an order, for example “Train 3, stop”", "vc.tipDrv": "Say, for example “Request departure”",
+    "vc.noSr": "Speech recognition works in Chrome and Edge", "vc.miss": "Order not recognised: “{h}”.", "vc.denied": "No access to the microphone.",
+    "f.all": "All trains", "f.allTr": "Both tracks", "f.allTy": "All categories",
+    "f.log_all": "All entries", "f.log_train": "Train movements", "f.log_fault": "Faults", "f.log_radio": "Radio", "f.log_sig": "Signals and crossings",
+    "sch.aria": "Connection diagram of {id}", "sch.rail": "TC {b}, track {tr}", "sch.pt": "TT", "sch.kpt": "KPTSh-5/7", "sch.rbc": "RBC · {s}",
+    "sch.hops": "fibre spans: {n}", "sch.direct": "direct", "sch.pwr": "Power · battery", "sch.sw": "Switch", "sch.served": "trains: {n}",
+    "sch.toRbc": "to RBC ({s}): {n} spans", "sch.rbcHere": "RBC ({s}) connected to this node",
+    "v.rbcAt": "{s} station, interlocking post next to the dispatcher, km {km}"
+  }
+});

@@ -133,5 +133,6 @@
   /* language switch: <div class="langs"><button data-lang="ru">…</button>…</div> */
   document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-lang]"); if (b) set(b.dataset.lang); });
   const extend = d => { for (const l in d) D[l] = Object.assign(D[l] || {}, d[l]); };
-  self.I18N = { t, apply, set, extend, get lang() { return lang; }, onChange: f => listeners.push(f) };
+  const tIn = (l, k, v) => { let s = (D[l] && D[l][k]) ?? D.ru[k] ?? k; if (v) for (const x in v) s = s.split("{" + x + "}").join(v[x]); return s; };
+  self.I18N = { t, tIn, apply, set, extend, get lang() { return lang; }, onChange: f => listeners.push(f) };
 })();
