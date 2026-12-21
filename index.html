@@ -104,6 +104,13 @@ ol.prs .ch{font-size:11.5px;color:var(--amute,#93a0b8);border:1px solid currentC
 .cabprs{border-top:1px solid #1b2433;margin-top:8px;padding-top:6px;color:var(--ink)}.cabprs .prsh{color:#49d6ff}
 .klab{align-self:center;font-size:13.5px;color:var(--mute);margin-inline-end:6px}
 dialog.wide{width:min(1440px,98vw)}
+dialog.full{width:100vw;height:100vh;max-width:none;max-height:none;margin:0;border:0;border-radius:0}
+dialog.full #dlgB{max-height:calc(100vh - 60px)}
+.fobj{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:18px;align-items:start;max-width:1700px;margin:0 auto}
+@media(max-width:900px){.fobj{grid-template-columns:minmax(0,1fr)}}
+.fobj .sch{margin:0}.fobj .sub{color:var(--mute);margin:0 0 8px}
+.fobj dl{margin:0;display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);gap:8px 14px;font-size:15px}.fobj dt{color:var(--mute)}
+.fobj .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .arm{--abg:#c3c6ca;--apanel:#d5d8dc;--aedge:#8b929c;--atx:#15181c;--amute:#4b5361;--afree:#15181c;--aroute:#ffffff;--aocc:#e0140f;--alampoff:#eceeef;--apn:#0b7d16;--aplat:#a9aeb5;--aroad:#9aa0a8;font-family:"IBM Plex Sans Condensed",sans-serif;color:var(--atx);background:var(--abg);border:10px solid #17191d;border-radius:12px}
 .arm.night{--abg:#0c1421;--apanel:#121d2f;--aedge:#2b3a55;--atx:#e6ebf5;--amute:#93a0b8;--afree:#8d99ad;--aroute:#f2f5fa;--aocc:#ff453a;--alampoff:#1b2433;--apn:#30d158;--aplat:#2a3a58;--aroad:#2c3648}
 .arm-top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:8px 12px 4px}
@@ -473,7 +480,7 @@ const MAC = n => "02:4A:" + [n * 7 + 16, n * 13 + 32, n * 29 + 48, n * 3 + 64].m
 function fresh(keep) {
   const S0 = { isd: keep ? keep.isd : 7, r: keep ? keep.r : 5, k: keep ? keep.k : 20, dens: keep ? keep.dens : 1, play: true, clock: 6 * 3600,
     bsOff: new Set(), cutA: new Set(), cutB: new Set(), sen: {}, log: [], msgs: 0, mism: 0, trains: [], broken: 0, quiet: true, next: {}, numc: { 1: 0, 2: 0 }, occPrev: {},
-    lim: keep ? keep.lim.slice() : ST.slice(1).map(() => 160), sid: {}, prs: [], closed: new Set(), xMan: new Set(), xObst: new Set(), dmrOff: new Set(), camOff: new Set(), band: keep ? keep.band : "B8" };
+    lim: keep ? keep.lim.slice() : ST.slice(1).map(() => 160), sid: {}, prs: [], closed: new Set(), xMan: new Set(), xObst: new Set(), dmrOff: new Set(), camOff: new Set(), rt: 0, band: keep ? keep.band : "B8" };
   for (const ty in TYPES) for (const tr of [1, 2]) S0.next[ty + tr] = S0.clock + Math.random() * TYPES[ty].hw * 60 * 0.8;
   return S0;
 }
@@ -686,6 +693,7 @@ function step(dt) {
     sensorEvents();
     xingStep();
   }
+  S.rt += dt; for (const x of XG) roadStep(x);
   let on = 0; for (const s of T.sen) if (senRoute(s)) on++;
   S.msgs += on * dt * S.k / 60; S.senOn = on;
 }
@@ -700,13 +708,15 @@ function xTrains(x) {
 /* road traffic: cars come at random (Poisson, x.vph cars an hour) from both sides; they cross only while the crossing
    lights show the flashing white light and wait at the stop line while the red lights flash (ПДД 15, crossing rules).
    A car that stalls on the crossing is seen by the CCTV analytics and the crossing attendant within XDET_S; the
-   attendant switches on the barrier signals at once and the drivers and the station dispatcher are told by radio. */
-const CAR_T = 5, XDET_S = 6, XDET_EYE = 20;   // CCTV analytics sees a stalled car in about 6 s; without cameras the attendant needs longer
+   attendant switches on the barrier signals at once and the drivers and the station dispatcher are told by radio.
+   Cars move in real time (S.rt), not in the sped-up train time, so that they keep a real speed on the screen:
+   about 45 m from stop line to stop line in CAR_T = 10 s (about 16 km/h), at least 3 s apart in a lane. */
+const CAR_T = 10, CAR_GAP = 3, XDET_S = 6, XDET_EYE = 20;   // CCTV analytics sees a stalled car in about 6 s; without cameras the attendant needs longer
 function roadStep(x) {
-  if (x.road && S.clock >= x.next) { x.q[Math.random() < 0.5 ? 0 : 1]++; x.next = S.clock - Math.log(1 - Math.random()) * 3600 / x.vph; }
-  if (!x.road && S.clock >= x.next) x.next = S.clock + 60;
-  x.cars = x.cars.filter(c => c.stuck || S.clock - c.t0 < CAR_T);
-  if (xState(x) === "open" && !x.stuck) for (const sd of [0, 1]) if (x.q[sd] > 0 && !x.cars.some(c => c.side === sd && S.clock - c.t0 < 2)) { x.q[sd]--; x.cars.push({ side: sd, t0: S.clock }); x.n++; }
+  if (x.road && S.rt >= x.next) { x.q[Math.random() < 0.5 ? 0 : 1]++; x.next = S.rt - Math.log(1 - Math.random()) * 3600 / x.vph; }
+  if (!x.road && S.rt >= x.next) x.next = S.rt + 60;
+  x.cars = x.cars.filter(c => c.stuck || S.rt - c.t0 < CAR_T);
+  if (xState(x) === "open" && !x.stuck) for (const sd of [0, 1]) if (x.q[sd] > 0 && !x.cars.some(c => c.side === sd && S.rt - c.t0 < CAR_GAP)) { x.q[sd]--; x.cars.push({ side: sd, t0: S.rt }); x.n++; }
   x.q = x.q.map(n => Math.min(n, 9));
   if (x.stuck && !x.stuck.alarm && S.clock - x.stuck.t0 >= (xCamsOk(x) ? XDET_S : XDET_EYE)) {
     x.stuck.alarm = true; S.xObst.add(x.id); log("log.xStuck", { x: xName(x) });
@@ -716,7 +726,7 @@ function roadStep(x) {
 }
 function xStall(x) {
   if (x.stuck) return;
-  let c = x.cars.find(z => S.clock - z.t0 < CAR_T); if (!c) { c = { side: Math.random() < 0.5 ? 0 : 1, t0: S.clock - CAR_T / 2 }; x.cars.push(c); }
+  let c = x.cars.find(z => S.rt - z.t0 < CAR_T); if (!c) { c = { side: Math.random() < 0.5 ? 0 : 1, t0: S.rt - CAR_T / 2 }; x.cars.push(c); }
   c.stuck = true; x.stuck = { t0: S.clock, car: c, tr: c.side === 0 ? 1 : 2, alarm: false }; log("log.xStall", { x: xName(x) });
 }
 function xFree(x) {
@@ -725,7 +735,6 @@ function xFree(x) {
 }
 function xingStep() {
   for (const x of XG) {
-    roadStep(x);
     const need = S.xMan.has(x.id) || S.xObst.has(x.id) || !!x.stuck || xTrains(x).length > 0;
     if (need && x.t0 == null) { x.t0 = S.clock; log("log.xClose", { x: xName(x) }); }
     if (!need && x.t0 != null) { x.t0 = null; log("log.xOpen", { x: xName(x) }); }
@@ -973,7 +982,7 @@ function drawXing(x, R, now) {
   R.lights.forEach(([r1, r2, w]) => { const on = stt !== "open"; r1.setAttribute("fill", on && blink ? "#ff453a" : "#331513"); r2.setAttribute("fill", on && !blink ? "#ff453a" : "#331513"); w.setAttribute("fill", !on && blink ? "#f2f5fa" : "#2a2f3a"); });
   R.uzp.forEach(u => u.setAttribute("opacity", stt === "closed" && dt > XLOWER_S + 2 ? 1 : 0));
   R.zs.forEach(z => z.setAttribute("fill", S.xObst.has(x.id) ? "#ff453a" : "#1a2333"));
-  const key = x.q.join() + "|" + x.cars.length + "|" + (x.stuck ? 1 : 0) + "|" + (x.cars.length ? Math.round(S.clock * 4) : 0);
+  const key = x.q.join() + "|" + x.cars.length + "|" + (x.stuck ? 1 : 0) + "|" + (x.cars.length ? Math.round(S.rt * 12) : 0);
   if (R.carKey === key) return; R.carKey = key; R.cars.textContent = "";
   const cw = Math.max(5, R.rw / 2 - 3), y0 = Y.trI - 48, y1 = Y.trII + 48, lane = sd => R.cx + (sd === 0 ? -1 : 1) * R.rw / 4 - cw / 2;
   const car = (sd, y, col) => sv("rect", { x: lane(sd), y: y - 6, width: cw, height: 12, rx: 2.5, fill: col, stroke: "#0a1120", "stroke-width": 1 }, R.cars);
@@ -981,7 +990,7 @@ function drawXing(x, R, now) {
   for (let n = 0; n < Math.min(6, x.q[0]); n++) car(0, y0 - 9 - n * 15, COLS[(n + x.id) % 5]);
   for (let n = 0; n < Math.min(6, x.q[1]); n++) car(1, y1 + 9 + n * 15, COLS[(n + x.id + 2) % 5]);
   for (const c of x.cars) {
-    const p = Math.min(1, (S.clock - c.t0) / CAR_T), y = c.stuck ? (c.side === 0 ? Y.trI : Y.trII) : c.side === 0 ? y0 + p * (y1 + 12 - y0) : y1 - p * (y1 + 12 - y0);
+    const p = Math.min(1, (S.rt - c.t0) / CAR_T), y = c.stuck ? (c.side === 0 ? Y.trI : Y.trII) : c.side === 0 ? y0 + p * (y1 + 12 - y0) : y1 - p * (y1 + 12 - y0);
     const el = car(c.side, y, c.stuck ? "#ff453a" : COLS[(Math.round(c.t0) + x.id) % 5]);
     if (c.stuck) { el.setAttribute("stroke", "#ffd60a"); el.setAttribute("stroke-width", 2); }
   }
@@ -1253,7 +1262,7 @@ function spec(o) {
     const sens = T.sen.filter(s => s.seg === sg.j), viaHere = T.bs.filter(B => ROUTE.path[B.i] && ROUTE.path[B.i].includes(sg.j)).length;
     const trains = S.trains.filter(t => t.bs !== null && ROUTE.path[t.bs] && ROUTE.path[t.bs].includes(sg.j)).length;
     const senVia = T.sen.filter(s => { const r = senRoute(s); return r && r.edges.includes(sg.j); }).length;
-    return { title: t_("o.cab", { a: disp(sg.a.id), b: disp(sg.b.id) }), sub: t_("s.window", { a: f1(sg.k0), b: f1(sg.k1) }), rows: [
+    return { title: t_("o.cab", { a: disp(sg.a.id), b: disp(sg.b.id) }), sub: t_("s.window", { a: f1(sg.k0), b: f1(sg.k1) }), sch: cabScheme(sg), rows: [
       [t_("r.cabA"), ca ? C("bad", t_("v.cut")) : C("good", t_("v.ok"))],
       [t_("r.cabB"), cb ? C("bad", t_("v.cut")) : C("good", t_("v.ok"))],
       [t_("r.seg"), state],
@@ -1405,6 +1414,22 @@ function camScheme(c) {
   h += sBox(104, 156, 128, 24, t_("sch.nvr", { s: stName(ST[RBC_ST]) }), r ? "#49d6ff" : SR_, "nvr");
   return h + `</svg>`;
 }
+function cabScheme(sg) {
+  const ca = S.cutA.has(sg.j), cb = S.cutB.has(sg.j), xa = 52, xb = 284, X = km => xa + (xb - xa) * Math.max(0, Math.min(1, (km - sg.k0) / Math.max(0.01, sg.k1 - sg.k0)));
+  let h = `<svg class="sch" viewBox="0 0 336 200" role="img" aria-label="${esc(t_("sch.aria", { id: disp(sg.a.id) + " — " + disp(sg.b.id) }))}">`;
+  h += sTxt(168, 16, t_("sch.span", { km: f1(Math.abs(sg.k1 - sg.k0)) }), "middle", "hd");
+  for (const [c, y, cut] of [["A", 62, ca], ["B", 132, cb]]) {
+    h += `<g data-o="cab:${sg.j}:${c}" class="sl">${sLn(`29,${y} 307,${y}`, cut ? SR_ : SB, 3.5, cut ? "6 4" : "")}${sTxt(168, y - 8, t_(c === "A" ? "s.cableA" : "s.cableB") + (cut ? " · " + t_("v.cut") : ""), "middle")}</g>`;
+    for (const sn of T.sen.filter(z => z.seg === sg.j && (z.tr === 1) === (c === "A"))) { const x = X(sn.km), ok = !!senRoute(sn); h += `<g data-o="sen:${sn.key}" class="sl"><rect x="${x - 4}" y="${y + 6}" width="8" height="8" rx="1.5" fill="#2a3a58" stroke="${ok ? SB : SR_}" stroke-width="1.4"/>${sLn(`${x},${y} ${x},${y + 6}`, ok ? SB : SR_, 1.2)}</g>`; }
+    for (const cm of T.cam.filter(z => z.seg === sg.j && z.top === (c === "A"))) { const x = X(cm.km), ok = !!camRoute(cm); h += `<g data-o="cam:${cm.n}" class="sl"><path d="M${x - 4},${y - 14} h8 l3,-3 v8 l-3,-3 h-8 Z" fill="${ok ? "#49d6ff" : SR_}"/>${sLn(`${x},${y - 12} ${x},${y}`, ok ? SB : SR_, 1.2)}</g>`; }
+  }
+  for (const [B, x] of [[sg.a, 6], [sg.b, 284]]) h += sBox(x, 84, 46, 24, disp(B.id), nodeOk(B.i) ? SB : SA, "bs:" + B.i) + sLn(`${x + 23},84 ${x + 23},62`, SB, 1.6) + sLn(`${x + 23},108 ${x + 23},132`, SB, 1.6);
+  const ns = T.sen.filter(z => z.seg === sg.j).length, nc = T.cam.filter(z => z.seg === sg.j).length;
+  h += sTxt(168, 160, t_("sch.spanLoad", { s: ns, c: nc }), "middle");
+  const ok = nodeOk(sg.a.i) || nodeOk(sg.b.i);
+  h += `<g data-o="rbc" class="sl"><rect x="56" y="168" width="224" height="24" rx="12" fill="${ok ? "#49d6ff" : SR_}" fill-opacity=".14" stroke="${ok ? "#49d6ff" : SR_}" stroke-width="1.4"/>${sTxt(168, 184, ok ? t_("sch.spanRbc", { s: stName(ST[RBC_ST]) }) : t_("v.linkNo"), "middle", "hd")}</g>`;
+  return h + `</svg>`;
+}
 function bsScheme(B) {
   const off = S.bsOff.has(B.i), ok = nodeOk(B.i), served = S.trains.filter(t => t.bs === B.i).length, L = T.bs[B.i - 1], Rn = T.bs[B.i + 1];
   const rc = off ? SR_ : SG, mc = off ? SN : "#c9d1df";
@@ -1535,7 +1560,7 @@ let DLG = null;
 const dlg = $("dlg");
 function openDlg(kind, ref) {
   DLG = { kind, ref, built: false, cache: {} };
-  dlg.classList.toggle("wide", kind === "dsp");
+  dlg.classList.toggle("wide", kind === "dsp"); dlg.classList.toggle("full", kind === "obj");
   if (dlg.showModal) { if (!dlg.open) dlg.showModal(); } else dlg.setAttribute("open", "");
   renderDlg();
 }
@@ -1545,8 +1570,14 @@ dlg.addEventListener("close", () => { DLG = null; });
 dlg.addEventListener("click", e => { if (e.target === dlg) closeDlg(); });
 function openCab(uid) { select("tr:" + uid); openDlg("cab", uid); }
 function openDsp(i) { select("st:" + i); openDlg("dsp", i); }
+function openObj(o) { select(o); openDlg("obj", o); }
 $("dlgB").addEventListener("click", e => {
   if (armClick(e)) return;
+  if (DLG && DLG.kind === "obj") {
+    const l = e.target.closest("[data-o]"); if (l) { const o = l.dataset.o; if (o.startsWith("tr:")) { openCab(+o.slice(3)); return; } if (spec(o)) { DLG.ref = o; select(o); DLG.built = false; renderDlg(); } return; }
+    const a = e.target.closest("[data-act]"); if (a) { SEL = DLG.ref; act(a.dataset.act); if (!spec(DLG.ref)) { closeDlg(); return; } DLG.built = false; renderDlg(); }
+    return;
+  }
   const dv = e.target.closest("[data-drv]"); if (dv && DLG && DLG.kind === "cab") { prsDriver(DLG.ref, dv.dataset.drv); return; }
   if (e.target.closest("[data-voice]")) { voiceToggle(); return; }
   const mc = e.target.closest("[data-mic]"); if (mc && DLG && DLG.kind === "cab") { const uid = DLG.ref, t = S.trains.find(x => x.uid === uid); if (t) listen("drv", alts => vcDrv(uid, alts), stNear(t), t); return; }
@@ -1591,6 +1622,20 @@ function renderDlg() {
     { const di = stNear(t), ch = prsChannel(t, di), h = `${esc(t_("prs.toDsp", { s: stName(ST[di]) }))} · ${esc(chName(ch))}`; if ($("cabDsp").innerHTML !== h) $("cabDsp").innerHTML = h;
       const pl = `<h4 class="prsh">${esc(t_("prs.title"))}</h4>` + prsList(S.prs.filter(m => m.uid === t.uid).slice(0, 4)); if (DLG.cache.prs !== pl) { $("cabPrs").innerHTML = pl; DLG.cache.prs = pl; } }
     if (DLG.cabState !== [t.hold, t.radioFail, t.alsnFail].join() && !document.querySelector("#dlgB .menu:not([hidden])")) DLG.built = false;
+    return;
+  }
+  if (DLG.kind === "obj") {
+    const sp = spec(DLG.ref); if (!sp) { closeDlg(); return; }
+    const sig = sp.title + "|" + sp.rows.length + "|" + sp.acts.map(x => x[0] + (x[2] && x[2].on ? "+" : "")).join(",");
+    if (!DLG.built || DLG.sig !== sig) {
+      $("dlgT").textContent = sp.title;
+      $("dlgB").innerHTML = `<div class="fobj"><div id="fSch">${sp.sch || ""}</div><div><p class="sub">${esc(sp.sub)}</p><dl>${sp.rows.map((r, q) => `<dt>${esc(r[0])}</dt><dd id="fr${q}">${r[1]}</dd>`).join("")}</dl>${sp.acts.length ? `<div class="acts">${actsHTML(sp.acts)}</div>` : ""}</div></div>`;
+      DLG.built = true; DLG.sig = sig; DLG.cache = { rows: sp.rows.map(r => r[1]), sch: sp.sch };
+      if (!sp.sch) $("fSch").hidden = true;
+      return;
+    }
+    sp.rows.forEach((r, q) => { if (DLG.cache.rows[q] !== r[1]) { $("fr" + q).innerHTML = r[1]; DLG.cache.rows[q] = r[1]; } });
+    if (sp.sch && DLG.cache.sch !== sp.sch && !document.querySelector("#dlgB .menu:not([hidden])")) { $("fSch").innerHTML = sp.sch; DLG.cache.sch = sp.sch; }
     return;
   }
   // station dispatcher: АРМ ДСП
@@ -2033,7 +2078,7 @@ det.addEventListener("click", e => {
 det.addEventListener("dblclick", e => {
   const o = e.target.closest("[data-o]"); if (!o) return;
   const id = o.dataset.o;
-  if (id.startsWith("tr:")) openCab(+id.slice(3)); else if (id.startsWith("dsp:")) openDsp(+id.slice(4));
+  if (id.startsWith("tr:")) openCab(+id.slice(3)); else if (id.startsWith("dsp:")) openDsp(+id.slice(4)); else if (spec(id)) openObj(id);
 });
 det.addEventListener("wheel", e => { e.preventDefault(); const x = svgX(e), kx = V.k0 + x / pxk(); V.w *= e.deltaY > 0 ? 1.2 : 1 / 1.2; V.w = Math.max(2, Math.min(40, V.w)); V.k0 = kx - x / pxk(); viewChanged(); }, { passive: false });
 det.addEventListener("keydown", e => {
@@ -2100,7 +2145,7 @@ I18N.onChange(() => { if (!S) return; fltMenus(); syncCtl(); fillStations(); bui
 /* ---------- start: warm up two and a half hours so the section is already busy ---------- */
 function start(keep) {
   S = fresh(keep); PKT = []; follow = null;
-  for (const x of XG) Object.assign(x, { t0: null, q: [0, 0], cars: [], next: S.clock + Math.random() * 120, n: 0, stuck: null, road: true });
+  for (const x of XG) Object.assign(x, { t0: null, q: [0, 0], cars: [], next: Math.random() * 60, n: 0, stuck: null, road: true });
   for (const G of TG.values()) G.g.remove(); TG.clear();
   route();
   const k = S.k; S.k = 1;

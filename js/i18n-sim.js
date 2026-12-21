@@ -303,19 +303,19 @@ I18N.extend({
   ru: {
     "s.more": "Ещё", "s.faults": "Отказы", "arm.closedSw": "Закрыт ДСП", "sw.bsOff": "БС выключена", "sw.xClosed": "Переезд закрыт", "prs.toDsp": "ДСП ст. {s}",
     "s.empty": "Выберите объект на схеме.", "s.cabHint": "Выберите поезд.",
-    "s.tip": "Перетаскивание и колесо мыши — движение и масштаб. Щелчок — свойства объекта. Двойной щелчок: по поезду — кабина, по столу ДСП — АРМ ДСП. Километраж приблизительный.",
+    "s.tip": "Перетаскивание и колесо мыши — движение и масштаб. Щелчок — свойства объекта. Двойной щелчок: по поезду — кабина, по столу ДСП — АРМ ДСП, по другому объекту — полный экран. Километраж приблизительный.",
     "arm.hint": "Щелчок по входному или выходному светофору закрывает или открывает его, по номеру поезда — кабина. Красный — занято, белый — маршрут."
   },
   uz: {
     "s.more": "Yana", "s.faults": "Nosozliklar", "arm.closedSw": "ДСП yopgan", "sw.bsOff": "BS o'chiq", "sw.xClosed": "Pereyezd yopiq", "prs.toDsp": "{s} st. ДСП",
     "s.empty": "Sxemadan obyektni tanlang.", "s.cabHint": "Poyezdni tanlang.",
-    "s.tip": "Sudrash va g'ildirak — harakat va masshtab. Bosish — obyekt xossalari. Ikki marta bosish: poyezd — kabina, ДСП stoli — АРМ ДСП. Kilometrlar taxminiy.",
+    "s.tip": "Sudrash va g'ildirak — harakat va masshtab. Bosish — obyekt xossalari. Ikki marta bosish: poyezd — kabina, ДСП stoli — АРМ ДСП, boshqa obyekt — to'liq ekran. Kilometrlar taxminiy.",
     "arm.hint": "Kirish yoki chiqish svetoforini bosish uni yopadi yoki ochadi, poyezd raqami — kabina. Qizil — band, oq — marshrut."
   },
   en: {
     "s.more": "More", "s.faults": "Faults", "arm.closedSw": "Closed by dispatcher", "sw.bsOff": "Base station off", "sw.xClosed": "Crossing closed", "prs.toDsp": "{s} dispatcher",
     "s.empty": "Pick an object on the diagram.", "s.cabHint": "Pick a train.",
-    "s.tip": "Drag and wheel: move and zoom. Click: object details. Double-click a train for the cab, the dispatcher's desk for the АРМ ДСП. Distances are approximate.",
+    "s.tip": "Drag and wheel: move and zoom. Click: object details. Double-click a train for the cab, the dispatcher's desk for the АРМ ДСП, any other object for a full-screen view. Distances are approximate.",
     "arm.hint": "Click an entry or exit signal to close or open it, a train number for the cab. Red: occupied, white: route set."
   }
 });
@@ -378,7 +378,8 @@ I18N.extend({
     "o.cam": "Камера CCTV {id}", "v.camSt": "ст. {s}", "v.camX": "переезд {x}", "v.camOffS": "выключена", "v.camOk": "видео идёт на NVR",
     "r.video": "Видео", "v.video": "1080p, H.265, около 4 Мбит/с", "r.ana": "Видеоаналитика", "v.anaObst": "автомобиль на переезде", "v.anaClear": "переезд свободен", "v.anaPlat": "контроль края платформы",
     "sw.camOff": "Камера выключена", "log.camOff": "{c} выключена", "log.camOn": "{c} в работе", "sch.nvr": "NVR + RBC · {s}",
-    "o.nvr": "Видеосервер CCTV (NVR)", "r.cams": "Камеры на связи", "r.bitrate": "Поток видео", "v.mbps": "{n} Мбит/с", "r.toRbc": "Связь с RBC", "v.nvrRbc": "в RBC идёт только тревога «препятствие на переезде», видео выводится на АРМ ДСП"
+    "o.nvr": "Видеосервер CCTV (NVR)", "r.cams": "Камеры на связи", "r.bitrate": "Поток видео", "v.mbps": "{n} Мбит/с", "r.toRbc": "Связь с RBC", "v.nvrRbc": "в RBC идёт только тревога «препятствие на переезде», видео выводится на АРМ ДСП",
+    "sch.span": "Пролёт ВОЛС, {km} км", "sch.spanLoad": "Д: {s}, камер: {c}", "sch.spanRbc": "кольцо ВОЛС → RBC ({s})"
   },
   uz: {
     "s.toSt": "Masofa", "s.dir": "Harakat",
@@ -401,7 +402,8 @@ I18N.extend({
     "o.cam": "CCTV kamerasi {id}", "v.camSt": "{s} st.", "v.camX": "{x} pereyezdi", "v.camOffS": "o'chirilgan", "v.camOk": "video NVR ga bormoqda",
     "r.video": "Video", "v.video": "1080p, H.265, taxminan 4 Mbit/s", "r.ana": "Videoanalitika", "v.anaObst": "pereyezdda avtomobil", "v.anaClear": "pereyezd bo'sh", "v.anaPlat": "platforma chetini nazorat",
     "sw.camOff": "Kamera o'chiq", "log.camOff": "{c} o'chirildi", "log.camOn": "{c} ishlayapti", "sch.nvr": "NVR + RBC · {s}",
-    "o.nvr": "CCTV videoserveri (NVR)", "r.cams": "Aloqadagi kameralar", "r.bitrate": "Video oqimi", "v.mbps": "{n} Mbit/s", "r.toRbc": "RBC bilan aloqa", "v.nvrRbc": "RBC ga faqat «pereyezdda to'siq» signali boradi, video ДСП ish joyiga chiqadi"
+    "o.nvr": "CCTV videoserveri (NVR)", "r.cams": "Aloqadagi kameralar", "r.bitrate": "Video oqimi", "v.mbps": "{n} Mbit/s", "r.toRbc": "RBC bilan aloqa", "v.nvrRbc": "RBC ga faqat «pereyezdda to'siq» signali boradi, video ДСП ish joyiga chiqadi",
+    "sch.span": "OTAL oralig'i, {km} km", "sch.spanLoad": "D: {s}, kamera: {c}", "sch.spanRbc": "OTAL halqasi → RBC ({s})"
   },
   en: {
     "s.toSt": "Distance", "s.dir": "Movement",
@@ -424,6 +426,7 @@ I18N.extend({
     "o.cam": "CCTV camera {id}", "v.camSt": "{s} station", "v.camX": "level crossing {x}", "v.camOffS": "switched off", "v.camOk": "streaming to the NVR",
     "r.video": "Video", "v.video": "1080p, H.265, about 4 Mbit/s", "r.ana": "Video analytics", "v.anaObst": "car on the crossing", "v.anaClear": "crossing clear", "v.anaPlat": "platform edge watch",
     "sw.camOff": "Camera off", "log.camOff": "{c} switched off", "log.camOn": "{c} in service", "sch.nvr": "NVR + RBC · {s}",
-    "o.nvr": "CCTV video server (NVR)", "r.cams": "Cameras online", "r.bitrate": "Video stream", "v.mbps": "{n} Mbit/s", "r.toRbc": "Link to the RBC", "v.nvrRbc": "only the \"obstruction on the crossing\" alarm goes to the RBC; the video goes to the dispatcher's workstation"
+    "o.nvr": "CCTV video server (NVR)", "r.cams": "Cameras online", "r.bitrate": "Video stream", "v.mbps": "{n} Mbit/s", "r.toRbc": "Link to the RBC", "v.nvrRbc": "only the \"obstruction on the crossing\" alarm goes to the RBC; the video goes to the dispatcher's workstation",
+    "sch.span": "Fibre span, {km} km", "sch.spanLoad": "sensors: {s}, cameras: {c}", "sch.spanRbc": "fibre ring → RBC ({s})"
   }
 });
