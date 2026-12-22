@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Участок Ташкент — Джизак: АЛСН + радиоканал</title>
 <meta name="description" content="Симуляция двухпутного участка Ташкент — Джизак: поезда разных категорий, АЛСН по рельсам и тот же код по радио от КПТШ-5/7 через кольцо ВОЛС, RBC и БС. Каждый объект показывает своё состояние и подключение.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%230b1726%22/%3E%3Cpath d=%22M4 12h24M4 20h24%22 stroke=%22%23cfd8e3%22 stroke-width=%222%22/%3E%3Ccircle cx=%2222%22 cy=%2212%22 r=%223.5%22 fill=%22%2338d4ff%22/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -127,7 +128,7 @@ dialog.full #dlgB{max-height:calc(100vh - 60px)}
 .arm-views{display:flex;flex-wrap:wrap;gap:4px}
 .vbtn,.tbtn,.abtn2{font:600 13.5px "IBM Plex Sans Condensed",sans-serif;min-height:34px;padding:0 12px;border:1px solid var(--aedge);border-radius:4px;background:var(--apanel);color:var(--atx);cursor:pointer}
 .vbtn[aria-selected=true],.tbtn[aria-selected=true]{background:#1d6fe0;border-color:#1d6fe0;color:#fff}
-.vbtn:disabled{opacity:.45;cursor:default}
+.vbtn:disabled,.abtn2:disabled,.b:disabled,.prs-bar select:disabled{opacity:.45;cursor:default}
 .vbtn:focus-visible,.tbtn:focus-visible,.abtn2:focus-visible,.asig:focus-visible,.abtn:focus-visible{outline:3px solid #ffb347;outline-offset:2px}
 .arm-tools{display:flex;gap:8px;align-items:center}.arm-esr{font-size:13px;color:var(--amute)}
 .arm-scr{padding:0 6px}
@@ -236,7 +237,7 @@ ol.prs li.spk b::after{content:"";display:inline-block;width:7px;height:7px;marg
   <label class="adv"><span data-i18n="ctl.isd">Шаг БС, км</span> <span class="pair"><input type="range" id="isd" min="2" max="20" step="0.5" value="7"><input type="number" id="isdN" min="1" max="30" step="0.5" class="num" data-i18n-attr="aria-label:ctl.isd"></span></label>
   <label class="adv"><span data-i18n="ctl.radius">Радиус БС, км</span> <span class="pair"><input type="range" id="r" min="1" max="20" step="0.5" value="5"><input type="number" id="rN" min="0.5" max="30" step="0.5" class="num" data-i18n-attr="aria-label:ctl.radius"></span></label>
   <button class="b" id="fx" data-i18n-attr="title:fx.title"><span aria-hidden="true">ƒ(x)</span> <span data-i18n="fx.btn">Формулы</span></button>
-  <label class="adv"><span data-i18n="ctl.accel">Ускорение времени</span> <output id="kO"></output><input type="range" id="k" min="1" max="300" step="1" value="20"></label>
+  <label class="adv"><span data-i18n="ctl.accel">Ускорение времени</span> <output id="kO"></output><input type="range" id="k" min="1" max="300" step="1" value="20" data-i18n-attr="aria-label:ctl.accel"></label>
   <div class="seg" role="group" data-i18n-attr="aria-label:ctl.accel" id="kSeg"><button data-k="1">×1</button><button data-k="20">×20</button><button data-k="60">×60</button><button data-k="300">×300</button></div>
 </div>
 
@@ -611,6 +612,9 @@ function radioCode(tr, b) { const s = T.senBy[tr + ":" + b]; if (!s || !senRoute
 /* ---------- trains ---------- */
 const bsDist = (b, t) => Math.hypot(b.km - t.s, 0.35);
 function cands(t) { if (SYS() === "DMR") return []; return T.bs.filter(b => !S.bsOff.has(b.i)).map(b => ({ b, d: bsDist(b, t) })).filter(c => c.d <= S.r).sort((x, y) => x.d - y.d); }
+/* inside station limits (between the entry signals) a train is at the station, not on a stretch */
+function stAt(s) { for (let i = 0; i < ST.length; i++) { const st = ST[i]; if (Math.abs(s - st.k) <= (st.op ? 0.25 : stEdge(st))) return i; } return null; }
+function whereTxt(s) { const i = stAt(s); if (i != null) return t_(ST[i].op ? "v.atOp" : "v.atSt", { s: stName(ST[i]) }); const [a, b] = stretchOf(s); return stName(a) + " — " + stName(b); }
 function stretchOf(s) { let a = ST[0], b = ST[ST.length - 1]; for (let i = 0; i < ST.length - 1; i++) if (s >= ST[i].k && s <= ST[i + 1].k) { a = ST[i]; b = ST[i + 1]; break; } return [a, b]; }
 const stopPoint = (t, i) => Math.max(0.02, Math.min(LEN - 0.02, ST[i].k + t.dir * (ST[i].op ? 0.08 : t.ty.len / 2000)));
 function stopsAt(t, i) {
@@ -992,7 +996,9 @@ function viewChanged() {
   if (!R || R.w !== V.w || V.k0 < R.rk0 + 0.1 || V.k0 + V.w > R.rk0 + 3 * V.w - 0.1) renderStatic(); else placeStatic();
   $("win").textContent = t_("s.window", { a: f1(Math.max(0, V.k0)), b: f1(Math.min(LEN, V.k0 + V.w)) });
   drawOverviewWindow();
+  syncSt();
 }
+function syncSt() { const c = V.k0 + V.w / 2; let b = 0; ST.forEach((st, i) => { if (Math.abs(st.k - c) < Math.abs(ST[b].k - c)) b = i; }); const el = $("stSel"); if (el && el.value !== String(b) && document.activeElement !== el) el.value = b; }
 
 /* trains: drawn to scale, groups created and removed as trains enter and leave the section */
 let TG = new Map();
@@ -1272,10 +1278,10 @@ function spec(o) {
     return { title: t_("o.train", { n: t.no }), sub: t_("t." + t.type) + " · " + t_("t.cars", { n: t.ty.cars, m: t.ty.len }), rows: [
       [t_("r.track"), esc(t_("v.trackv", { tr: trName(t.tr), d: t_("v.to", { s: stName(ST[t.to]) }) }))],
       [t_("r.km"), esc(t_("v.km", { km: f1(t.s) }))],
-      [t_("r.stretch"), stL(ST.indexOf(s1)) + " — " + stL(ST.indexOf(s2))],
+      (stAt(t.s) != null ? [t_("r.where"), esc(t_(ST[stAt(t.s)].op ? "v.atOp" : "v.atSt", { s: "\u0001" })).replace("\u0001", stL(stAt(t.s)))] : [t_("r.stretch"), stL(ST.indexOf(s1)) + " — " + stL(ST.indexOf(s2))]),
       [t_("r.speed"), esc(t_("v.kmh", { v: Math.round(t.v * 3.6) })) + " / " + esc(t_("v.kmh", { v: Math.round(Math.min(t.vlim || t.ty.vmax, t.allow * 3.6)) }))],
       [t_("r.lim"), limText(t)],
-      [t_("r.next"), ns ? stL(ns.i) + " · " + esc(t_("v.km", { km: f1(Math.max(0, ns.d)) })) : esc(t_("v.noStop"))],
+      [t_("r.next"), ns ? stL(ns.i) + " · " + esc(t_("v.dist", { km: f1(Math.max(0, ns.d)) })) : esc(t_("v.noStop"))],
       [t_("r.block"), L("blk:" + t.tr + ":" + hb, String(hb + 1))],
       [t_("r.second"), second ? bsL(second.b.i) : esc(t_("v.none"))],
       [t_("r.bsRbc"), t.bs !== null ? pathText(t.bs) : "—"],
@@ -1672,7 +1678,7 @@ function renderDlg() {
       `<dt>${esc(t_("r.cmp"))}</dt><dd>${cmp}</dd></dl></div>` +
       `<div class="scr-bot"><div>${esc(t_("s.target"))}: <b style="color:#e6ebf5">${esc(tgt)}</b><div class="bar"><i style="width:${Math.round(frac * 100)}%"></i></div></div>` +
       `<div>${bars(t)}${t.bs !== null ? esc(disp(T.bs[t.bs].id)) + " · " + (nodeOk(t.bs) ? C("good", "RBC ✓") : C("warn", t_("ch.noRbc"))) : C("bad", t_("ch.alsn"))}</div>` +
-      `<div>${esc(t_("r.freq"))}: <b style="color:#e6ebf5">${esc(freqText(t).join(" · "))}</b></div><div>${esc(t_("r.stretch"))}: <b style="color:#e6ebf5">${esc(stName(s1) + " — " + stName(s2))}</b></div><div>${esc(t_("r.next"))}: <b style="color:#e6ebf5">${ns ? esc(stName(ST[ns.i]) + " · " + t_("v.km", { km: f1(Math.max(0, ns.d)) })) : esc(t_("v.noStop"))}</b></div></div>`;
+      `<div>${esc(t_("r.freq"))}: <b style="color:#e6ebf5">${esc(freqText(t).join(" · "))}</b></div><div>${esc(t_(stAt(t.s) != null ? "r.where" : "r.stretch"))}: <b style="color:#e6ebf5">${esc(whereTxt(t.s))}</b></div><div>${esc(t_("r.next"))}: <b style="color:#e6ebf5">${ns ? esc(stName(ST[ns.i]) + " · " + t_("v.dist", { km: f1(Math.max(0, ns.d)) })) : esc(t_("v.noStop"))}</b></div></div>`;
     { const di = stNear(t), ch = prsChannel(t, di), h = `${esc(t_("prs.toDsp", { s: stName(ST[di]) }))} · ${esc(chName(ch))}`; if ($("cabDsp").innerHTML !== h) $("cabDsp").innerHTML = h;
       const pl = `<h4 class="prsh">${esc(t_("prs.title"))}</h4>` + prsList(S.prs.filter(m => m.uid === t.uid).slice(0, 4)); if (DLG.cache.prs !== pl) { $("cabPrs").innerHTML = pl; DLG.cache.prs = pl; } }
     if (DLG.cabState !== [t.hold, t.radioFail, t.alsnFail].join() && !document.querySelector("#dlgB .menu:not([hidden])")) DLG.built = false;
@@ -1704,16 +1710,18 @@ function fxHTML() {
   const t = selT || S.trains.find(x => x.bs !== null) || S.trains[0];
   const B = SEL && SEL.startsWith("bs:") ? T.bs[+SEL.slice(3)] : t && t.bs !== null ? T.bs[t.bs] : T.bs[0];
   const n0 = (v, d) => Number(v).toFixed(d == null ? 1 : d), K = x => t_("fxv." + x);
-  const card = (k, eq, vars, res) => `<section class="fx"><h3>${esc(t_("fx." + k))}</h3><p class="use">${esc(t_("fxu." + k))}</p><p class="eq">${eq}</p><dl>${vars.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join("")}</dl>${res ? `<p class="res">${esc(res)}</p>` : ""}</section>`;
+  const UN = { ru: { "km/h": "км/ч", "m/s²": "м/с²", "m/s": "м/с", "MHz": "МГц", "Hz": "Гц", "dBm": "дБм", "dB": "дБ", "km": "км", "m": "м", "µs": "мкс" }, uz: { "km/h": "km/soat", "MHz": "MGts", "Hz": "Gts", "dBm": "dBm", "dB": "dB", "µs": "mks" } }[I18N.lang] || {};
+  const un = v => String(v).replace(/(\d) (km\/h|m\/s²|m\/s|MHz|Hz|dBm|dB|km|m|µs)(?![\w\/])/g, (a, d, u) => d + " " + (UN[u] || u));
+  const card = (k, eq, vars, res) => `<section class="fx"><h3>${esc(t_("fx." + k))}</h3><p class="use">${esc(t_("fxu." + k))}</p><p class="eq">${eq}</p><dl>${vars.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(un(b))}</dd>`).join("")}</dl>${res ? `<p class="res">${esc(un(res))}</p>` : ""}</section>`;
   const out = [];
   if (t) {
     const tg = t.tgt && isFinite(t.tgt[0]) ? t.tgt : [1000, 0], vt = tg[1] * 3.6, sd = Math.max(0, tg[0]), va = Math.sqrt(tg[1] * tg[1] + 2 * t.ty.b * sd) * 3.6;
     out.push(card("brake", "v<sub>a</sub> = √( v<sub>t</sub><sup>2</sup> + 2 · b · s )", [[K("b"), n0(t.ty.b, 2) + " m/s²"], [K("s"), n0(sd, 0) + " m"], [K("vt"), n0(vt, 0) + " km/h"]], "v_a = " + n0(Math.min(va, t.vlim || va), 0) + " km/h"));
     const base = Math.min(t.ty.vmax, S.lim[perOf(t.s)]);
-    out.push(card("lim", "v<sub>max</sub> = min( v<sub>design</sub>, v<sub>section</sub>, 160<sub>ALSN only</sub>, 40<sub>Б</sub>, 40<sub>ДСП</sub> )", [[K("vd"), t.ty.vmax + " km/h"], [K("vs"), S.lim[perOf(t.s)] + " km/h"], [K("radio"), t.radio ? t_("v.on") : t_("v.noData")], [K("code"), disp(t.eff)]], "v_max = " + Math.round(t.vlim || base) + " km/h"));
+    out.push(card("lim", `v<sub>max</sub> = min( v<sub>design</sub>, v<sub>section</sub>, 160<sub>ALSN only</sub>, 40<sub>${I18N.lang === "ru" ? "Б" : "W"}</sub>, 40<sub>${I18N.lang === "ru" ? "ДСП" : "DSP"}</sub> )`, [[K("vd"), t.ty.vmax + " km/h"], [K("vs"), S.lim[perOf(t.s)] + " km/h"], [K("radio"), t.radio ? t_("v.on") : t_("v.noData")], [K("code"), disp(t.eff)]], "v_max = " + Math.round(t.vlim || base) + " km/h"));
     const f = t.bs !== null ? bsFreq(T.bs[t.bs]).dl : sysF(), fd = t.v * f * 1e6 / 3e8;
     out.push(card("dop", "f<sub>D</sub> = v · f / c", [[K("v"), n0(t.v * 3.6, 0) + " km/h"], [K("f"), fmtF(f) + " MHz"]], "f_D = " + n0(fd, 0) + " Hz"));
-    out.push(card("alsn", "code(b) = КЖ if occ(b+1); Ж if occ(b+2); else З", [[K("fc"), ALSN_HZ + " Hz"], [K("blk"), String(blockAt(t.s) + 1)], [K("rail"), t.rail ? disp(t.rail) : "—"]], ""));
+    out.push(card("alsn", `code(b) = ${disp("КЖ")} if occ(b+1); ${disp("Ж")} if occ(b+2); else ${disp("З")}`, [[K("fc"), ALSN_HZ + " Hz"], [K("blk"), String(blockAt(t.s) + 1)], [K("rail"), t.rail ? disp(t.rail) : "—"]], ""));
   }
   if (B) {
     const d = t && t.bs === B.i ? bsDist(B, t) : 2, L = hataL(sysF(), d), R = hataR();
@@ -1744,7 +1752,7 @@ function prsChannel(t, i) {
 }
 const chName = c => !c ? t_("prs.chNone") : c.kind === "dig" ? t_("prs.chDig", { bs: disp(c.bs) }).replace("LTE-R", c.sys || "LTE-R") : c.kind === "dmr" ? t_("prs.chDmr", { f: fmtF(c.f) }) : t_("prs.chBoth", { bs: disp(c.bs), f: fmtF(c.f) }).replace("LTE-R", c.sys || "LTE-R");
 function stAhead(t) { let best = null; ST.forEach((st, i) => { if (st.op) return; const d = (st.k - t.s) * t.dir; if (d > 0.05 && (best == null || d < (ST[best].k - t.s) * t.dir)) best = i; }); return best; }
-function stNear(t) { const a = stAhead(t); if (a != null) return a; let b = 0, bd = 1e9; ST.forEach((st, i) => { if (!st.op && Math.abs(st.k - t.s) < bd) { bd = Math.abs(st.k - t.s); b = i; } }); return b; }
+function stNear(t) { const h = stAt(t.s); if (h != null && !ST[h].op) return h; const a = stAhead(t); if (a != null) return a; let b = 0, bd = 1e9; ST.forEach((st, i) => { if (!st.op && Math.abs(st.k - t.s) < bd) { bd = Math.abs(st.k - t.s); b = i; } }); return b; }
 function prsMsg(from, i, t, key, ch, extra) { S.prs.unshift({ tm: hms(S.clock), from, st: i, uid: t ? t.uid : null, no: t ? t.no : "", key, ch: ch ? ch.kind : null, chx: ch || null, ...extra }); S.prs.length = Math.min(S.prs.length, 120); say(S.prs[0]); }
 function prsText(m) { return t_(m.key, { t: m.no, s: stName(ST[m.st]), n: m.ni != null ? stName(ST[m.ni]) : "", km: m.km != null ? m.km : "", h: m.heard || "", x: m.xn || "" }); }
 function prsWho(m) { return m.from === "dsp" ? t_("prs.whoDsp", { s: stName(ST[m.st]) }) : m.from === "drv" ? t_("prs.whoDrv", { t: m.no }) : t_("prs.whoSys"); }
@@ -2088,7 +2096,7 @@ function armTab(i) {
   rows.sort((a, b) => Math.abs(a.dist) - Math.abs(b.dist));
   if (!rows.length) return `<p class="note">${esc(t_("v.none"))}</p>`;
   return `<table class="atb"><thead><tr><th>${esc(t_("th.no"))}</th><th>${esc(t_("th.type"))}</th><th>${esc(t_("th.track"))}</th><th>${esc(t_("s.dir"))}</th><th>${esc(t_("s.toSt"))}</th><th>${esc(t_("th.kmh"))}</th><th>${esc(t_("th.alsn"))}</th><th>${esc(t_("th.radio"))}</th><th>${esc(t_("s.eta"))}</th></tr></thead><tbody>` +
-    rows.map(r => `<tr data-uid="${r.t.uid}"><td><b>${esc(r.t.no)}</b></td><td><span class="tag" style="background:${r.t.ty.color}"></span>${esc(t_("t." + r.t.type))}</td><td>${trName(r.t.tr)}</td><td>${esc(t_(r.mv[0], r.mv[1]))}</td><td>${esc(t_("v.km", { km: f1(Math.abs(r.dist)) }))}</td><td>${Math.round(r.t.v * 3.6)}</td><td>${r.t.rail ? lampH(r.t.rail) : "—"}</td><td>${r.t.radio ? lampH(r.t.radio) : "—"}</td><td>${r.eta != null ? esc(t_("s.min", { m: r.eta })) : "—"}</td></tr>`).join("") + `</tbody></table>`;
+    rows.map(r => `<tr data-uid="${r.t.uid}"><td><b>${esc(r.t.no)}</b></td><td><span class="tag" style="background:${r.t.ty.color}"></span>${esc(t_("t." + r.t.type))}</td><td>${trName(r.t.tr)}</td><td>${esc(t_(r.mv[0], r.mv[1]))}</td><td>${esc(t_("v.dist", { km: f1(Math.abs(r.dist)) }))}</td><td>${Math.round(r.t.v * 3.6)}</td><td>${r.t.rail ? lampH(r.t.rail) : "—"}</td><td>${r.t.radio ? lampH(r.t.radio) : "—"}</td><td>${r.eta != null ? esc(t_("s.min", { m: r.eta })) : "—"}</td></tr>`).join("") + `</tbody></table>`;
 }
 /* where a train is relative to the station, in the words of the dispatcher's train sheet: arriving, passing through,
    standing on a track, departing, departed or passed; stopped on the stretch when it stands outside the station */
@@ -2108,11 +2116,12 @@ function armPrs(i) {
       `<div class="split"><button class="abtn2 main" data-prsx="call">${esc(t_("prs.call"))}</button><button class="abtn2 sp-caret" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(t_("s.more"))}">▾</button>` +
       `<div class="menu" role="menu" hidden>${["stop", "go", "lim", "att"].map(c => `<button role="menuitem" data-prsx="${c}">${esc(t_("prs." + c))}</button>`).join("")}</div></div>` +
       micBtn("dsp", "abtn2") + `<span id="prsCh" class="prs-ch" title="${esc(t_("prs.hint"))}"></span>${voiceSw()}</div><div id="prsLog"></div>`;
-    box.classList.add("open"); DLG.cache.tab = "#prs"; DLG.cache.prsOpts = ""; DLG.cache.prsLog = "";
+    box.classList.add("open"); DLG.cache.tab = "#prs"; DLG.cache.prsOpts = null; DLG.cache.prsLog = "";
   }
   const tl = S.trains.filter(t => { const lo = Math.min(t.s, tailOf(t)), hi = Math.max(t.s, tailOf(t)); return hi >= kL && lo <= kR; }).sort((a, b) => Math.abs(a.s - st.k) - Math.abs(b.s - st.k));
   const sel = $("prsTr"), opts = tl.map(t => t.uid + ":" + t.no + ":" + t.tr).join("|");
-  if (DLG.cache.prsOpts !== opts) { const keep = sel.value; sel.innerHTML = tl.map(t => `<option value="${t.uid}">${esc(t.no)} · ${trName(t.tr)}</option>`).join(""); if (tl.some(t => String(t.uid) === keep)) sel.value = keep; DLG.cache.prsOpts = opts; }
+  if (DLG.cache.prsOpts !== opts) { const keep = sel.value; sel.innerHTML = tl.length ? tl.map(t => `<option value="${t.uid}">${esc(t.no)} · ${trName(t.tr)}</option>`).join("") : `<option value="">${esc(t_("arm.noTrR"))}</option>`; if (tl.some(t => String(t.uid) === keep)) sel.value = keep; DLG.cache.prsOpts = opts;
+    sel.disabled = !tl.length; box.querySelectorAll(".prs-bar .split button, .prs-bar [data-mic]").forEach(b => { b.disabled = !tl.length; }); }
   const t = S.trains.find(x => String(x.uid) === sel.value), ch = t ? prsChannel(t, i) : null;
   const chH = t ? (ch ? (ch.kind === "both" ? C("good", chName(ch)) : C("warn", chName(ch))) : C("bad", chName(ch))) : "";
   if ($("prsCh").innerHTML !== chH) $("prsCh").innerHTML = chH;
@@ -2126,7 +2135,7 @@ function armClick(e) {
   const xb = e.target.closest("[data-x]"); if (xb) { const id = +xb.dataset.x, w = xb.dataset.xa; xToggle(id, w === "stall" ? "xStall" : w === "free" ? "xFree" : w === "man" ? (S.xMan.has(id) ? "xOpen" : "xClose") : (S.xObst.has(id) ? "xClear" : "xObst")); DLG.cache.tab = null; armUpdate(); PS = null; return true; }
   if (e.target.closest("[data-voice]")) { voiceToggle(); return true; }
   const mc = e.target.closest("[data-mic]"); if (mc) { const i = DLG.ref; listen("dsp", alts => { if (DLG && DLG.kind === "dsp" && $("prsTr")) vcDsp(i, alts); }, i, null); return true; }
-  const pr = e.target.closest("[data-prsx]"); if (pr) { const uid = +$("prsTr").value; if (uid || uid === 0) prsSend(DLG.ref, uid, pr.dataset.prsx); armUpdate(); PS = null; return true; }
+  const pr = e.target.closest("[data-prsx]"); if (pr) { const v = $("prsTr").value, uid = +v; if (v !== "") prsSend(DLG.ref, uid, pr.dataset.prsx); armUpdate(); PS = null; return true; }
   if (e.target.closest("[data-theme]")) { ARM.theme = ARM.theme === "day" ? "night" : "day"; try { localStorage.setItem("alsn-arm-theme", ARM.theme); } catch (er) { /* private mode */ } armBuild(); armUpdate(); return true; }
   if (e.target.closest("[data-cancel]")) { for (const sgx of T.sig) if (sgx.st === DLG.ref) S.closed.delete(sgx.key); DLG.cache.tab = null; armUpdate(); return true; }
   return false;
@@ -2136,9 +2145,17 @@ function armClick(e) {
 function closeMenus(except) {
   document.querySelectorAll(".menu:not([hidden])").forEach(m => { if (m === except) return; m.hidden = true; const b = m.parentElement.querySelector("[aria-haspopup=menu]"); if (b) b.setAttribute("aria-expanded", "false"); });
 }
+/* a control that is redrawn between press and release loses the click; replay it on the redrawn copy */
+let press = null;
+const PRESS = "button,[data-o],[data-act],[data-sig],[data-xa],[data-prsx],[data-drv],[role=menuitemradio],[role=menuitemcheckbox]";
+const cssEsc = v => (window.CSS && CSS.escape) ? CSS.escape(v) : String(v).replace(/["\\#.:\[\]()]/g, "\\$&");
+const pressSel = el => { const box = el.parentElement && el.parentElement.closest("[id]"); if (!box) return null; const a = [...el.attributes].filter(x => x.name.startsWith("data-") || x.name === "role").map(x => `[${x.name}="${cssEsc(x.value)}"]`).join(""); return a ? `#${cssEsc(box.id)} ${el.tagName.toLowerCase()}${a}` : null; };
+document.addEventListener("pointerdown", e => { const el = e.target.closest && e.target.closest(PRESS); press = el && e.button === 0 ? { el, sel: pressSel(el), x: e.clientX, y: e.clientY } : null; }, true);
+document.addEventListener("pointerup", e => { const p = press; press = null; if (!p || p.el.isConnected || !p.sel || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 6) return;
+  setTimeout(() => { const n = document.querySelector(p.sel); if (n) n.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY })); }, 0); }, true);
 document.addEventListener("click", e => {
   const c = e.target.closest("[aria-haspopup=menu]");
-  if (c) { const m = c.parentElement.querySelector(".menu"); if (!m) return; const open = m.hidden; closeMenus(m); m.hidden = !open; c.setAttribute("aria-expanded", String(open)); if (open) { const f = m.querySelector("button"); if (f) f.focus(); } return; }
+  if (c) { const m = c.parentElement.querySelector(".menu"); if (!m) return; const open = m.hidden; closeMenus(m); m.hidden = !open; c.setAttribute("aria-expanded", String(open)); if (open) { m.classList.remove("up"); const mr = m.getBoundingClientRect(), cr = c.getBoundingClientRect(); if (mr.bottom > innerHeight - 8 && cr.top - mr.height - 8 > 0) m.classList.add("up"); } if (open) { const f = m.querySelector("button"); if (f) f.focus({ preventScroll: true }); } return; }
   if (!e.target.closest(".menu") || e.target.closest(".menu button")) closeMenus();
 });
 document.addEventListener("keydown", e => {
@@ -2181,6 +2198,15 @@ $("zi").addEventListener("click", () => zoom(1 / 1.4)); $("zo").addEventListener
 $("pl").addEventListener("click", () => { follow = null; V.k0 -= V.w * 0.6; viewChanged(); }); $("pr").addEventListener("click", () => { follow = null; V.k0 += V.w * 0.6; viewChanged(); });
 
 /* ---------- tables, KPIs, controls ---------- */
+/* rows keep their element between updates, so a click that spans a refresh still lands */
+function patchRows(html, keys) {
+  const tb = $("tb"), cur = [...tb.rows];
+  if (cur.length !== keys.length || cur.some((r, i) => r.dataset.o !== keys[i])) { tb.innerHTML = html.join(""); return; }
+  const tmp = document.createElement("tbody");
+  html.forEach((h, i) => { tmp.innerHTML = h; const n = tmp.firstElementChild, r = cur[i];
+    if (r.className !== n.className) r.className = n.className;
+    [...n.cells].forEach((c, q) => { const o = r.cells[q]; if (o && o.innerHTML !== c.innerHTML) o.innerHTML = c.innerHTML; if (o && o.className !== c.className) o.className = c.className; }); });
+}
 function drawTables() {
   const lost = S.trains.filter(t => t.bs === null).length, on = T.bs.length - S.bsOff.size, nodes = T.bs.filter(B => nodeOk(B.i)).length;
   $("kpi").innerHTML = [[S.trains.length, t_("kpi.trains")], [LEN + " " + t_("s.km"), t_("kpi.len")], [ST.length, t_("kpi.st")], [on + " / " + T.bs.length, t_("kpi.bsOn")],
@@ -2188,10 +2214,12 @@ function drawTables() {
     [lost, t_("kpi.lost"), lost ? "bad" : "good"], [S.mism, t_("kpi.mism"), S.mism ? "bad" : "good"], [Math.floor(S.msgs), t_("kpi.msgs")]]
     .map(([v, l, c]) => `<div><b class="${c || ""}">${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
   const rows = S.trains.filter(t => (FLT.tr === "all" || String(t.tr) === FLT.tr) && (FLT.ty === "all" || t.type === FLT.ty)).sort((x, y) => x.tr - y.tr || x.s - y.s);
+  $("repair").disabled = !anyFault();
   $("trCnt").textContent = rows.length === S.trains.length ? rows.length : rows.length + " / " + S.trains.length;
-  $("tb").innerHTML = rows.map(t => { const [a, b] = stretchOf(t.s), ns = nextStop(t), ch = t.bs === null ? ["bad", t_("ch.alsn")] : !nodeOk(t.bs) ? ["warn", t_("ch.noRbc")] : ["good", t_("ch.both")];
-    return `<tr data-o="tr:${t.uid}" class="${SEL === "tr:" + t.uid ? "on" : ""}"><td><b>${esc(t.no)}</b></td><td><span class="tag" style="background:${t.ty.color}"></span>${esc(t_("t." + t.type))}</td><td>${trName(t.tr)}</td><td>${f1(t.s)}</td><td>${esc(stName(a) + " — " + stName(b))}</td><td>${Math.round(t.v * 3.6)}</td>` +
-      `<td>${lampH(t.rail)}</td><td>${t.radio ? lampH(t.radio) : "—"}</td><td>${t.bs !== null ? esc(disp(T.bs[t.bs].id)) : "—"}</td><td class="${ch[0]}">${esc(ch[1])}</td><td>${(() => { const r = dmrFor(t); return esc((SYS() === "DMR" ? "" : (t.bs !== null ? SYS() + " " + fmtF(bsFreq(T.bs[t.bs]).dl) : SYS() + " —") + " · ") + (r ? "DMR " + fmtF(r.ch) : "DMR —")); })()}</td><td>${ns ? esc(stName(ST[ns.i])) : "—"}</td></tr>`; }).join("");
+  const html = rows.map(t => { const [a, b] = stretchOf(t.s), ns = nextStop(t), ch = t.bs === null ? ["bad", t_("ch.alsn")] : !nodeOk(t.bs) ? ["warn", t_("ch.noRbc")] : ["good", t_("ch.both")];
+    return `<tr data-o="tr:${t.uid}" class="${SEL === "tr:" + t.uid ? "on" : ""}"><td><b>${esc(t.no)}</b></td><td><span class="tag" style="background:${t.ty.color}"></span>${esc(t_("t." + t.type))}</td><td>${trName(t.tr)}</td><td>${f1(t.s)}</td><td>${esc(whereTxt(t.s))}</td><td>${Math.round(t.v * 3.6)}</td>` +
+      `<td>${lampH(t.rail)}</td><td>${t.radio ? lampH(t.radio) : "—"}</td><td>${t.bs !== null ? esc(disp(T.bs[t.bs].id)) : "—"}</td><td class="${ch[0]}">${esc(ch[1])}</td><td>${(() => { const r = dmrFor(t); return esc((SYS() === "DMR" ? "" : (t.bs !== null ? SYS() + " " + fmtF(bsFreq(T.bs[t.bs]).dl) : SYS() + " —") + " · ") + (r ? "DMR " + fmtF(r.ch) : "DMR —")); })()}</td><td>${ns ? esc(stName(ST[ns.i])) : "—"}</td></tr>`; });
+  patchRows(html, rows.map(t => "tr:" + t.uid));
 }
 $("tb").addEventListener("click", e => { const tr = e.target.closest("tr"); if (tr) select(tr.dataset.o, true); });
 function fltMenus() {
@@ -2220,7 +2248,7 @@ function fillCtl() {
   [...$("dens").options].forEach(o => { o.textContent = t_("s.pairs", { n: pairsDay(+o.value) }); });
   $("band").innerHTML = Object.keys(LTE_BANDS).map(b => `<option value="${b}"${S && S.band === b ? " selected" : ""}>${esc(bandName(b))}</option>`).join("");
 }
-function fillStations() { fillCtl(); $("stSel").innerHTML = ST.map((st, i) => `<option value="${i}">${esc(stName(st))} · ${st.esr}</option>`).join(""); }
+function fillStations() { fillCtl(); $("stSel").innerHTML = ST.map((st, i) => `<option value="${i}">${esc(stName(st))} · ${st.esr}</option>`).join(""); if (S) syncSt(); }
 $("stSel").addEventListener("change", e => goStation(+e.target.value));
 $("r").addEventListener("input", e => { S.r = +e.target.value; syncCtl(); });
 $("rN").addEventListener("change", e => { const v = Math.max(0.5, Math.min(30, +e.target.value || S.r)); S.r = v; e.target.value = v; syncCtl(); PS = null; });
@@ -2234,9 +2262,10 @@ $("play").addEventListener("click", () => { S.play = !S.play; syncCtl(); });
 $("isd").addEventListener("input", e => { $("isdN").value = e.target.value; });
 $("isd").addEventListener("change", e => setIsd(+e.target.value));
 function setIsd(v) { S.isd = v; buildTopology(S.isd); S.bsOff.clear(); S.cutA.clear(); S.cutB.clear(); S.trains.forEach(t => t.bs = null); route(); R = null; viewChanged(); drawOverviewBS(); if (SEL && /^(bs|cab|sen|sig|cam):/.test(SEL)) select(null); log("log.isd", { k: S.isd, n: T.bs.length }); syncCtl(); }
-$("repair").addEventListener("click", () => { S.dmrOff.clear(); S.camOff.clear(); S.bsOff.clear(); S.cutA.clear(); S.cutB.clear(); S.sen = {}; route(); drawOverviewBS(); log("log.repair"); PS = null; renderPanel(); });
+function anyFault() { return !!(S.dmrOff.size || S.camOff.size || S.bsOff.size || S.cutA.size || S.cutB.size || Object.keys(S.sen).length || S.trains.some(t => t.radioFail || t.alsnFail || t.dmrFail)); }
+$("repair").addEventListener("click", () => { S.dmrOff.clear(); S.camOff.clear(); S.bsOff.clear(); S.cutA.clear(); S.cutB.clear(); S.sen = {}; S.trains.forEach(t => { t.radioFail = false; t.alsnFail = false; t.dmrFail = false; }); route(); $("repair").disabled = true; cabSig = ""; drawOverviewBS(); log("log.repair"); PS = null; renderPanel(); });
 $("reset").addEventListener("click", () => { start(S); select(null); log("log.reset"); });
-I18N.onChange(() => { if (!S) return; fltMenus(); syncCtl(); fillStations(); buildOverview(); R = null; viewChanged(); logDirty = true; renderLog(); PS = null; cabSig = ""; renderPanel(); renderCab(); if (DLG) { DLG.built = false; renderDlg(); } });
+I18N.onChange(() => { document.title = t_("s.title"); if (!S) return; fltMenus(); syncCtl(); fillStations(); buildOverview(); R = null; viewChanged(); logDirty = true; renderLog(); PS = null; cabSig = ""; renderPanel(); renderCab(); if (DLG) { DLG.built = false; renderDlg(); } });
 
 /* ---------- start: warm up two and a half hours so the section is already busy ---------- */
 function start(keep) {
@@ -2266,7 +2295,7 @@ buildTopology(7);
 /* short view (index.html?view=short): the same model on a 12 km window, without the overview, controls and tables */
 const SHORT = new URLSearchParams(location.search).get("view") === "short";
 if (SHORT) { document.body.classList.add("short"); const a = $("viewLink"); a.href = "index.html"; a.dataset.i18n = "s.full"; }
-I18N.apply(); fillStations(); fltMenus(); applyFold();
+I18N.apply(); document.title = t_("s.title"); fillStations(); fltMenus(); applyFold();
 start(null);
 if (SHORT) { V.w = 12; V.k0 = ST[RBC_ST].k - 6.5; } else { V.k0 = ST[RBC_ST].k - 4; V.w = 9; }
 buildOverview(); viewChanged();

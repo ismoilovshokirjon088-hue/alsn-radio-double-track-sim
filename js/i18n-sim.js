@@ -505,3 +505,9 @@ I18N.extend({
     "s.full": "Full simulation"
   }
 });
+
+I18N.extend({
+  ru: { "v.dist": "{km} км", "v.atSt": "на станции {s}", "v.atOp": "на о.п. {s}", "r.where": "Местонахождение", "arm.noTrR": "нет поездов на прилегающих перегонах" },
+  uz: { "v.dist": "{km} km", "v.atSt": "{s} stansiyasida", "v.atOp": "{s} bekatida", "r.where": "Joylashuv", "arm.noTrR": "qo'shni peregonlarda poyezd yo'q" },
+  en: { "v.dist": "{km} km", "v.atSt": "at {s} station", "v.atOp": "at {s} halt", "r.where": "Location", "arm.noTrR": "no trains on the adjacent stretches" }
+});
