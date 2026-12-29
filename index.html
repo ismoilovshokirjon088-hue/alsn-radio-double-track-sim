@@ -2458,8 +2458,13 @@ let V3D = null;
 $("v3b").addEventListener("click", async () => {
   const on = $("det3").hidden;
   $("det3").hidden = !on; $("det").style.display = on ? "none" : ""; $("v3b").setAttribute("aria-pressed", String(on)); $("v3b").textContent = on ? "2D" : "3D";
-  if (on && !V3D) { $("det3h").textContent = t_("v3.load"); try { V3D = await import("./js/sim3d.js"); } catch (e) { $("det3h").textContent = t_("v3.fail"); return; } }
-  if (V3D) try { V3D.show(on); } catch (e) { $("det3h").textContent = t_("v3.fail"); }
+  if (on && !V3D) {
+    let gl = null; try { gl = document.createElement("canvas").getContext("webgl2"); } catch (e) { /* no WebGL */ }
+    if (!gl) { $("det3h").textContent = t_("v3.noGl"); return; }
+    $("det3h").textContent = t_("v3.load");
+    try { V3D = await import("./js/sim3d.js"); } catch (e) { $("det3h").textContent = t_("v3.noNet") + " (" + (e && e.message || e) + ")"; return; }
+  }
+  if (V3D) try { V3D.show(on); } catch (e) { $("det3h").textContent = t_("v3.fail") + " (" + (e && e.message || e) + ")"; }
   if (!on) viewChanged();
 });
 }
