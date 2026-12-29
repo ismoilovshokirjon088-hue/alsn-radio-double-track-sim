@@ -729,26 +729,28 @@ function bodyGeo(len, w, h, r) {
    (the inner end of a two-section freight locomotive); extruded across the width with rounded edges */
 function locoGeo(L, w, h) {
   const s = new THREE.Shape(), a = L / 2;
-  s.moveTo(-a, 0); s.lineTo(a - 0.35, 0); s.lineTo(a, 0.35); s.lineTo(a, 1.55); s.lineTo(a - 0.8, 2.85); s.lineTo(a - 1.25, h - 0.18); s.quadraticCurveTo(a - 1.4, h, a - 1.75, h);
+  s.moveTo(-a, 0); s.lineTo(a - 0.45, 0); s.lineTo(a, 0.4); s.lineTo(a, 1.35); s.lineTo(a - 0.35, 1.6); s.lineTo(a - 1.25, 3.05); s.lineTo(a - 1.6, h - 0.15); s.quadraticCurveTo(a - 1.75, h, a - 2.1, h);
   s.lineTo(-a + 0.3, h); s.lineTo(-a, h - 0.3); s.closePath();
   const ww = w - 0.2, uv = {
     generateTopUV: (g, v, i, j, k) => [i, j, k].map(n => new THREE.Vector2((v[n * 3] + a) / L, v[n * 3 + 1] / h)),
     generateSideWallUV: (g, v, i, j, k, l) => [i, j, k, l].map(n => new THREE.Vector2(Math.max(0, Math.min(1, v[n * 3 + 2] / ww)), v[n * 3] > a - 2.2 && v[n * 3 + 1] < h - 0.1 ? v[n * 3 + 1] / h : 0.3))
   };
   const g = new THREE.ExtrudeGeometry(s, { depth: ww, bevelEnabled: true, bevelThickness: 0.1, bevelSize: 0.1, bevelSegments: 3, curveSegments: 8, UVGenerator: uv });
-  g.translate(0, 0, -ww / 2); g.computeVertexNormals(); return g;
+  g.translate(0, 0, -ww / 2);
+  { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const f = Math.max(0, (p.getX(i) - (a - 2.4)) / 2.4); p.setZ(i, p.getZ(i) * (1 - 0.13 * f * f)); } }     // the nose narrows towards the front
+  g.computeVertexNormals(); return g;
 }
 function locoLivery() {        // the side: red, a light band, cab window and door at the cab end, roof grilles; glow map for the cab window
   const W = 1024, H = 256, draw = (c, glow) => {
     const Y = f => H - f * H;
     if (glow) { c.fillStyle = "#000"; c.fillRect(0, 0, W, H); c.fillStyle = "#fff"; c.fillRect(W * 0.885, Y(0.78), W * 0.07, 0.18 * H); return; }
-    c.fillStyle = "#a3231f"; c.fillRect(0, 0, W, H);
+    c.fillStyle = "#1f4f8f"; c.fillRect(0, 0, W, H);
     for (let i = 0; i < 2500; i++) { c.fillStyle = `rgba(${Math.random() < 0.5 ? "0,0,0" : "255,255,255"},${Math.random() * 0.03})`; c.fillRect(Math.random() * W, Math.random() * H, 4, 2); }
-    c.fillStyle = "#d9d9d4"; c.fillRect(0, Y(0.36), W, 0.07 * H); c.fillStyle = "#f2f2ee"; c.fillRect(0, Y(0.39), W, 0.012 * H);
+    c.fillStyle = "#eef0f2"; c.fillRect(0, Y(0.42), W, 0.13 * H); c.fillStyle = "#d8a21f"; c.fillRect(0, Y(0.27), W, 0.03 * H);
     c.fillStyle = "#26292d"; c.fillRect(0, Y(0.09), W, 0.09 * H);
     c.fillStyle = "rgba(0,0,0,0.55)"; for (let x = W * 0.16; x < W * 0.7; x += 13) c.fillRect(x, Y(0.86), 6, 0.3 * H);
     c.strokeStyle = "rgba(0,0,0,0.45)"; c.lineWidth = 3; for (const x of [W * 0.15, W * 0.43, W * 0.71]) { c.strokeRect(x - 4, Y(0.88), W * 0.27, 0.36 * H); }
-    c.strokeStyle = "rgba(0,0,0,0.6)"; c.strokeRect(W * 0.8, Y(0.86), W * 0.06, 0.74 * H); c.fillStyle = "#8e1d1a"; c.fillRect(W * 0.8 + 2, Y(0.86) + 2, W * 0.06 - 4, 0.74 * H - 4);
+    c.strokeStyle = "rgba(0,0,0,0.6)"; c.strokeRect(W * 0.8, Y(0.86), W * 0.06, 0.74 * H); c.fillStyle = "#1a4580"; c.fillRect(W * 0.8 + 2, Y(0.86) + 2, W * 0.06 - 4, 0.74 * H - 4);
     const gr = c.createLinearGradient(0, Y(0.78), 0, Y(0.6)); gr.addColorStop(0, "#5d7385"); gr.addColorStop(1, "#141b22"); c.fillStyle = gr; c.fillRect(W * 0.885, Y(0.78), W * 0.07, 0.18 * H);
     c.fillStyle = "#e8c33a"; c.fillRect(W * 0.97, Y(0.3), W * 0.03, 0.18 * H);
   };
@@ -757,13 +759,13 @@ function locoLivery() {        // the side: red, a light band, cab window and do
 function locoFront() {          // the cab end: windscreen in two panes, headlights, a yellow warning band, the buffer beam
   return canvasTex((c, W, H) => {
     const Y = f => H - f * H;
-    c.fillStyle = "#a3231f"; c.fillRect(0, 0, W, H);
+    c.fillStyle = "#1f4f8f"; c.fillRect(0, 0, W, H);
     const g = c.createLinearGradient(0, Y(0.72), 0, Y(0.42)); g.addColorStop(0, "#6f8496"); g.addColorStop(0.5, "#1e2933"); g.addColorStop(1, "#0f151b");
     c.fillStyle = "#1a1d21"; c.fillRect(W * 0.06, Y(0.73), W * 0.88, 0.32 * H); c.fillStyle = g; c.fillRect(W * 0.08, Y(0.715), W * 0.4, 0.29 * H); c.fillRect(W * 0.52, Y(0.715), W * 0.4, 0.29 * H);
     c.fillStyle = "#e8c33a"; c.fillRect(0, Y(0.2), W, 0.1 * H); c.fillStyle = "#26292d"; c.fillRect(0, Y(0.1), W, 0.1 * H);
     c.fillStyle = "#f4efd2"; for (const x of [0.17, 0.83]) { c.beginPath(); c.arc(W * x, H * (1 - 0.3), W * 0.045, 0, 7); c.fill(); }
     c.beginPath(); c.arc(W * 0.5, H * (1 - 0.78) + 4, W * 0.035, 0, 7); c.fill();
-    c.fillStyle = "#d9d9d4"; c.fillRect(0, Y(0.36), W, 0.05 * H);
+    c.fillStyle = "#eef0f2"; c.fillRect(0, Y(0.4), W, 0.06 * H);
   }, 256, 256);
 }
 function gondGeo(len, w, h) {          // open wagon: a U section
@@ -1272,24 +1274,37 @@ function placeShot(now) {
   camera.lookAt(CLs); controls.target.copy(CLs);
 }
 
-/* the ALSN code in the rails: each block section of the two main tracks glows between its rails in the colour of the
-   code the 2D model feeds into it (green З, yellow Ж, red-yellow КЖ flashing), brighter where a train stands */
-const CODE_N = 900; let codeStrip;
+/* the ALSN code in the rails: on each block section of the two main tracks the code runs along both rails as pulses,
+   from the feed end of the section (its far end for the direction of traffic) towards the train, in the colour of the
+   code the 2D model feeds: З green, three pulses in a cycle; Ж yellow, two; КЖ red-yellow, one long (the numeric code's
+   pulse pattern; the cycle is the KPTSh-5 1.6 s, slowed here so the eye can follow it). A dim line marks the section. */
+const CODE_N = 2400, PULSE = { "З": 3, "Ж": 2, "КЖ": 1 }, CYC = 1.6, VIS = 45;
+let codeStrip;
 function buildCodes() {
-  const g = new THREE.BoxGeometry(1, 0.02, 0.45); g.translate(0.5, 0, 0);
-  codeStrip = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.7, depthWrite: false }), CODE_N);
+  const g = new THREE.BoxGeometry(1, 0.03, 0.09); g.translate(0.5, 0, 0);
+  codeStrip = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.9, depthWrite: false }), CODE_N);
   codeStrip.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CODE_N * 3), 3); codeStrip.frustumCulled = false; codeStrip.count = 0; codeStrip.renderOrder = 2; scene.add(codeStrip);
 }
 function placeCodes(fk, now) {
-  let n = 0; const blink = Math.floor(now / 400) % 2, C = CODEC, BJ = SIM.BJ;
+  let n = 0; const C = CODEC, BJ = SIM.BJ, t = now / 1000, slow = 2.5;
   if (!WEA.codes) { codeStrip.count = 0; codeLamp.visible = false; return; } codeLamp.visible = true;
-  for (const tr of [1, 2]) for (let b = 0; b < SIM.NB; b++) {
-    const a = BJ[b], e = BJ[b + 1]; if (e < fk - 3 || a > fk + 3) continue;
-    const code = SIM.railCode(tr, b), c = SIM.CODES[code] || ["#3a3f46", "#3a3f46"], occ = SIM.senLit({ tr, b });
-    C.set(code === "КЖ" && blink ? c[1] : c[0]).multiplyScalar(occ ? 1 : 0.55);
-    for (let x = Math.max(a, fk - 3) * KM; x < Math.min(e, fk + 3) * KM - 0.5 && n < CODE_N; x += 20) {
-      const L = Math.min(20, Math.min(e, fk + 3) * KM - x - 0.3); V3.set(x + 0.15, RAIL_TOP - 0.1, TRZ[tr]); SC.set(L, 1, 1); M4.compose(V3, Q.identity(), SC);
-      codeStrip.setMatrixAt(n, wM(M4)); codeStrip.setColorAt(n++, C);
+  const seg = (x0, x1, tr, col, k) => {        // one dash on both rail heads
+    for (const g of [-G2, G2]) { if (n >= CODE_N) return; V3.set(x0, RAIL_TOP + 0.012, TRZ[tr] + g); SC.set(Math.max(0.2, x1 - x0), 1, 1); M4.compose(V3, Q.identity(), SC); codeStrip.setMatrixAt(n, wM(M4)); codeStrip.setColorAt(n++, C.set(col).multiplyScalar(k)); }
+  };
+  for (const tr of [1, 2]) {
+    const d = tr === 2 ? 1 : -1;
+    for (let b = 0; b < SIM.NB; b++) {
+      const a0 = BJ[b] * KM, e0 = BJ[b + 1] * KM; if (e0 < (fk - 3) * KM || a0 > (fk + 3) * KM) continue;
+      const code = SIM.railCode(tr, b), c = SIM.CODES[code], np = PULSE[code] || 0, lo = Math.max(a0, (fk - 3) * KM), hi = Math.min(e0, (fk + 3) * KM);
+      if (!c || !np) continue;
+      const span = VIS * CYC * slow, pl = code === "КЖ" ? 0.55 * span : 0.16 * span, gap = 0.08 * span, feed = d > 0 ? e0 : a0;
+      const off = (t * VIS) % span;       // the pattern moves away from the feed end, towards the train
+      for (let k = -1; k * span < (e0 - a0) + span; k++) for (let p = 0; p < np; p++) {
+        const u0 = k * span + off + p * (pl + gap), u1 = u0 + pl;          // distance from the feed end
+        let x0 = feed - d * u1, x1 = feed - d * u0; if (x0 > x1) [x0, x1] = [x1, x0];
+        x0 = Math.max(x0, lo); x1 = Math.min(x1, hi); if (x1 - x0 < 0.3) continue;
+        seg(x0, x1, tr, code === "КЖ" ? (Math.floor(t / 0.4) % 2 ? c[1] : c[0]) : c[0], 1);
+      }
     }
   }
   SC.set(1, 1, 1); codeStrip.count = n; codeStrip.instanceMatrix.needsUpdate = true; codeStrip.instanceColor.needsUpdate = true;
