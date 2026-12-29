@@ -164,10 +164,10 @@ function materials() {
   M.dark = mat("#1b1f24", { roughness: 0.6, metalness: 0.3 });
   M.edge = mat("#d9c24a", { roughness: 0.7 }); M.roof = mat("#aeb4ba", { metalness: 0.55, roughness: 0.4 });
   M.earth = mat("#ffffff", { map: texR("ground", 1, 1), normalMap: texR("ground_n", 1, 1, false), roughness: 1, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });
-  M.earth.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(0.50, 0.45, 0.37) * (0.45 + 1.1 * lum);"); };
+  M.earth.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(0.245, 0.195, 0.125) * (0.45 + 1.1 * lum);"); };
   M.asphalt = mat("#5b5b5a", { roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   M.dirt = mat("#9b8a6c", { map: texR("soil", 0.12, 0.12), roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-  M.water = mat("#34454d", { roughness: 0.08, metalness: 0.2, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
+  M.water = mat("#4d6670", { roughness: 0.05, metalness: 0.35, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   M.building = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
 }
 function rails(grp, x0, x1, z) {
@@ -419,7 +419,7 @@ function groundA(x, z) {
 }
 function tilesReady(c) {
   if (!GEO.ok) return true;
-  for (const x of [c * KM, c * KM + 500, c * KM + KM]) { const F = frameA(x), k = tileKey(Math.floor(F.x / TS), Math.floor(F.z / TS)); if (GEO.tiles.has(k) && !(TILES.get(k) || {}).h) return false; }
+  for (const x of [c * KM, c * KM + 500, c * KM + KM]) { const F = frameA(x), k = tileKey(Math.floor(F.x / TS), Math.floor(F.z / TS)); const t = TILES.get(k); if (GEO.tiles.has(k) && !(t && (t.h || t.failed))) return false; }
   return true;
 }
 /* land-use colours for December: ploughed fields, stubble and winter wheat, orchards, villages, water */
