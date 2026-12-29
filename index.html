@@ -118,6 +118,10 @@ ol.prs .ch{font-size:11.5px;color:var(--amute,#93a0b8);border:1px solid currentC
 .ddg{display:flex;gap:8px;align-items:center}
 .drill{margin:8px 0;padding-inline-start:22px}.drill li{margin:0 0 12px}.drill li b{display:block;color:var(--ink)}.drill li p{margin:2px 0}.drill .st{float:inline-end;font-size:12.5px;margin-inline-start:8px}.drill .mute{color:var(--mute)}
 #drillN{margin-inline-start:4px;font-variant-numeric:tabular-nums}
+.rc{border-top:1px solid var(--edge);margin-top:10px;padding-top:10px}.rc h3{margin:0 0 4px;font:600 15px "IBM Plex Sans Condensed",sans-serif;color:var(--acc)}
+.rcf{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.rcf label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.rcf input{min-height:42px;min-width:220px;padding:0 10px;border:1px solid var(--edge);border-radius:6px;background:var(--pane2);color:var(--ink);font:16px "IBM Plex Sans",sans-serif}
+.rcode{font:600 26px/1.2 "IBM Plex Sans Condensed",sans-serif;letter-spacing:.06em;color:var(--ink);margin:12px 0 4px}.rcmsg{margin:0 0 8px;color:var(--mute)}
 .klab{align-self:center;font-size:13.5px;color:var(--mute);margin-inline-end:6px}
 dialog.wide{width:min(1440px,98vw)}
 dialog.full{width:100vw;height:100vh;max-width:none;max-height:none;margin:0;border:0;border-radius:0}
@@ -305,6 +309,7 @@ ol.prs li.spk b::after{content:"";display:inline-block;width:7px;height:7px;marg
 <dialog id="dlg" aria-labelledby="dlgT"><div class="dlgh"><h2 id="dlgT"></h2><button class="b" id="dlgX" data-i18n-attr="aria-label:s.close;title:s.close">✕</button></div><div id="dlgB"></div></dialog>
 <script src="js/i18n.js"></script>
 <script src="js/i18n-sim.js"></script>
+<script src="js/rescode.js"></script>
 <script>
 {
 "use strict";
@@ -1367,6 +1372,33 @@ function drillCheck() {
   if (ch) drillSave();
   $("drillN").textContent = DRILL.size + "/" + DRILLS.length;
 }
+const RCV = (() => { try { return JSON.parse(localStorage.getItem("alsnRc") || "{}"); } catch (e) { return {}; } })();
+const rcSave = () => { try { localStorage.setItem("alsnRc", JSON.stringify({ name: RCV.name || "", group: RCV.group || "" })); } catch (e) { /* no storage */ } };
+function rcFormHTML() {
+  return `<section class="rc"><h3 data-i18n="rc.title">${esc(t_("rc.title"))}</h3><p class="note" data-i18n="rc.hint">${esc(t_("rc.hint"))}</p>` +
+    `<div class="rcf"><label><span data-i18n="rc.name">${esc(t_("rc.name"))}</span><input id="rcName" autocomplete="name" maxlength="80" value="${esc(RCV.name || "")}"></label><label><span data-i18n="rc.group">${esc(t_("rc.group"))}</span><input id="rcGroup" maxlength="30" value="${esc(RCV.group || "")}"></label>` +
+    `<button class="b main" data-drill="code" data-i18n="rc.make">${esc(t_("rc.make"))}</button></div><div id="rcOut" aria-live="polite"></div></section>`;
+}
+function rcMake() {
+  const sp = v => (v || "").trim().replace(/\s+/g, " "), name = sp($("rcName").value), group = sp($("rcGroup").value), out = $("rcOut");
+  RCV.name = name; RCV.group = group; rcSave();
+  if (name.length < 3 || !group) { out.innerHTML = `<p class="warn">${esc(t_("rc.need"))}</p>`; return; }
+  let mask = 0; DRILL.forEach(i => { mask |= 1 << i; });
+  const code = RESCODE.make(name, group, mask, RESCODE.today());
+  const msg = t_("rc.msg", { n: name, g: group, d: DRILL.size, t: DRILLS.length, c: code });
+  out.innerHTML = `<p class="rcode">${esc(code)}</p><p class="rcmsg">${esc(msg)}</p><div class="acts"><button class="b main" data-drill="send">${esc(t_("rc.send"))}</button><button class="b" data-drill="copy">${esc(t_("rc.copy"))}</button><span id="rcSt" class="note" aria-live="polite"></span></div>`;
+  out.dataset.msg = msg; out.dataset.code = code; out.dataset.name = name; out.dataset.group = group;
+}
+async function rcSend(btn) {
+  const o = $("rcOut").dataset, st = $("rcSt");
+  btn.disabled = true; st.textContent = t_("rc.sending");
+  try {
+    const r = await fetch("/api/submit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: o.name, group: o.group, code: o.code }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.ok) { let n = 0; for (let i = 0; i < DRILLS.length; i++) if (j.mask & (1 << i)) n++; st.textContent = t_("rc.sent", { d: n, t: DRILLS.length }); }
+    else { st.textContent = t_(j.error === "setup" ? "rc.setup" : "rc.sendFail"); btn.disabled = false; }
+  } catch (err) { st.textContent = t_("rc.sendFail"); btn.disabled = false; }
+}
 function drillHTML() {
   const cv = { g: disp("З"), y: disp("Ж"), ry: disp("КЖ") };
   return `<p class="note">${esc(t_("drill.hint"))}</p><ol class="drill">${DRILLS.map((f, i) => { const ok = DRILL.has(i), n = i + 1;
@@ -1739,7 +1771,10 @@ function openObj(o) { select(o); openDlg("obj", o); }
 $("fx").addEventListener("click", () => openDlg("fx", null));
 $("drillB").addEventListener("click", () => openDlg("drill", null));
 $("dlgB").addEventListener("click", e => {
-  if (e.target.closest("[data-drill=reset]")) { DRILL.clear(); drillSave(); DLG.cache.dr = null; renderDlg(); return; }
+  if (e.target.closest("[data-drill=reset]")) { DRILL.clear(); drillSave(); DLG.cache.dr = null; $("rcOut").innerHTML = ""; renderDlg(); return; }
+  if (e.target.closest("[data-drill=code]")) { rcMake(); return; }
+  if (e.target.closest("[data-drill=send]")) { rcSend(e.target.closest("[data-drill=send]")); return; }
+  if (e.target.closest("[data-drill=copy]")) { const m = $("rcOut").dataset.msg || ""; navigator.clipboard && navigator.clipboard.writeText(m).then(() => { $("rcSt").textContent = t_("rc.copied"); }, () => { $("rcSt").textContent = t_("rc.copyFail"); }); return; }
   if (armClick(e)) return;
   if (DLG && DLG.kind === "obj") {
     const l = e.target.closest("[data-o]"); if (l) { const o = l.dataset.o; if (o.startsWith("tr:")) { openCab(+o.slice(3)); return; } if (spec(o)) { DLG.ref = o; select(o); DLG.built = false; renderDlg(); } return; }
@@ -1792,7 +1827,7 @@ function renderDlg() {
     if (DLG.cabState !== [t.hold, t.radioFail, t.alsnFail].join() && !document.querySelector("#dlgB .menu:not([hidden])")) DLG.built = false;
     return;
   }
-  if (DLG.kind === "drill") { $("dlgT").textContent = t_("drill.title"); const h = drillHTML(); if (DLG.cache.dr !== h) { $("dlgB").innerHTML = h; DLG.cache.dr = h; } return; }
+  if (DLG.kind === "drill") { $("dlgT").textContent = t_("drill.title"); if (!DLG.built) { $("dlgB").innerHTML = `<div id="drList"></div>` + rcFormHTML(); DLG.built = true; } const h = drillHTML(); if (DLG.cache.dr !== h) { $("drList").innerHTML = h; DLG.cache.dr = h; } return; }
   if (DLG.kind === "fx") { $("dlgT").textContent = t_("fx.title"); const h = fxHTML(); if (DLG.cache.fx !== h) { $("dlgB").innerHTML = h; DLG.cache.fx = h; } return; }
   if (DLG.kind === "obj") {
     const sp = spec(DLG.ref); if (!sp) { closeDlg(); return; }

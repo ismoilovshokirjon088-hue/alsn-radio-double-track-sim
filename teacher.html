@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Talabalar natijalari</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--pane:#111b2e;--pane2:#16233b;--edge:#24324d;--ink:#e6ebf5;--mute:#93a0b8;--acc:#49d6ff;--ok:#30d158;--bad:#ff453a;--warn:#ffd60a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif}
+header{border-bottom:1px solid var(--edge);background:#0d1628}
+.hd{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;max-width:1200px;margin:0 auto;padding:10px 18px}
+h1{font:600 clamp(20px,3vw,28px)/1.15 "IBM Plex Sans Condensed",sans-serif;margin:0}
+a{color:var(--acc)}
+.langs{display:flex;border:1px solid var(--edge);border-radius:6px;overflow:hidden}
+.langs button{font:600 14px "IBM Plex Sans",sans-serif;min-height:40px;min-width:46px;padding:0 10px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.langs button[aria-pressed=true]{background:var(--acc);color:#04121c}
+main{max-width:1200px;margin:0 auto;padding:18px;display:grid;gap:16px}
+h2{font:600 17px "IBM Plex Sans Condensed",sans-serif;margin:0 0 8px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:12px}
+select{min-height:44px;padding:0 10px;border:1px solid var(--edge);border-radius:6px;background:var(--pane2);color:var(--ink);font:16px "IBM Plex Sans",sans-serif}
+button.g{background:var(--pane2);border-color:var(--edge);color:var(--ink)}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:7px 9px;border-bottom:1px solid var(--edge);text-align:left;white-space:nowrap}th{color:var(--mute);font-weight:600;font-size:13.5px}
+td.x{text-align:center;width:34px}th.x{text-align:center}.y{color:var(--ok)}.n{color:var(--edge)}
+td.del button{min-height:34px;font-size:14px;padding:0 10px;background:transparent;border:1px solid var(--edge);color:var(--mute);border-radius:6px;cursor:pointer}
+details summary{cursor:pointer;font-weight:600}
+.pane{background:var(--pane);border:1px solid var(--edge);border-radius:8px;padding:16px}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:end}
+label{display:grid;gap:4px;font-size:13.5px;color:var(--mute)}
+input{min-height:44px;padding:0 10px;border:1px solid var(--edge);border-radius:6px;background:var(--pane2);color:var(--ink);font:16px "IBM Plex Sans",sans-serif}
+button.b{font:600 16px "IBM Plex Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--acc);background:var(--acc);color:#04121c;cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.res{margin-top:16px}.ok{color:var(--ok)}.bad{color:var(--bad)}.mute{color:var(--mute);font-size:13.5px}
+ol{padding-inline-start:22px}li{margin:4px 0}li.no{color:var(--mute)}
+</style>
+</head>
+<body>
+<header><div class="hd"><div><h1 data-i18n="tl.title">Talabalar natijalari</h1><a href="index.html" data-i18n="tc.back">Simulyatsiyaga</a></div>
+<div class="langs" role="group" aria-label="Язык / Til / Language"><button data-lang="ru">Ру</button><button data-lang="uz">O'z</button><button data-lang="en">En</button></div></div></header>
+<main>
+<section class="pane">
+<form id="kf" class="bar"><label><span data-i18n="tl.key"></span><input id="k" type="password" autocomplete="current-password" required></label><button class="b" type="submit" data-i18n="tl.open">Ro'yxatni ochish</button></form>
+<div id="lst" aria-live="polite"></div>
+</section>
+<section class="pane"><details><summary data-i18n="tl.one"></summary>
+<p class="mute" data-i18n="tc.lead"></p>
+<form id="f">
+<label><span data-i18n="rc.name"></span><input id="n" autocomplete="off" required></label>
+<label><span data-i18n="rc.group"></span><input id="g" autocomplete="off" required></label>
+<label><span data-i18n="tc.code"></span><input id="c" autocomplete="off" placeholder="FF-261229-ABCDE" required></label>
+<button class="b" type="submit" data-i18n="tc.check">Tekshirish</button>
+</form>
+<div class="res" id="r" aria-live="polite"></div>
+<p class="mute" data-i18n="tc.note"></p>
+</details></section>
+</main>
+<script src="js/i18n.js"></script>
+<script src="js/i18n-sim.js"></script>
+<script src="js/rescode.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id), t = (k, v) => I18N.t(k, v);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const N = 8, cv = () => ({ g: t("code.З"), y: t("code.Ж"), ry: t("code.КЖ") });
+  let last = null;
+  function show() {
+    if (!last) { $("r").innerHTML = ""; return; }
+    const r = RESCODE.check(last.n, last.g, last.c);
+    if (!r) { $("r").innerHTML = `<p class="bad">${esc(t("tc.form"))}</p>`; return; }
+    if (!r.ok) { $("r").innerHTML = `<p class="bad">${esc(t("tc.bad"))}</p>`; return; }
+    let d = 0; for (let i = 0; i < N; i++) if (r.mask & (1 << i)) d++;
+    const day = "20" + r.ymd.slice(0, 2) + "-" + r.ymd.slice(2, 4) + "-" + r.ymd.slice(4, 6);
+    $("r").innerHTML = `<p class="ok">${esc(t("tc.ok", { d, t: N, day }))}</p><ol>` +
+      Array.from({ length: N }, (_, i) => { const on = !!(r.mask & (1 << i)); return `<li class="${on ? "" : "no"}">${on ? "✓" : "—"} ${esc(t("dr" + (i + 1) + ".t", cv()))}</li>`; }).join("") + "</ol>";
+  }
+  /* the list from the server */
+  let key = sessionStorage.getItem("alsnTk") || "", rows = null, grp = "", err = "";
+  const fmt = iso => { const d = new Date(iso), p = x => String(x).padStart(2, "0"); return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()); };
+  const cnt = m => { let d = 0; for (let i = 0; i < N; i++) if (m & (1 << i)) d++; return d; };
+  async function load() {
+    err = ""; if (!key) { draw(); return; }
+    try {
+      const r = await fetch("/api/results", { headers: { "x-teacher-key": key }, cache: "no-store" });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) { rows = j.rows || []; sessionStorage.setItem("alsnTk", key); }
+      else { rows = null; err = r.status === 401 ? "tl.badKey" : j.error === "setup" ? "tl.setup" : "tl.fail"; if (r.status === 401) { key = ""; sessionStorage.removeItem("alsnTk"); } }
+    } catch (e) { rows = null; err = "tl.fail"; }
+    draw();
+  }
+  function draw() {
+    const el = $("lst");
+    if (err) { el.innerHTML = `<p class="bad">${esc(t(err))}</p>`; return; }
+    if (!rows) { el.innerHTML = ""; return; }
+    const groups = [...new Set(rows.map(r => r.grp))];
+    if (grp && !groups.includes(grp)) grp = "";
+    const view = rows.filter(r => !grp || r.grp === grp);
+    const head = Array.from({ length: N }, (_, i) => `<th class="x" title="${esc(t("dr" + (i + 1) + ".t", cv()))}">${i + 1}</th>`).join("");
+    el.innerHTML = `<div class="bar"><label>${esc(t("tl.group"))}<select id="gs"><option value="">${esc(t("tl.all"))}</option>${groups.map(g => `<option${g === grp ? " selected" : ""}>${esc(g)}</option>`).join("")}</select></label>` +
+      `<button class="b g" id="rf">${esc(t("tl.refresh"))}</button><button class="b g" id="cv">${esc(t("tl.csv"))}</button><span class="mute">${esc(t("tl.count", { n: view.length }))}</span></div>` +
+      (view.length ? `<div class="tw"><table><thead><tr><th>${esc(t("tl.group"))}</th><th>${esc(t("tl.n"))}</th><th>${esc(t("tl.done"))}</th>${head}<th>${esc(t("tl.when"))}</th><th>${esc(t("tl.sends"))}</th><th></th></tr></thead><tbody>` +
+        view.map(r => `<tr><td>${esc(r.grp)}</td><td>${esc(r.name)}</td><td>${cnt(r.mask)} / ${N}</td>` +
+          Array.from({ length: N }, (_, i) => (r.mask & (1 << i)) ? `<td class="x y">✓</td>` : `<td class="x n">·</td>`).join("") +
+          `<td>${esc(fmt(r.updated_at))}</td><td>${r.sends}</td><td class="del"><button data-del="${r.id}" data-nm="${esc(r.name)}">${esc(t("tl.del"))}</button></td></tr>`).join("") +
+        `</tbody></table></div>` : `<p class="mute">${esc(t("tl.empty"))}</p>`);
+  }
+  function csv() {
+    const q = v => '"' + String(v).replace(/"/g, '""') + '"';
+    const view = rows.filter(r => !grp || r.grp === grp);
+    const lines = [[t("tl.group"), t("tl.n"), t("tl.done"), ...Array.from({ length: N }, (_, i) => "#" + (i + 1)), t("tl.when"), t("tl.sends"), t("tc.code")].map(q).join(",")]
+      .concat(view.map(r => [r.grp, r.name, cnt(r.mask), ...Array.from({ length: N }, (_, i) => (r.mask & (1 << i)) ? 1 : 0), fmt(r.updated_at), r.sends, r.code].map(q).join(",")));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
+    a.download = "alsn-natijalar" + (grp ? "-" + grp.replace(/[^\w-]+/g, "_") : "") + ".csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  $("kf").addEventListener("submit", e => { e.preventDefault(); key = $("k").value; load(); });
+  $("lst").addEventListener("change", e => { if (e.target.id === "gs") { grp = e.target.value; draw(); } });
+  $("lst").addEventListener("click", async e => {
+    if (e.target.id === "rf") return load();
+    if (e.target.id === "cv") return csv();
+    const b = e.target.closest("[data-del]"); if (!b) return;
+    if (!confirm(t("tl.delQ", { n: b.dataset.nm }))) return;
+    await fetch("/api/results?id=" + encodeURIComponent(b.dataset.del), { method: "DELETE", headers: { "x-teacher-key": key } }).catch(() => {});
+    load();
+  });
+  if (key) load();
+
+  $("f").addEventListener("submit", e => { e.preventDefault(); last = { n: $("n").value, g: $("g").value, c: $("c").value }; show(); });
+  try { if (!localStorage.getItem("alsn-sim-lang")) I18N.set("uz"); } catch (e) { /* storage blocked */ }
+  I18N.apply(); document.title = t("tl.title");
+  I18N.onChange(() => { document.title = t("tl.title"); show(); draw(); });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "name": "alsn-radio-double-track-sim",
+  "private": true,
+  "description": "Static simulation plus two small Vercel functions that store the exercise results.",
+  "dependencies": {
+    "@neondatabase/serverless": "1.2.2"
+  }
+}

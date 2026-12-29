@@ -574,3 +574,42 @@ I18N.extend({
     "dr8.t": "Car on the crossing", "dr8.do": "Click a crossing and choose Car stalled on the crossing.", "dr8.see": "The camera sees it in about 6 s, the barrier signals light up, and trains stop."
   }
 });
+/* result code for the exercises, and the teacher's check page */
+I18N.extend({
+  ru: {
+    "rc.send": "Отправить преподавателю", "rc.sending": "Отправляю…", "rc.sent": "Отправлено: в списке преподавателя {d} из {t}.", "rc.sendFail": "Не удалось отправить. Скопируйте сообщение и отправьте его сами.", "rc.setup": "Список преподавателя ещё не подключён. Скопируйте сообщение и отправьте его сами.",
+    "tl.title": "Результаты студентов", "tl.key": "Пароль преподавателя", "tl.open": "Открыть список", "tl.refresh": "Обновить", "tl.csv": "Скачать CSV", "tl.group": "Группа", "tl.all": "Все группы",
+    "tl.empty": "Пока никто не отправил результат.", "tl.badKey": "Неверный пароль.", "tl.setup": "Список ещё не подключён: в Vercel нужны база Neon и пароль TEACHER_PASSWORD.", "tl.fail": "Не удалось загрузить список.",
+    "tl.n": "Студент", "tl.done": "Сделано", "tl.when": "Обновлено", "tl.sends": "Отправок", "tl.del": "Удалить", "tl.delQ": "Удалить строку {n}?", "tl.count": "Студентов: {n}", "tl.one": "Проверить один код",
+    "rc.title": "Код результата", "rc.hint": "Впишите фамилию, имя и группу, получите код и отправьте сообщение преподавателю. Код показывает, какие упражнения выполнены.",
+    "rc.name": "Фамилия и имя", "rc.group": "Группа", "rc.make": "Получить код", "rc.need": "Впишите фамилию, имя и группу.",
+    "rc.msg": "{n}, группа {g}: упражнений {d} из {t}, код {c}", "rc.copy": "Копировать сообщение", "rc.copied": "Скопировано", "rc.copyFail": "Не удалось скопировать, выделите текст вручную",
+    "tc.title": "Проверка кода результата", "tc.lead": "Впишите данные из сообщения студента так, как он их прислал.", "tc.code": "Код", "tc.check": "Проверить",
+    "tc.ok": "Код верный: {d} из {t} упражнений, код получен {day}.", "tc.bad": "Код не совпадает с фамилией, именем и группой. Проверьте написание.", "tc.form": "Код имеет вид XX-YYMMDD-XXXXX.",
+    "tc.note": "Код считается в браузере без сервера: он показывает, что данные совпадают, но не является защищённой подписью.", "tc.back": "К симуляции"
+  },
+  uz: {
+    "rc.send": "O'qituvchiga yuborish", "rc.sending": "Yuborilmoqda…", "rc.sent": "Yuborildi: o'qituvchi ro'yxatida {t} tadan {d} ta.", "rc.sendFail": "Yuborib bo'lmadi. Xabarni nusxalab, o'zingiz yuboring.", "rc.setup": "O'qituvchi ro'yxati hali ulanmagan. Xabarni nusxalab, o'zingiz yuboring.",
+    "tl.title": "Talabalar natijalari", "tl.key": "O'qituvchi paroli", "tl.open": "Ro'yxatni ochish", "tl.refresh": "Yangilash", "tl.csv": "CSV yuklab olish", "tl.group": "Guruh", "tl.all": "Barcha guruhlar",
+    "tl.empty": "Hali hech kim natija yubormagan.", "tl.badKey": "Parol noto'g'ri.", "tl.setup": "Ro'yxat hali ulanmagan: Vercel'da Neon bazasi va TEACHER_PASSWORD paroli kerak.", "tl.fail": "Ro'yxatni yuklab bo'lmadi.",
+    "tl.n": "Talaba", "tl.done": "Bajarildi", "tl.when": "Yangilangan", "tl.sends": "Yuborish", "tl.del": "O'chirish", "tl.delQ": "{n} qatorini o'chiraymi?", "tl.count": "Talabalar: {n}", "tl.one": "Bitta kodni tekshirish",
+    "rc.title": "Natija kodi", "rc.hint": "Ism-familiya va guruhingizni yozing, kodni oling va xabarni o'qituvchiga yuboring. Kod qaysi mashqlar bajarilganini ko'rsatadi.",
+    "rc.name": "Familiya va ism", "rc.group": "Guruh", "rc.make": "Kodni olish", "rc.need": "Familiya, ism va guruhni yozing.",
+    "rc.msg": "{n}, {g} guruh: {t} ta mashqdan {d} tasi, kod {c}", "rc.copy": "Xabarni nusxalash", "rc.copied": "Nusxalandi", "rc.copyFail": "Nusxalab bo'lmadi, matnni qo'lda belgilang",
+    "tc.title": "Natija kodini tekshirish", "tc.lead": "Talaba yuborgan xabardagi ma'lumotlarni xuddi o'zidek yozing.", "tc.code": "Kod", "tc.check": "Tekshirish",
+    "tc.ok": "Kod to'g'ri: {t} ta mashqdan {d} tasi, kod {day} da olingan.", "tc.bad": "Kod familiya, ism va guruhga mos kelmadi. Yozilishini tekshiring.", "tc.form": "Kod XX-YYMMDD-XXXXX ko'rinishida bo'ladi.",
+    "tc.note": "Kod brauzerda serversiz hisoblanadi: ma'lumotlar mosligini ko'rsatadi, lekin himoyalangan imzo emas.", "tc.back": "Simulyatsiyaga"
+  },
+  en: {
+    "rc.send": "Send to the teacher", "rc.sending": "Sending…", "rc.sent": "Sent: the teacher's list shows {d} of {t}.", "rc.sendFail": "Could not send. Copy the message and send it yourself.", "rc.setup": "The teacher's list is not connected yet. Copy the message and send it yourself.",
+    "tl.title": "Student results", "tl.key": "Teacher password", "tl.open": "Open the list", "tl.refresh": "Refresh", "tl.csv": "Download CSV", "tl.group": "Group", "tl.all": "All groups",
+    "tl.empty": "No one has sent a result yet.", "tl.badKey": "Wrong password.", "tl.setup": "The list is not connected yet: Vercel needs a Neon database and the TEACHER_PASSWORD password.", "tl.fail": "Could not load the list.",
+    "tl.n": "Student", "tl.done": "Done", "tl.when": "Updated", "tl.sends": "Sends", "tl.del": "Delete", "tl.delQ": "Delete the row for {n}?", "tl.count": "Students: {n}", "tl.one": "Check one code",
+    "rc.title": "Result code", "rc.hint": "Type your name and group, get the code and send the message to your teacher. The code shows which exercises are done.",
+    "rc.name": "Full name", "rc.group": "Group", "rc.make": "Get the code", "rc.need": "Type your name and group.",
+    "rc.msg": "{n}, group {g}: {d} of {t} exercises, code {c}", "rc.copy": "Copy the message", "rc.copied": "Copied", "rc.copyFail": "Could not copy; select the text by hand",
+    "tc.title": "Check a result code", "tc.lead": "Type the details from the student's message exactly as sent.", "tc.code": "Code", "tc.check": "Check",
+    "tc.ok": "The code is valid: {d} of {t} exercises, code made on {day}.", "tc.bad": "The code does not match the name and group. Check the spelling.", "tc.form": "A code looks like XX-YYMMDD-XXXXX.",
+    "tc.note": "The code is computed in the browser without a server: it shows that the details match, but it is not a secure signature.", "tc.back": "Back to the simulation"
+  }
+});
