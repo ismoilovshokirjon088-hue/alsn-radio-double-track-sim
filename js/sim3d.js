@@ -712,7 +712,7 @@ function placeKmLabels(fx) {
 const BASE = RAIL_TOP + 0.95;
 const KIND = {
   speed: { w: 3.15, h: 3.75, r: 0.9 }, pass: { w: 3.25, h: 4.05, r: 0.8 }, sub: { w: 3.3, h: 4.0, r: 0.7 },
-  locoP: { w: 3.2, h: 3.95, r: 0.45 }, locoF: { w: 3.2, h: 3.95, r: 0.45 }, box: { w: 3.15, h: 3.6, r: 0.25 }, gond: { w: 3.2, h: 2.1 }, tank: { w: 3.0, h: 3.0 }
+  locoP: { w: 3.2, h: 4.05, r: 0.45 }, locoF: { w: 3.2, h: 4.05, r: 0.45 }, box: { w: 3.15, h: 3.6, r: 0.25 }, gond: { w: 3.2, h: 2.1 }, tank: { w: 3.0, h: 3.0 }
 };
 function bodyGeo(len, w, h, r) {
   const s = new THREE.Shape(), hw = w / 2;
@@ -723,6 +723,47 @@ function bodyGeo(len, w, h, r) {
   };
   const g = new THREE.ExtrudeGeometry(s, { depth: len, bevelEnabled: false, UVGenerator: uv, curveSegments: 6 });
   g.translate(0, 0, -len / 2); g.rotateY(Math.PI / 2); return g;
+}
+/* an electric locomotive section: a flat side, a cab end with a sloped windscreen at +x, the other end square
+   (the inner end of a two-section freight locomotive); extruded across the width with rounded edges */
+function locoGeo(L, w, h) {
+  const s = new THREE.Shape(), a = L / 2;
+  s.moveTo(-a, 0); s.lineTo(a - 0.35, 0); s.lineTo(a, 0.35); s.lineTo(a, 1.55); s.lineTo(a - 0.8, 2.85); s.lineTo(a - 1.25, h - 0.18); s.quadraticCurveTo(a - 1.4, h, a - 1.75, h);
+  s.lineTo(-a + 0.3, h); s.lineTo(-a, h - 0.3); s.closePath();
+  const ww = w - 0.2, uv = {
+    generateTopUV: (g, v, i, j, k) => [i, j, k].map(n => new THREE.Vector2((v[n * 3] + a) / L, v[n * 3 + 1] / h)),
+    generateSideWallUV: (g, v, i, j, k, l) => [i, j, k, l].map(n => new THREE.Vector2(Math.max(0, Math.min(1, v[n * 3 + 2] / ww)), v[n * 3] > a - 2.2 && v[n * 3 + 1] < h - 0.1 ? v[n * 3 + 1] / h : 0.3))
+  };
+  const g = new THREE.ExtrudeGeometry(s, { depth: ww, bevelEnabled: true, bevelThickness: 0.1, bevelSize: 0.1, bevelSegments: 3, curveSegments: 8, UVGenerator: uv });
+  g.translate(0, 0, -ww / 2); g.computeVertexNormals(); return g;
+}
+function locoLivery() {        // the side: red, a light band, cab window and door at the cab end, roof grilles; glow map for the cab window
+  const W = 1024, H = 256, draw = (c, glow) => {
+    const Y = f => H - f * H;
+    if (glow) { c.fillStyle = "#000"; c.fillRect(0, 0, W, H); c.fillStyle = "#fff"; c.fillRect(W * 0.885, Y(0.78), W * 0.07, 0.18 * H); return; }
+    c.fillStyle = "#a3231f"; c.fillRect(0, 0, W, H);
+    for (let i = 0; i < 2500; i++) { c.fillStyle = `rgba(${Math.random() < 0.5 ? "0,0,0" : "255,255,255"},${Math.random() * 0.03})`; c.fillRect(Math.random() * W, Math.random() * H, 4, 2); }
+    c.fillStyle = "#d9d9d4"; c.fillRect(0, Y(0.36), W, 0.07 * H); c.fillStyle = "#f2f2ee"; c.fillRect(0, Y(0.39), W, 0.012 * H);
+    c.fillStyle = "#26292d"; c.fillRect(0, Y(0.09), W, 0.09 * H);
+    c.fillStyle = "rgba(0,0,0,0.55)"; for (let x = W * 0.16; x < W * 0.7; x += 13) c.fillRect(x, Y(0.86), 6, 0.3 * H);
+    c.strokeStyle = "rgba(0,0,0,0.45)"; c.lineWidth = 3; for (const x of [W * 0.15, W * 0.43, W * 0.71]) { c.strokeRect(x - 4, Y(0.88), W * 0.27, 0.36 * H); }
+    c.strokeStyle = "rgba(0,0,0,0.6)"; c.strokeRect(W * 0.8, Y(0.86), W * 0.06, 0.74 * H); c.fillStyle = "#8e1d1a"; c.fillRect(W * 0.8 + 2, Y(0.86) + 2, W * 0.06 - 4, 0.74 * H - 4);
+    const gr = c.createLinearGradient(0, Y(0.78), 0, Y(0.6)); gr.addColorStop(0, "#5d7385"); gr.addColorStop(1, "#141b22"); c.fillStyle = gr; c.fillRect(W * 0.885, Y(0.78), W * 0.07, 0.18 * H);
+    c.fillStyle = "#e8c33a"; c.fillRect(W * 0.97, Y(0.3), W * 0.03, 0.18 * H);
+  };
+  return { map: canvasTex(c => draw(c, false), W, H), glow: canvasTex(c => draw(c, true), W, H) };
+}
+function locoFront() {          // the cab end: windscreen in two panes, headlights, a yellow warning band, the buffer beam
+  return canvasTex((c, W, H) => {
+    const Y = f => H - f * H;
+    c.fillStyle = "#a3231f"; c.fillRect(0, 0, W, H);
+    const g = c.createLinearGradient(0, Y(0.72), 0, Y(0.42)); g.addColorStop(0, "#6f8496"); g.addColorStop(0.5, "#1e2933"); g.addColorStop(1, "#0f151b");
+    c.fillStyle = "#1a1d21"; c.fillRect(W * 0.06, Y(0.73), W * 0.88, 0.32 * H); c.fillStyle = g; c.fillRect(W * 0.08, Y(0.715), W * 0.4, 0.29 * H); c.fillRect(W * 0.52, Y(0.715), W * 0.4, 0.29 * H);
+    c.fillStyle = "#e8c33a"; c.fillRect(0, Y(0.2), W, 0.1 * H); c.fillStyle = "#26292d"; c.fillRect(0, Y(0.1), W, 0.1 * H);
+    c.fillStyle = "#f4efd2"; for (const x of [0.17, 0.83]) { c.beginPath(); c.arc(W * x, H * (1 - 0.3), W * 0.045, 0, 7); c.fill(); }
+    c.beginPath(); c.arc(W * 0.5, H * (1 - 0.78) + 4, W * 0.035, 0, 7); c.fill();
+    c.fillStyle = "#d9d9d4"; c.fillRect(0, Y(0.36), W, 0.05 * H);
+  }, 256, 256);
 }
 function gondGeo(len, w, h) {          // open wagon: a U section
   const s = new THREE.Shape(), hw = w / 2, t = 0.08;
@@ -802,14 +843,15 @@ function capTex(kind) {         // the end walls: a cab front with its windscree
     } else { c.fillStyle = "rgba(0,0,0,0.35)"; c.fillRect(W * 0.36, H * 0.1, W * 0.28, H * 0.82); }
   }, 128, 160);
 }
-let wheels, bogies, pantos, gangs, headL, tailL, noseM, scrM;
+let wheels, bogies, pantos, gangs, headL, tailL, noseM, scrM, roofKit;
 function buildTrains() {
   for (const k in KIND) {
-    const K = KIND[k], len = { speed: 24, pass: 24.3, sub: 25.6, locoP: 21, locoF: 14.0, box: 13.9, gond: 13.9, tank: 13.9 }[k];
-    const geo = k === "gond" ? gondGeo(len, K.w, K.h) : k === "tank" ? tankGeo(len, K.w) : bodyGeo(len, K.w, K.h, K.r);
-    const L = livery(k), side = mat("#ffffff", { map: L.map, roughness: k === "tank" ? 0.5 : 0.45, metalness: k === "speed" || k === "tank" ? 0.25 : 0.1, emissive: new THREE.Color("#ffdca0"), emissiveMap: L.glow, emissiveIntensity: 0 });
-    const cap = mat("#ffffff", { map: capTex(k), roughness: 0.5 });
-    const m = new THREE.InstancedMesh(geo, k === "tank" ? side : [cap, side], 220); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m);
+    const K = KIND[k], len = { speed: 24, pass: 24.3, sub: 25.6, locoP: 21.5, locoF: 14.6, box: 13.9, gond: 13.9, tank: 13.9 }[k];
+    const loco = k === "locoP" || k === "locoF";
+    const geo = k === "gond" ? gondGeo(len, K.w, K.h) : k === "tank" ? tankGeo(len, K.w) : loco ? locoGeo(len, K.w, K.h) : bodyGeo(len, K.w, K.h, K.r);
+    const L = loco ? locoLivery() : livery(k), side = mat("#ffffff", { map: L.map, roughness: k === "tank" ? 0.5 : 0.45, metalness: k === "speed" || k === "tank" ? 0.25 : 0.1, emissive: new THREE.Color("#ffdca0"), emissiveMap: L.glow, emissiveIntensity: 0 });
+    const cap = mat("#ffffff", { map: loco ? locoFront() : capTex(k), roughness: loco ? 0.35 : 0.5, metalness: loco ? 0.2 : 0 });
+    const m = new THREE.InstancedMesh(geo, k === "tank" ? side : loco ? [side, cap] : [cap, side], 220); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m);
     trainMesh[k] = { m, len, K, side, uids: [] }; bodies.push(trainMesh[k]);
   }
   const wg = new THREE.CylinderGeometry(0.475, 0.475, 0.14, 18); wg.rotateX(Math.PI / 2);
@@ -825,7 +867,8 @@ function buildTrains() {
   { const p = ng.attributes.position; for (let i = 0; i < p.count; i++) { const f = Math.max(0, p.getX(i)) / 8.5; p.setZ(i, p.getZ(i) * (1 - 0.42 * f * f)); p.setY(i, p.getY(i) * (1 - 0.08 * f)); } ng.computeVertexNormals(); }   // narrow the nose towards its tip
   noseM = new THREE.InstancedMesh(ng, mat("#eef1f3", { roughness: 0.35, metalness: 0.25 }), 30);
   const sg = new THREE.BoxGeometry(2.6, 0.06, K.w - 0.9); sg.rotateZ(-0.42); scrM = new THREE.InstancedMesh(sg, mat("#141c24", { roughness: 0.15, metalness: 0.7 }), 30);
-  for (const x of [wheels, bogies, pantos, gangs, headL, tailL, noseM, scrM]) { x.castShadow = x !== headL && x !== tailL; x.receiveShadow = true; x.frustumCulled = false; x.count = 0; scene.add(x); }
+  roofKit = new THREE.InstancedMesh(merge([new THREE.BoxGeometry(3.2, 0.42, 1.5).translate(-2.2, 0.21, 0).toNonIndexed(), new THREE.BoxGeometry(2.0, 0.32, 1.1).translate(2.6, 0.16, 0).toNonIndexed(), new THREE.CylinderGeometry(0.09, 0.09, 0.55, 8).translate(0.6, 0.27, 0.45).toNonIndexed(), new THREE.CylinderGeometry(0.09, 0.09, 0.55, 8).translate(0.6, 0.27, -0.45).toNonIndexed()]), mat("#5d6166", { metalness: 0.5, roughness: 0.5 }), 200);
+  for (const x of [wheels, bogies, pantos, gangs, headL, tailL, noseM, scrM, roofKit]) { x.castShadow = x !== headL && x !== tailL; x.receiveShadow = true; x.frustumCulled = false; x.count = 0; scene.add(x); }
 }
 /* lateral position of a point of a train: on its siding inside the yard, moving across the throat, else on its track */
 function zAt(t, km) {
@@ -837,11 +880,11 @@ function zAt(t, km) {
   const f = (d - h) / SIM.THR, s = Math.sign(km - st.k);
   return [zs + (zm - zs) * f, Math.atan2((zm - zs) * s, SIM.THR * KM)];
 }
-const kindOf = (t, i) => t.type === "speed" ? "speed" : t.type === "sub" ? "sub" : t.type === "pass" ? (i === 0 ? "locoP" : "pass") : i === 0 ? "locoF" : ["box", "box", "tank", "gond"][Math.floor(rnd(t.uid * 31 + i) * 4)];
+const kindOf = (t, i) => t.type === "speed" ? "speed" : t.type === "sub" ? "sub" : t.type === "pass" ? (i === 0 ? "locoP" : "pass") : i <= 1 ? "locoF" : ["box", "box", "tank", "gond"][Math.floor(rnd(t.uid * 31 + i) * 4)];
 const QW = new THREE.Quaternion(), QZ = new THREE.Quaternion(), ZAX = new THREE.Vector3(0, 0, 1);
 function placeTrains(fk) {
   for (const b of bodies) { b.m.count = 0; b.uids = []; }
-  let nw = 0, nb = 0, np = 0, ng = 0, nh = 0, nt = 0, nn = 0;
+  let nw = 0, nb = 0, np = 0, ng = 0, nh = 0, nt = 0, nn = 0, nk = 0;
   const sel = SIM.SEL, seen = new Set();
   const put = (im, n, x, y, z, q, sx = 1) => { V3.set(x, y, z); SC.set(sx, 1, 1); M4.compose(V3, q, SC); im.setMatrixAt(n, wM(M4)); SC.set(1, 1, 1); };
   for (const t of SIM.S.trains) {
@@ -853,17 +896,19 @@ function placeTrains(fk) {
       if (km < -0.05 || km > SIM.LEN + 0.05) continue;
       const k = kindOf(t, i), B = trainMesh[k], [z, yaw] = zAt(t, km), x = km * KM, cs = Math.cos(yaw), sn = Math.sin(yaw);
       if (B.m.count >= 220) continue;
-      Q.setFromAxisAngle(YAX, yaw + (t.dir < 0 ? Math.PI : 0));
+      Q.setFromAxisAngle(YAX, yaw + (t.dir < 0 ? Math.PI : 0) + (k === "locoF" && i === 1 ? Math.PI : 0));     // the second section of a freight locomotive faces back
       put(B.m, B.m.count, x, k === "tank" || k === "gond" ? RAIL_TOP + 0.95 : BASE, z, Q); B.uids.push(t.uid); B.m.count++;
-      const half = B.len / 2, bo = k === "box" || k === "gond" || k === "tank" || k === "locoF" ? half - 1.9 : half - 3.3, ax = k === "box" || k === "gond" || k === "tank" ? 0.9 : 1.25;
+      const half = B.len / 2, bo = k === "box" || k === "gond" || k === "tank" ? half - 1.9 : k === "locoF" ? half - 3.4 : k === "locoP" ? half - 4.2 : half - 3.3, ax = k === "box" || k === "gond" || k === "tank" ? 0.9 : k === "locoP" ? 1.9 : 1.3;
+      const axles = k === "locoP" ? [-ax, 0, ax] : [-ax, ax];      // the passenger locomotive runs on three-axle bogies
       for (const bc of [-bo, bo]) {
-        if (nb < 1600) put(bogies, nb++, x + bc * cs, RAIL_TOP + 0.55, z - bc * sn, Q);
-        for (const a of [-ax, ax]) for (const g of [-G2, G2]) if (nw < 6000) {
+        if (nb < 1600) put(bogies, nb++, x + bc * cs, RAIL_TOP + 0.55, z - bc * sn, Q, k === "locoP" ? 1.6 : 1);
+        for (const a of axles) for (const g of [-G2, G2]) if (nw < 6000) {
           const d = bc + a; QW.copy(Q).multiply(QZ); put(wheels, nw++, x + d * cs + g * sn, RAIL_TOP + 0.475, z - d * sn + g * cs, QW);
         }
       }
       const panto = k === "locoP" || k === "locoF" || (k === "speed" && (i === 1 || i === T.cars - 2)) || (k === "sub" && i % 2 === 1);
       if (panto && np < 300) put(pantos, np++, x, BASE + B.K.h, z, Q);
+      if ((k === "locoP" || k === "locoF") && nk < 200) put(roofKit, nk++, x, BASE + B.K.h, z, Q);
       if (i < T.cars - 1 && (k === "speed" || k === "pass" || k === "sub") && ng < 600) { const gx = x - t.dir * cl * KM / 2 * cs; put(gangs, ng++, gx, BASE + 1.4, z + t.dir * cl * KM / 2 * sn, Q); }
     }
     /* the front: headlights, and the high-speed train's long nose with its windscreen; tail lights at the back */
@@ -876,7 +921,7 @@ function placeTrains(fk) {
     seen.add(t.uid);
     if (sel === "tr:" + t.uid) { if (lastShot === "cab") { const s = labels.get(t.uid); if (s) s.visible = false; } else placeTag(t, xf, zf); }
   }
-  wheels.count = nw; bogies.count = nb; pantos.count = np; gangs.count = ng; headL.count = nh; tailL.count = nt; noseM.count = scrM.count = nn;
+  roofKit.count = nk; roofKit.instanceMatrix.needsUpdate = true; wheels.count = nw; bogies.count = nb; pantos.count = np; gangs.count = ng; headL.count = nh; tailL.count = nt; noseM.count = scrM.count = nn;
   for (const x of [wheels, bogies, pantos, gangs, headL, tailL, noseM, scrM, ...bodies.map(b => b.m)]) x.instanceMatrix.needsUpdate = true;
   for (const [uid, s] of labels) if (!seen.has(uid) || sel !== "tr:" + uid) { scene.remove(s); dispose(s); labels.delete(uid); }
 }
@@ -1163,18 +1208,31 @@ let shot = "free", autoI = 0, autoT = 0, sidePt = null, camBar = null, lastShot 
 const CP = new THREE.Vector3(), CL = new THREE.Vector3(), CLs = new THREE.Vector3();
 function buildCamBar() {
   camBar = document.createElement("div"); camBar.className = "cam3d"; camBar.setAttribute("role", "group");
+  for (const d of [-1, 1]) { const b = document.createElement("button"); b.type = "button"; b.dataset.step = d; b.textContent = d < 0 ? "◀" : "▶"; camBar.appendChild(b); }
   for (const k of SHOTS) { const b = document.createElement("button"); b.type = "button"; b.dataset.shot = k; camBar.appendChild(b); }
-  camBar.addEventListener("click", e => { const b = e.target.closest("[data-shot]"); if (b) setShot(b.dataset.shot); });
+  camBar.addEventListener("click", e => { const b = e.target.closest("[data-shot],[data-step]"); if (!b) return; if (b.dataset.step) stepTrain(+b.dataset.step); else setShot(b.dataset.shot); });
   host.appendChild(camBar); labelCamBar();
 }
 function labelCamBar() {
   camBar.setAttribute("aria-label", t_("v3.cam"));
-  for (const b of camBar.children) { b.textContent = t_(SHOTK[b.dataset.shot]); b.setAttribute("aria-pressed", String(b.dataset.shot === shot)); }
+  for (const b of camBar.children) {
+    if (b.dataset.step) { const t = t_(+b.dataset.step < 0 ? "v3.prevT" : "v3.nextT"); b.title = t; b.setAttribute("aria-label", t); continue; }
+    b.textContent = t_(SHOTK[b.dataset.shot]); b.setAttribute("aria-pressed", String(b.dataset.shot === shot));
+  }
 }
 function setShot(k) {
   shot = k; autoI = 0; autoT = performance.now(); sidePt = null; lastShot = null; controls.enabled = k === "free";
   if (k === "free") { const fk = focusKm(); W(fk * KM, 2, 0, controls.target); }
   labelCamBar();
+}
+/* the previous or next train along the line from the one followed (or from the focus); the camera moves to it */
+function stepTrain(d) {
+  const L = SIM.S.trains.slice().sort((a, b) => a.s - b.s); if (!L.length) return;
+  const cur = SIM.follow != null ? L.find(t => t.uid === SIM.follow) : null, ref = cur ? cur.s : focusKm();
+  let t = d > 0 ? L.find(x => x.s > ref + 1e-6 && x !== cur) : [...L].reverse().find(x => x.s < ref - 1e-6 && x !== cur);
+  if (!t) t = d > 0 ? L[0] : L[L.length - 1];
+  SIM.select("tr:" + t.uid); SIM.setFollow(t.uid); sidePt = null; lastShot = null;
+  if (shot === "free") { const fa = W(t.s * KM, 2, 0); camera.position.add(fa.clone().sub(controls.target)); controls.target.copy(fa); }
 }
 function shotTrain() {        // the followed train, else the selected one, else the nearest to the focus (then followed)
   const S = SIM.S; let t = SIM.follow != null ? S.trains.find(x => x.uid === SIM.follow) : null;
@@ -1309,6 +1367,7 @@ async function build() {
   });
   renderer.domElement.addEventListener("dblclick", e => { const h = hit(e); if (!h) return; if (h.tr != null) SIM.openCab(h.tr); else SIM.openObj(h.obj); });
   renderer.domElement.addEventListener("keydown", e => {
+    if (e.key === "[" || e.key === "]" || e.key === "PageUp" || e.key === "PageDown") { e.preventDefault(); stepTrain(e.key === "]" || e.key === "PageDown" ? 1 : -1); return; }
     const step = { ArrowLeft: -0.2, ArrowRight: 0.2 }[e.key]; if (!step) return;
     e.preventDefault(); SIM.setFollow(null); SIM.V.k0 = Math.max(-SIM.V.w / 2, Math.min(SIM.LEN - SIM.V.w / 2, SIM.V.k0 + step)); SIM.viewChanged();
   });
