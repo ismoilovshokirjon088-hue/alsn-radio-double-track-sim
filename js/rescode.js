@@ -12,7 +12,7 @@
   const today = () => { const d = new Date(), p = x => String(x).padStart(2, "0"); return p(d.getFullYear() % 100) + p(d.getMonth() + 1) + p(d.getDate()); };
   function check(name, group, code) {
     const c = String(code || "").trim().toUpperCase().replace(/\s+/g, "");
-    const m = c.match(/^([0-9A-F]{2})-(\d{6})-([2-9A-HJ-NP-Z]{5})$/);
+    const m = c.match(/^([0-9A-F]{2,3})-(\d{6})-([2-9A-HJ-NP-Z]{5})$/);
     if (!m) return null;
     const mask = parseInt(m[1], 16);
     return { ok: make(name, group, mask, m[2]) === c, mask, ymd: m[2] };

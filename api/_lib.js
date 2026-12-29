@@ -4,7 +4,7 @@
 const crypto = require("crypto");
 const { neon } = require("@neondatabase/serverless");
 
-const N = 8;
+const N = 11;
 const A = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 const norm = s => String(s || "").trim().replace(/\s+/g, " ").toLowerCase();
 const fnv = s => { let h = 0x811c9dc5; for (const x of Buffer.from(s, "utf8")) { h ^= x; h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; };

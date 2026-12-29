@@ -65,7 +65,7 @@ ol{padding-inline-start:22px}li{margin:4px 0}li.no{color:var(--mute)}
 {
   const $ = id => document.getElementById(id), t = (k, v) => I18N.t(k, v);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const N = 8, cv = () => ({ g: t("code.З"), y: t("code.Ж"), ry: t("code.КЖ") });
+  const N = 11, cv = () => ({ g: t("code.З"), y: t("code.Ж"), ry: t("code.КЖ") });
   let last = null;
   function show() {
     if (!last) { $("r").innerHTML = ""; return; }

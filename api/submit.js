@@ -8,7 +8,7 @@ module.exports = async (req, res) => {
   const name = String(b.name || "").trim().replace(/\s+/g, " "), group = String(b.group || "").trim().replace(/\s+/g, " ");
   const code = String(b.code || "").trim().toUpperCase();
   if (name.length < 3 || name.length > 80 || group.length < 1 || group.length > 30) return send(res, 400, { error: "fields" });
-  const m = code.match(/^([0-9A-F]{2})-(\d{6})-([2-9A-HJ-NP-Z]{5})$/);
+  const m = code.match(/^([0-9A-F]{2,3})-(\d{6})-([2-9A-HJ-NP-Z]{5})$/);
   if (!m) return send(res, 400, { error: "code" });
   const mask = parseInt(m[1], 16);
   if (mask >= 1 << N || makeCode(name, group, mask, m[2]) !== code) return send(res, 400, { error: "code" });

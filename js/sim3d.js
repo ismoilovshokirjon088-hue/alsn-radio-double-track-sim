@@ -927,7 +927,7 @@ function capTex(kind) {         // the end walls: a cab front with its windscree
     } else { c.fillStyle = "rgba(0,0,0,0.35)"; c.fillRect(W * 0.36, H * 0.1, W * 0.28, H * 0.82); }
   }, 128, 160);
 }
-let wheels, bogies, pantos, gangs, headL, tailL, coilBox, coilLed, roofKit, couplers, codeLamp; const CODEC = new THREE.Color();
+let wheels, bogies, pantos, gangs, headL, tailL, coilBox, coilLed, roofKit, couplers; const CODEC = new THREE.Color();
 function buildTrains() {
   for (const k in KIND) {
     const K = KIND[k], len = { speed: 24, speedEnd: 26, pass: 24.3, sub: 25.6, locoP: 21.5, locoF: 14.6, box: 13.9, gond: 13.9, tank: 13.9 }[k];
@@ -953,8 +953,7 @@ function buildTrains() {
   coilLed = new THREE.InstancedMesh(new THREE.BoxGeometry(0.44, 0.05, 0.32), new THREE.MeshBasicMaterial({ color: "#ffffff" }), 400); coilLed.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(1200), 3);
   roofKit = new THREE.InstancedMesh(merge([new THREE.BoxGeometry(3.2, 0.42, 1.5).translate(-2.2, 0.21, 0).toNonIndexed(), new THREE.BoxGeometry(2.0, 0.32, 1.1).translate(2.6, 0.16, 0).toNonIndexed(), new THREE.CylinderGeometry(0.09, 0.09, 0.55, 8).translate(0.6, 0.27, 0.45).toNonIndexed(), new THREE.CylinderGeometry(0.09, 0.09, 0.55, 8).translate(0.6, 0.27, -0.45).toNonIndexed()]), mat("#5d6166", { metalness: 0.5, roughness: 0.5 }), 200);
   couplers = new THREE.InstancedMesh(merge([new THREE.BoxGeometry(1.9, 0.28, 0.32).toNonIndexed(), new THREE.BoxGeometry(0.5, 0.5, 0.5).translate(0.95, 0, 0).toNonIndexed(), new THREE.BoxGeometry(0.5, 0.5, 0.5).translate(-0.95, 0, 0).toNonIndexed()]), M.dark, 900);
-  codeLamp = new THREE.InstancedMesh(new THREE.SphereGeometry(0.24, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.7, 1), new THREE.MeshBasicMaterial({ color: "#ffffff" }), 200); codeLamp.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(600), 3);
-  for (const x of [wheels, bogies, pantos, gangs, headL, tailL, coilBox, coilLed, roofKit, couplers, codeLamp]) { x.castShadow = x !== headL && x !== tailL; x.receiveShadow = true; x.frustumCulled = false; x.count = 0; scene.add(x); }
+  for (const x of [wheels, bogies, pantos, gangs, headL, tailL, coilBox, coilLed, roofKit, couplers]) { x.castShadow = x !== headL && x !== tailL; x.receiveShadow = true; x.frustumCulled = false; x.count = 0; scene.add(x); }
 }
 /* lateral position of a point of a train: on its siding inside the yard, moving across the throat, else on its track */
 function zAt(t, km) {
@@ -970,7 +969,7 @@ const kindOf = (t, i) => t.type === "speed" ? (i === 0 || i === t.ty.cars - 1 ? 
 const QW = new THREE.Quaternion(), QZ = new THREE.Quaternion(), ZAX = new THREE.Vector3(0, 0, 1);
 function placeTrains(fk) {
   for (const b of bodies) { b.m.count = 0; b.uids = []; }
-  let nw = 0, nb = 0, np = 0, ng = 0, nh = 0, nt = 0, nk = 0, nq = 0, nc = 0, nc2 = 0;
+  let nw = 0, nb = 0, np = 0, ng = 0, nh = 0, nt = 0, nk = 0, nq = 0, nc = 0;
   const sel = SIM.SEL, seen = new Set();
   const put = (im, n, x, y, z, q, sx = 1) => { V3.set(x, y, z); SC.set(sx, 1, 1); M4.compose(V3, q, SC); im.setMatrixAt(n, wM(M4)); SC.set(1, 1, 1); };
   for (const t of SIM.S.trains) {
@@ -1015,13 +1014,11 @@ function placeTrains(fk) {
     const hs = t.type === "speed", tip = hs ? xf + t.dir * 0.06 : xf - t.dir * 0.5;
     for (const g of hs ? [-0.36, 0.36] : [-0.85, 0.85]) if (nh < 120) put(headL, nh++, tip + t.dir * 0.05, BASE + (hs ? 0.8 : 0.85), zf + g, Q.identity());
     const xt = t.s * KM - t.dir * (acc - 1.0) + t.dir * 0.5, [zt] = zAt(t, xt / KM);
-    /* the ALSN code the train receives from the rails: a lamp on the head car's roof, in the code's colour */
-    if (nc2 < 200) { const c = t.rail ? SIM.CODES[t.rail] : null; put(codeLamp, nc2, cx0, BASE + (trainMesh[kindOf(t, 0)].K.h || 4) + (kindOf(t, 0) === "locoF" || kindOf(t, 0) === "locoP" ? 0.02 : -0.03), zf, Q.identity()); codeLamp.setColorAt(nc2++, CODEC.set(c ? (t.rail === "КЖ" && Math.floor(performance.now() / 400) % 2 ? c[1] : c[0]) : "#3a3f46")); }
     for (const g of hs ? [-0.36, 0.36] : [-1.1, 1.1]) if (nt < 120) put(tailL, nt++, hs ? xt - t.dir * 0.56 : xt - t.dir * 0.05, BASE + (hs ? 0.8 : 0.9), zt + g, Q.identity());
     seen.add(t.uid);
     if (sel === "tr:" + t.uid) { if (lastShot === "cab") { const s = labels.get(t.uid); if (s) s.visible = false; } else placeTag(t, xf, zf); }
   }
-  couplers.count = nc; codeLamp.count = nc2; couplers.instanceMatrix.needsUpdate = codeLamp.instanceMatrix.needsUpdate = true; if (codeLamp.instanceColor) codeLamp.instanceColor.needsUpdate = true;
+  couplers.count = nc; couplers.instanceMatrix.needsUpdate = true;
   roofKit.count = nk; roofKit.instanceMatrix.needsUpdate = true; wheels.count = nw; bogies.count = nb; pantos.count = np; gangs.count = ng; headL.count = nh; tailL.count = nt; coilBox.count = coilLed.count = nq; coilLed.instanceColor.needsUpdate = true;
   for (const x of [wheels, bogies, pantos, gangs, headL, tailL, coilBox, coilLed, ...bodies.map(b => b.m)]) x.instanceMatrix.needsUpdate = true;
   for (const [uid, s] of labels) if (!seen.has(uid) || sel !== "tr:" + uid) { scene.remove(s); dispose(s); labels.delete(uid); }
@@ -1375,7 +1372,7 @@ function buildCodes() {
 }
 function placeCodes(fk, now) {
   let n = 0; const C = CODEC, BJ = SIM.BJ, t = now / 1000, slow = 2.5;
-  if (!WEA.codes) { codeStrip.count = 0; codeLamp.visible = false; return; } codeLamp.visible = true;
+  if (!WEA.codes) { codeStrip.count = 0; return; }
   const seg = (x0, x1, tr, col, k) => {        // one dash on both rail heads
     for (const g of [-G2, G2]) { if (n >= CODE_N) return; V3.set(x0, RAIL_TOP + 0.012, TRZ[tr] + g); SC.set(Math.max(0.2, x1 - x0), 1, 1); M4.compose(V3, Q.identity(), SC); codeStrip.setMatrixAt(n, wM(M4)); codeStrip.setColorAt(n++, C.set(col).multiplyScalar(k)); }
   };
@@ -1606,7 +1603,7 @@ function loop(now) {
   /* the camera never goes under the ground */
   const gy = groundA(camera.position.x + ORG.x, camera.position.z + ORG.z) + (shot === "low" ? 0.35 : shot === "free" ? 1.6 : 0.8); if (camera.position.y < gy) camera.position.y = gy;
   const fx = fk * KM;
-  placeTrains(fk); placeStage2(fk, now); placeCrossings(fk, now); sweepTags(); placeMasts(fx); placeTrees(fw); placePower(fw); placeSleepers(fx); placeKmLabels(fx); placeFaults(fk, now); placeCodes(fk, now); weather(now); light(fx); placeLights(fk, now); sound(fk);
+  placeTrains(fk); placeStage2(fk, now); placeCrossings(fk, now); sweepTags(); placeMasts(fx); placeTrees(fw); placePower(fw); placeSleepers(fx); placeKmLabels(fx); placeFaults(fk, now); placeCodes(fk, now); placeDesk(now); weather(now); light(fx); placeLights(fk, now); sound(fk);
   skyMesh.position.copy(camera.position);
   for (const s of stLabels) { s.visible = Math.abs(s.userData.x - fx) < 6000; if (s.visible) W(s.userData.x, s.userData.y, s.userData.z, s.position); }
   hud.textContent = t_("v3.where", { km: fk.toFixed(2) });
@@ -1643,6 +1640,42 @@ function hit(e) {
   }
   if (!o) { const vis = XB.filter(B => B.root.visible).map(B => B.root); const h = RAY.intersectObjects(vis, true)[0]; if (h) { let r = h.object; while (r && r.userData.xg == null) r = r.parent; if (r) return { obj: "xg:" + r.userData.xg }; } }
   return o ? { obj: o.id } : null;
+}
+
+/* the driver's desk under the cab view: the locomotive ALSN signal (the lamp of the code the train runs on), the
+   speedometer with the permitted speed, and the two codes compared (from the rails, by radio) */
+let desk = null, deskT = 0;
+function buildDesk() {
+  desk = document.createElement("div"); desk.className = "desk3d"; desk.hidden = true; host.appendChild(desk);
+}
+function deskSVG(t) {
+  const code = t.eff, V = Math.round(t.v * 3.6), lim = Math.round(Math.min(t.vlim || t.ty.vmax, t.allow * 3.6)), vmax = t.ty.vmax > 200 ? 400 : t.ty.vmax > 120 ? 200 : 140;
+  const lamp = (x, on, fill, lbl) => `<circle cx="${x}" cy="46" r="15" fill="${on ? fill : "#1a1d21"}" stroke="#3a3f46" stroke-width="2"${on ? ` filter="url(#dg)"` : ""}/>` + (lbl ? `<text x="${x}" y="78" class="dl">${lbl}</text>` : "");
+  const kj = code === "КЖ", blink = Math.floor(performance.now() / 400) % 2;
+  const lamps = lamp(30, code === "З", "#30d158", SIM.disp("З")) + lamp(68, code === "Ж", "#ffd60a", SIM.disp("Ж")) +
+    `<g>${kj ? `<path d="M91 46 a15 15 0 0 1 30 0z" fill="#ffd60a" filter="url(#dg)"/><path d="M91 46 a15 15 0 0 0 30 0z" fill="#ff453a" filter="url(#dg)"/>` : `<circle cx="106" cy="46" r="15" fill="#1a1d21"/>`}<circle cx="106" cy="46" r="15" fill="none" stroke="#3a3f46" stroke-width="2"/><text x="106" y="78" class="dl">${SIM.disp("КЖ")}</text></g>` +
+    lamp(144, false, "#ff453a", t_("v3.dRed")) + lamp(182, code === "Б", "#f2f2f2", SIM.disp("Б"));
+  const ang = v => Math.PI * (1 - Math.min(1, v / vmax)), P = (v, r) => [330 + r * Math.cos(ang(v)), 86 - r * Math.sin(ang(v))];
+  let ticks = ""; for (let v = 0; v <= vmax; v += vmax / 10) { const [a, b] = P(v, 58), [c, d] = P(v, 66); ticks += `<line x1="${a.toFixed(1)}" y1="${b.toFixed(1)}" x2="${c.toFixed(1)}" y2="${d.toFixed(1)}" stroke="#9aa3ad" stroke-width="1.5"/>`; }
+  for (const v of [0, vmax / 2, vmax]) { const [a, b] = P(v, 46); ticks += `<text x="${a.toFixed(1)}" y="${(b + 4).toFixed(1)}" class="dl">${v}</text>`; }
+  const [nx, ny] = P(V, 56), [lx, ly] = P(lim, 70), [lx2, ly2] = P(lim, 56);
+  const cd = (x, lbl, c) => `<text x="${x}" y="30" class="dl">${lbl}</text><rect x="${x - 26}" y="38" width="52" height="24" rx="4" fill="${c ? SIM.CODES[c][0] : "#1a1d21"}" stroke="#3a3f46"/>` + (c === "КЖ" ? `<rect x="${x - 26}" y="50" width="52" height="12" rx="0" fill="${SIM.CODES[c][1]}"/>` : "") + `<text x="${x}" y="55" class="dc">${c ? SIM.disp(c) : "—"}</text>`;
+  const cmp = t.rail && t.radio ? (t.rail === t.radio ? ["#30d158", t_("v3.dOk")] : ["#ff453a", t_("v3.dMis")]) : ["#ffd60a", t_("v3.dOne")];
+  return `<svg viewBox="0 0 640 110" role="img" aria-label="${t_("v3.desk")}"><defs><filter id="dg" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>` +
+    `<linearGradient id="dp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2f35"/><stop offset="1" stop-color="#15181c"/></linearGradient></defs>` +
+    `<rect x="0" y="0" width="640" height="110" rx="10" fill="url(#dp)" stroke="#3a3f46"/>` +
+    `<rect x="8" y="20" width="198" height="66" rx="10" fill="#0c0e10" stroke="#3a3f46"/><text x="107" y="14" class="dl">${t_("v3.dSig")}</text>` + lamps +
+    `<path d="M${P(0, 66).join(" ")} A66 66 0 0 1 ${P(vmax, 66).join(" ")}" fill="none" stroke="#3a3f46" stroke-width="2"/>` + ticks +
+    `<line x1="${lx.toFixed(1)}" y1="${ly.toFixed(1)}" x2="${lx2.toFixed(1)}" y2="${ly2.toFixed(1)}" stroke="#ff453a" stroke-width="4"/>` +
+    `<line x1="330" y1="86" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="#f2f2f2" stroke-width="3" stroke-linecap="round"/><circle cx="330" cy="86" r="5" fill="#f2f2f2"/>` +
+    `<text x="330" y="106" class="dv">${V} ${t_("v3.kmh")}</text><text x="330" y="14" class="dl">${t_("v3.dLim")} ${lim}</text>` +
+    cd(468, t_("v3.dRail"), t.rail) + cd(560, t_("v3.dRadio"), t.radio) +
+    `<text x="514" y="90" class="dm" fill="${cmp[0]}">${cmp[1]}</text></svg>`;
+}
+function placeDesk(now) {
+  const t = lastShot === "cab" ? shotTrain() : null;
+  if (!t) { if (!desk.hidden) desk.hidden = true; return; }
+  desk.hidden = false; if (now - deskT < 120) return; deskT = now; desk.innerHTML = deskSVG(t);
 }
 
 async function build() {
@@ -1693,7 +1726,7 @@ async function build() {
     const step = { ArrowLeft: -0.2, ArrowRight: 0.2 }[e.key]; if (!step) return;
     e.preventDefault(); SIM.setFollow(null); SIM.V.k0 = Math.max(-SIM.V.w / 2, Math.min(SIM.LEN - SIM.V.w / 2, SIM.V.k0 + step)); SIM.viewChanged();
   });
-  buildCamBar(); buildExtras(); buildCodes();
+  buildCamBar(); buildExtras(); buildCodes(); buildDesk();
   /* after-effects where the browser has WebGL 2: a 4x multisampled frame, a soft glow (bloom) on lamps, lit windows and the
      sun's glints, then tone mapping; switched off by itself if the frame rate drops */
   if (renderer.capabilities.isWebGL2 && !globalThis.LOADGEO) try {
@@ -1714,12 +1747,14 @@ async function build() {
   I18N.onChange(() => { labelCamBar(); labelEnvBar(); for (const s of stLabels) { const st = SIM.ST[s.userData.st], n = label(SIM.stName(st), 44, "#e6ebf5", "rgba(11,18,32,0.72)", st.big ? 2.0 : st.op ? 1.1 : 1.5); s.material.map.dispose(); s.material.map = n.material.map; s.scale.copy(n.scale); } for (const [, s] of labels) s.userData.txt = ""; });
 }
 
-let building = null;
+let building = null, built = false;
 export async function show(v) {
-  if (v && !renderer) { if (!building) building = build(); await building; }
+  if (v && !renderer) { if (!building) building = build(); await building; built = true; }
   else if (building) await building;
   on = v; cancelAnimationFrame(raf);
   if (on) { resize(); lastFocus = null; raf = requestAnimationFrame(loop); }
 }
 /* for tests: the camera, the line frame and the focus */
+export const ready = () => built;
+export function focus(uid) { SIM.select("tr:" + uid); SIM.setFollow(uid); setShot("chase"); }
 export const debug = { setShot: k => setShot(k), setWeather: k => { WEA.kind = k; labelEnvBar(); }, get camera() { return camera; }, get controls() { return controls; }, W, focusKm, get chunks() { return CHUNKS; }, get tiles() { return TILES; } };
