@@ -323,52 +323,52 @@ ol.prs li.spk b::after{content:"";display:inline-block;width:7px;height:7px;marg
 /* ---------- line data ----------
    High-speed line Toshkent-Yo'lovchi – Jizzax, stations and halts in the order OpenRailwayMap shows them (Dec 2026).
    ESR codes from the user's station table where the name matches, "—" where the table has none.
-   Kilometres measured roughly from the map.
+   Kilometres along the line's OpenStreetMap alignment (via Overture Maps, Dec 2026), from Toshkent-Yo'lovchi; tools/geo_build.py.
    y = number of sidings drawn, op = halt (no sidings, no signals), big = passenger trains stop. */
 const ST = [
   { k: 0, ru: "Ташкент-Пассажирский", uz: "Toshkent-Yo'lovchi", en: "Tashkent-Passazhirsky", esr: "722400", y: 4, big: true },
-  { k: 4, ru: "Тукимачи", uz: "To'qimachi", en: "Tukimachi", esr: "723600", y: 2 },
-  { k: 7.5, ru: "Ташкент-Южный", uz: "Toshkent-Janubiy", en: "Tashkent-Yuzhny", esr: "—", y: 4, big: true },
-  { k: 10.3, ru: "Сабира Рахимова", uz: "Sobir Rahimov", en: "Sabir Rakhimov", esr: "723704", y: 0, op: true },
-  { k: 13.1, ru: "Эркин", uz: "Erkin", en: "Erkin", esr: "—", y: 0, op: true },
-  { k: 16.1, ru: "Зангиата", uz: "Zangiota", en: "Zangiata", esr: "—", y: 0, op: true },
-  { k: 18.1, ru: "Уртааул", uz: "O'rtaovul", en: "Urtaaul", esr: "723808", y: 2 },
-  { k: 20.4, ru: "Мустакиллик", uz: "Mustaqillik", en: "Mustakillik", esr: "—", y: 0, op: true },
-  { k: 23, ru: "Узбекистан", uz: "O'zbekiston", en: "Uzbekistan", esr: "723827", y: 2 },
-  { k: 25.9, ru: "Нов", uz: "Nov", en: "Nov", esr: "—", y: 0, op: true },
-  { k: 29.3, ru: "Янгиюль", uz: "Yangiyo'l", en: "Yangiyul", esr: "724001", y: 3, big: true },
-  { k: 33, ru: "Каунчи", uz: "Qovunchi", en: "Kaunchi", esr: "—", y: 0, op: true },
-  { k: 35.1, ru: "Гульбахор", uz: "Gulbaxor", en: "Gulbakhor", esr: "—", y: 0, op: true },
-  { k: 37.8, ru: "Навруз", uz: "Navro'z", en: "Navruz", esr: "—", y: 0, op: true },
-  { k: 44.7, ru: "Пахта", uz: "Paxta", en: "Pakhta", esr: "724209", y: 2 },
-  { k: 47.3, ru: "Рамадан", uz: "Ramadan", en: "Ramadan", esr: "—", y: 0, op: true },
-  { k: 51.6, ru: "Дустлик", uz: "Do'stlik", en: "Dustlik", esr: "724228", y: 0, op: true },
-  { k: 54.4, ru: "Алмазар", uz: "Olmazor", en: "Almazar", esr: "724302", y: 2 },
-  { k: 57.6, ru: "Ойдин", uz: "Oydin", en: "Oydin", esr: "—", y: 0, op: true },
-  { k: 60.8, ru: "Бобоёров", uz: "Boboyorov", en: "Boboyorov", esr: "—", y: 0, op: true },
-  { k: 64, ru: "Чиназ", uz: "Chinoz", en: "Chinaz", esr: "724406", y: 3, big: true },
-  { k: 67.6, ru: "Балыкчи", uz: "Baliqchi", en: "Balykchi", esr: "—", y: 0, op: true },
-  { k: 70.2, ru: "Новый Чиназ", uz: "Yangi Chinoz", en: "Novy Chinaz", esr: "724502", y: 2 },
-  { k: 72.9, ru: "Мехнат", uz: "Mehnat", en: "Mekhnat", esr: "—", y: 0, op: true },
-  { k: 78.3, ru: "Реф-депо", uz: "Ref depo", en: "Ref depot", esr: "—", y: 0, op: true },
-  { k: 80.4, ru: "Камаристан", uz: "Qamariston", en: "Kamaristan", esr: "—", y: 0, op: true },
-  { k: 82.7, ru: "Сырдарья", uz: "Sirdaryo", en: "Syrdarya", esr: "724707", y: 3, big: true },
-  { k: 89.8, ru: "Ахунбабаев", uz: "Axunbabayev", en: "Akhunbabaev", esr: "—", y: 0, op: true },
-  { k: 96.4, ru: "Бахт", uz: "Baxt", en: "Bakht", esr: "724800", y: 2 },
-  { k: 103.8, ru: "Шуризак", uz: "Shurizak", en: "Shurizak", esr: "—", y: 0, op: true },
-  { k: 108.9, ru: "Акалтын", uz: "Oqoltin", en: "Akaltyn", esr: "724904", y: 2 },
-  { k: 111.6, ru: "Улгуржи", uz: "Ulgurji", en: "Ulgurji", esr: "—", y: 0, op: true },
-  { k: 121.7, ru: "Гулистан", uz: "Guliston", en: "Gulistan", esr: "725004", y: 4, big: true },
-  { k: 128.2, ru: "Баяут", uz: "Boyovut", en: "Bayaut", esr: "725108", y: 2 },
-  { k: 136.2, ru: "Янгиер-Новый", uz: "Yangiyer-Yangi", en: "Yangiyer-Novy", esr: "—", y: 3, big: true },
-  { k: 156, ru: "Робот", uz: "Robot", en: "Robot", esr: "—", y: 2 },
-  { k: 177.3, ru: "Даштабад", uz: "Dashtobod", en: "Dashtabad", esr: "726609", y: 3, big: true },
-  { k: 193.6, ru: "Разъезд № 6", uz: "6-razyezd", en: "Passing loop 6", esr: "—", y: 2 },
-  { k: 208.7, ru: "Зарбдор", uz: "Zarbdor", en: "Zarbdor", esr: "726702", y: 2 },
-  { k: 219.8, ru: "Разъезд № 9", uz: "9-razyezd", en: "Passing loop 9", esr: "—", y: 2 },
-  { k: 237, ru: "Джизак", uz: "Jizzax", en: "Jizzakh", esr: "726903", y: 4, big: true }
+  { k: 4.41, ru: "Тукимачи", uz: "To'qimachi", en: "Tukimachi", esr: "723600", y: 2 },
+  { k: 6.53, ru: "Ташкент-Южный", uz: "Toshkent-Janubiy", en: "Tashkent-Yuzhny", esr: "—", y: 4, big: true },
+  { k: 8.45, ru: "Сабира Рахимова", uz: "Sobir Rahimov", en: "Sabir Rakhimov", esr: "723704", y: 0, op: true },
+  { k: 11.99, ru: "Эркин", uz: "Erkin", en: "Erkin", esr: "—", y: 0, op: true },
+  { k: 15, ru: "Зангиата", uz: "Zangiota", en: "Zangiata", esr: "—", y: 0, op: true },
+  { k: 17.45, ru: "Уртааул", uz: "O'rtaovul", en: "Urtaaul", esr: "723808", y: 2 },
+  { k: 19.14, ru: "Мустакиллик", uz: "Mustaqillik", en: "Mustakillik", esr: "—", y: 0, op: true },
+  { k: 21.55, ru: "Узбекистан", uz: "O'zbekiston", en: "Uzbekistan", esr: "723827", y: 2 },
+  { k: 24.35, ru: "Нов", uz: "Nov", en: "Nov", esr: "—", y: 0, op: true },
+  { k: 27.8, ru: "Янгиюль", uz: "Yangiyo'l", en: "Yangiyul", esr: "724001", y: 3, big: true },
+  { k: 31.27, ru: "Каунчи", uz: "Qovunchi", en: "Kaunchi", esr: "—", y: 0, op: true },
+  { k: 33.39, ru: "Гульбахор", uz: "Gulbaxor", en: "Gulbakhor", esr: "—", y: 0, op: true },
+  { k: 35.98, ru: "Навруз", uz: "Navro'z", en: "Navruz", esr: "—", y: 0, op: true },
+  { k: 42.79, ru: "Пахта", uz: "Paxta", en: "Pakhta", esr: "724209", y: 2 },
+  { k: 45.29, ru: "Рамадан", uz: "Ramadan", en: "Ramadan", esr: "—", y: 0, op: true },
+  { k: 49.49, ru: "Дустлик", uz: "Do'stlik", en: "Dustlik", esr: "724228", y: 0, op: true },
+  { k: 52.24, ru: "Алмазар", uz: "Olmazor", en: "Almazar", esr: "724302", y: 2 },
+  { k: 55.44, ru: "Ойдин", uz: "Oydin", en: "Oydin", esr: "—", y: 0, op: true },
+  { k: 58.48, ru: "Бобоёров", uz: "Boboyorov", en: "Boboyorov", esr: "—", y: 0, op: true },
+  { k: 61.6, ru: "Чиназ", uz: "Chinoz", en: "Chinaz", esr: "724406", y: 3, big: true },
+  { k: 65.12, ru: "Балыкчи", uz: "Baliqchi", en: "Balykchi", esr: "—", y: 0, op: true },
+  { k: 67.53, ru: "Новый Чиназ", uz: "Yangi Chinoz", en: "Novy Chinaz", esr: "724502", y: 2 },
+  { k: 70.45, ru: "Мехнат", uz: "Mehnat", en: "Mekhnat", esr: "—", y: 0, op: true },
+  { k: 75.88, ru: "Реф-депо", uz: "Ref depo", en: "Ref depot", esr: "—", y: 0, op: true },
+  { k: 77.86, ru: "Камаристан", uz: "Qamariston", en: "Kamaristan", esr: "—", y: 0, op: true },
+  { k: 80.05, ru: "Сырдарья", uz: "Sirdaryo", en: "Syrdarya", esr: "724707", y: 3, big: true },
+  { k: 86.94, ru: "Ахунбабаев", uz: "Axunbabayev", en: "Akhunbabaev", esr: "—", y: 0, op: true },
+  { k: 93.42, ru: "Бахт", uz: "Baxt", en: "Bakht", esr: "724800", y: 2 },
+  { k: 100.7, ru: "Шуризак", uz: "Shurizak", en: "Shurizak", esr: "—", y: 0, op: true },
+  { k: 104.92, ru: "Акалтын", uz: "Oqoltin", en: "Akaltyn", esr: "724904", y: 2 },
+  { k: 108.13, ru: "Улгуржи", uz: "Ulgurji", en: "Ulgurji", esr: "—", y: 0, op: true },
+  { k: 117.93, ru: "Гулистан", uz: "Guliston", en: "Gulistan", esr: "725004", y: 4, big: true },
+  { k: 124.15, ru: "Баяут", uz: "Boyovut", en: "Bayaut", esr: "725108", y: 2 },
+  { k: 131.7, ru: "Янгиер-Новый", uz: "Yangiyer-Yangi", en: "Yangiyer-Novy", esr: "—", y: 3, big: true },
+  { k: 151.74, ru: "Робот", uz: "Robot", en: "Robot", esr: "—", y: 2 },
+  { k: 172.58, ru: "Даштабад", uz: "Dashtobod", en: "Dashtabad", esr: "726609", y: 3, big: true },
+  { k: 188.45, ru: "Разъезд № 6", uz: "6-razyezd", en: "Passing loop 6", esr: "—", y: 2 },
+  { k: 203.84, ru: "Зарбдор", uz: "Zarbdor", en: "Zarbdor", esr: "726702", y: 2 },
+  { k: 214.4, ru: "Разъезд № 9", uz: "9-razyezd", en: "Passing loop 9", esr: "—", y: 2 },
+  { k: 231.45, ru: "Джизак", uz: "Jizzax", en: "Jizzakh", esr: "726903", y: 4, big: true }
 ];
-const LEN = 237, LB = 2, SUB_END = ST.findIndex(s => s.uz === "Guliston");       // suburban trains run Ташкент — Гулистан
+const LEN = 231.45, LB = 2, SUB_END = ST.findIndex(s => s.uz === "Guliston");       // suburban trains run Ташкент — Гулистан
 /* three RBCs, each in the interlocking post of a large station, each controlling about 60–90 km; a train passes from one
    RBC area to the next at the boundary (RBC–RBC handover over the fibre) */
 const RBC_AT = ["Chinoz", "Guliston", "Dashtobod"].map(u => ST.findIndex(s => s.uz === u)), RBC_ST = RBC_AT[1];
@@ -2466,7 +2466,7 @@ $("v3b").addEventListener("click", async () => {
     $("det3h").textContent = t_("v3.load");
     try { V3D = await import("./js/sim3d.js"); } catch (e) { $("det3h").textContent = t_("v3.noNet") + " (" + (e && e.message || e) + ")"; return; }
   }
-  if (V3D) try { V3D.show(on); } catch (e) { $("det3h").textContent = t_("v3.fail") + " (" + (e && e.message || e) + ")"; }
+  if (V3D) try { await V3D.show(on); } catch (e) { $("det3h").textContent = t_("v3.fail") + " (" + (e && e.message || e) + ")"; }
   if (!on) viewChanged();
 });
 }
