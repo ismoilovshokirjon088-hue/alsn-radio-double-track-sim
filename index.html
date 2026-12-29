@@ -6,6 +6,7 @@
 <title>Участок Ташкент — Джизак: АЛСН + радиоканал</title>
 <meta name="description" content="Симуляция двухпутного участка Ташкент — Джизак: поезда разных категорий, АЛСН по рельсам и тот же код по радио от КПТШ-5/7 через кольцо ВОЛС, RBC и БС. Каждый объект показывает своё состояние и подключение.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%230b1726%22/%3E%3Cpath d=%22M4 12h24M4 20h24%22 stroke=%22%23cfd8e3%22 stroke-width=%222%22/%3E%3Ccircle cx=%2222%22 cy=%2212%22 r=%223.5%22 fill=%22%2338d4ff%22/%3E%3C/svg%3E">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -44,6 +45,10 @@ button.main{background:var(--acc);border-color:var(--acc);color:#04121c}
 #win{color:var(--mute);font-variant-numeric:tabular-nums;font-size:13px}
 #det{display:block;width:100%;height:auto;touch-action:none;cursor:grab;user-select:none;background:#0a1120;border-radius:0 0 8px 8px}
 #det.drag{cursor:grabbing}
+#det3c{position:relative;aspect-ratio:1200/600;background:#0a1120;border-radius:0 0 8px 8px;overflow:hidden}#det3c canvas{display:block;width:100%;height:100%;cursor:grab}
+.h3d{position:absolute;left:10px;top:8px;font:600 13px "IBM Plex Sans Condensed",sans-serif;background:rgba(11,18,32,.78);color:var(--ink);padding:4px 8px;border-radius:5px;pointer-events:none}
+.m3d{position:absolute;left:10px;bottom:6px;right:10px;margin:0;font-size:12.5px;color:#e6ebf5;text-shadow:0 1px 2px #000;pointer-events:none}
+#v3b[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#04121c}
 #det text,#ov text{font:11px "IBM Plex Sans Condensed",sans-serif;fill:var(--ink)}
 #det .lab,#ov .lab{font-size:10px;fill:var(--mute)}
 #det .stname{font:600 13px "IBM Plex Sans Condensed",sans-serif}
@@ -269,6 +274,7 @@ ol.prs li.spk b::after{content:"";display:inline-block;width:7px;height:7px;marg
         <button class="b" id="zi" data-i18n-attr="aria-label:s.zin;title:s.zin">+</button>
         <button class="b" id="pr" data-i18n-attr="aria-label:s.right;title:s.right">▶</button>
         <span class="tip" tabindex="0" role="img" data-i18n-attr="title:s.tip;aria-label:s.tip">?</span>
+        <button class="b" id="v3b" aria-pressed="false" data-i18n-attr="title:v3.title">3D</button>
       </div>
     </div>
     <svg id="det" viewBox="0 0 1200 520" tabindex="0" role="img" data-i18n-attr="aria-label:s.detAria" aria-label="">
@@ -278,6 +284,7 @@ ol.prs li.spk b::after{content:"";display:inline-block;width:7px;height:7px;marg
       </defs>
       <g id="gS"></g><g id="gD"></g><g id="gL" pointer-events="none"></g><g id="gP" pointer-events="none"></g><g id="gT"></g><g id="gH" pointer-events="none"></g><g id="gE"></g>
     </svg>
+    <div id="det3" hidden><div id="det3c"><canvas tabindex="0" data-i18n-attr="aria-label:v3.aria"></canvas><div id="det3h" class="h3d"></div><p id="det3m" class="m3d" data-i18n="v3.hint"></p></div></div>
   </section>
   <div class="side">
     <section class="pane cab" id="cab">
@@ -2445,6 +2452,16 @@ start(null);
 if (SHORT) { V.w = 12; V.k0 = ST[RBC_ST].k - 6.5; } else { V.k0 = ST[RBC_ST].k - 4; V.w = 9; }
 buildOverview(); viewChanged();
 requestAnimationFrame(frame);
+/* 3D view (js/sim3d.js): loaded on the first press of the 3D button; it reads the model through this bridge */
+window.SIM = { get S() { return S; }, ST, LEN, TYPES, THR, tailOf, yardHalf, stName, get V() { return V; }, viewChanged, get follow() { return follow; }, setFollow(u) { follow = u; }, select, openCab, get SEL() { return SEL; } };
+let V3D = null;
+$("v3b").addEventListener("click", async () => {
+  const on = $("det3").hidden;
+  $("det3").hidden = !on; $("det").style.display = on ? "none" : ""; $("v3b").setAttribute("aria-pressed", String(on)); $("v3b").textContent = on ? "2D" : "3D";
+  if (on && !V3D) { $("det3h").textContent = t_("v3.load"); try { V3D = await import("./js/sim3d.js"); } catch (e) { $("det3h").textContent = t_("v3.fail"); return; } }
+  if (V3D) try { V3D.show(on); } catch (e) { $("det3h").textContent = t_("v3.fail"); }
+  if (!on) viewChanged();
+});
 }
 </script>
 </body>

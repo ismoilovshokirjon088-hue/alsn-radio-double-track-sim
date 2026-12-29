@@ -613,3 +613,12 @@ I18N.extend({
     "tc.note": "The code is computed in the browser without a server: it shows that the details match, but it is not a secure signature.", "tc.back": "Back to the simulation"
   }
 });
+/* 3D view */
+I18N.extend({
+  ru: { "v3.title": "Показать участок в 3D", "v3.aria": "Участок в 3D", "v3.load": "Загружаю 3D…", "v3.fail": "3D не удалось открыть: нужен браузер с WebGL и интернет.",
+    "v3.where": "км {km}", "v3.hint": "Мышь: вращать; колесо: ближе/дальше; правая кнопка или Shift: сдвиг вдоль линии; ◀ ▶ на клавиатуре. Щелчок по поезду: следить, двойной: кабина." },
+  uz: { "v3.title": "Uchastkani 3D da ko'rsatish", "v3.aria": "Uchastka 3D da", "v3.load": "3D yuklanmoqda…", "v3.fail": "3D ochilmadi: WebGL li brauzer va internet kerak.",
+    "v3.where": "{km} km", "v3.hint": "Sichqoncha: aylantirish; g'ildirak: yaqin/uzoq; o'ng tugma yoki Shift: liniya bo'ylab siljitish; klaviaturada ◀ ▶. Poyezdni bosing: kuzatish, ikki marta: kabina." },
+  en: { "v3.title": "Show the section in 3D", "v3.aria": "The section in 3D", "v3.load": "Loading 3D…", "v3.fail": "3D could not open: it needs a browser with WebGL and the internet.",
+    "v3.where": "km {km}", "v3.hint": "Mouse: rotate; wheel: closer/farther; right button or Shift: move along the line; ◀ ▶ keys. Click a train to follow it, double-click for its cab." }
+});
