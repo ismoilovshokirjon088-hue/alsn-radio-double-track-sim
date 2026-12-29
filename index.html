@@ -315,9 +315,9 @@ ol.prs li.spk b::after{content:"";display:inline-block;width:7px;height:7px;marg
 </div>
 </main>
 <dialog id="dlg" aria-labelledby="dlgT"><div class="dlgh"><h2 id="dlgT"></h2><button class="b" id="dlgX" data-i18n-attr="aria-label:s.close;title:s.close">✕</button></div><div id="dlgB"></div></dialog>
-<script src="js/i18n.js?v=20261229c"></script>
-<script src="js/i18n-sim.js?v=20261229c"></script>
-<script src="js/rescode.js?v=20261229c"></script>
+<script src="js/i18n.js?v=20261229d"></script>
+<script src="js/i18n-sim.js?v=20261229d"></script>
+<script src="js/rescode.js?v=20261229d"></script>
 <script>
 {
 "use strict";
@@ -2465,7 +2465,7 @@ $("v3b").addEventListener("click", async () => {
     let gl = null; try { gl = document.createElement("canvas").getContext("webgl2"); } catch (e) { /* no WebGL */ }
     if (!gl) { $("det3h").textContent = t_("v3.noGl"); return; }
     $("det3h").textContent = t_("v3.load");
-    try { V3D = await import("./js/sim3d.js?v=20261229c"); } catch (e) { $("det3h").textContent = t_("v3.noNet") + " (" + (e && e.message || e) + ")"; return; }
+    try { V3D = await import("./js/sim3d.js?v=20261229d"); } catch (e) { $("det3h").textContent = t_("v3.noNet") + " (" + (e && e.message || e) + ")"; return; }
   }
   if (V3D) try { await V3D.show(on); } catch (e) { $("det3h").textContent = t_("v3.fail") + " (" + (e && e.message || e) + ")"; }
   if (!on) viewChanged();
