@@ -874,7 +874,7 @@ function placeTrains(fk) {
     const xt = SIM.tailOf(t) * KM + t.dir * 0.5, [zt] = zAt(t, SIM.tailOf(t));
     for (const g of [-1.1, 1.1]) if (nt < 120) put(tailL, nt++, xt - t.dir * 0.05, BASE + 0.9, zt + g, Q.identity());
     seen.add(t.uid);
-    if (sel === "tr:" + t.uid) placeTag(t, xf, zf);
+    if (sel === "tr:" + t.uid) { if (lastShot === "cab") { const s = labels.get(t.uid); if (s) s.visible = false; } else placeTag(t, xf, zf); }
   }
   wheels.count = nw; bogies.count = nb; pantos.count = np; gangs.count = ng; headL.count = nh; tailL.count = nt; noseM.count = scrM.count = nn;
   for (const x of [wheels, bogies, pantos, gangs, headL, tailL, noseM, scrM, ...bodies.map(b => b.m)]) x.instanceMatrix.needsUpdate = true;
@@ -885,7 +885,7 @@ function placeTag(t, x, z) {
   const txt = t.no + " · " + t_("v.kmh", { v: Math.round(t.v * 3.6) });
   let s = labels.get(t.uid);
   if (!s || s.userData.txt !== txt) { if (s) { scene.remove(s); dispose(s); } s = label(txt, 40, "#04121c", "rgba(73,214,255,0.92)", 0.8); s.userData.txt = txt; scene.add(s); labels.set(t.uid, s); }
-  W(x, BASE + 7.5, z, s.position);
+  W(x, BASE + 7.5, z, s.position); s.visible = true;
 }
 
 /* ---------- stage 2: signals, KPTSh-5/7 with sensors, base stations, radio links, fibre cables ----------
@@ -1155,6 +1155,53 @@ function focusKm() {
   const f = SIM.follow != null ? SIM.S.trains.find(t => t.uid === SIM.follow) : null;
   return f ? f.s : SIM.V.k0 + SIM.V.w / 2;
 }
+/* ---------- camera shots: free orbit, or a shot that follows a train (cab, chase, trackside, aerial, wheel level), or "auto",
+   which cuts from shot to shot every 9 s like a film crew would ---------- */
+const SHOTS = ["free", "auto", "cab", "chase", "side", "air", "low"], AUTO = ["chase", "side", "cab", "air", "low", "side"];
+const SHOTK = { free: "v3.cFree", auto: "v3.cAuto", cab: "v3.cCab", chase: "v3.cChase", side: "v3.cSide", air: "v3.cAir", low: "v3.cLow" };
+let shot = "free", autoI = 0, autoT = 0, sidePt = null, camBar = null, lastShot = null;
+const CP = new THREE.Vector3(), CL = new THREE.Vector3(), CLs = new THREE.Vector3();
+function buildCamBar() {
+  camBar = document.createElement("div"); camBar.className = "cam3d"; camBar.setAttribute("role", "group");
+  for (const k of SHOTS) { const b = document.createElement("button"); b.type = "button"; b.dataset.shot = k; camBar.appendChild(b); }
+  camBar.addEventListener("click", e => { const b = e.target.closest("[data-shot]"); if (b) setShot(b.dataset.shot); });
+  host.appendChild(camBar); labelCamBar();
+}
+function labelCamBar() {
+  camBar.setAttribute("aria-label", t_("v3.cam"));
+  for (const b of camBar.children) { b.textContent = t_(SHOTK[b.dataset.shot]); b.setAttribute("aria-pressed", String(b.dataset.shot === shot)); }
+}
+function setShot(k) {
+  shot = k; autoI = 0; autoT = performance.now(); sidePt = null; lastShot = null; controls.enabled = k === "free";
+  if (k === "free") { const fk = focusKm(); W(fk * KM, 2, 0, controls.target); }
+  labelCamBar();
+}
+function shotTrain() {        // the followed train, else the selected one, else the nearest to the focus (then followed)
+  const S = SIM.S; let t = SIM.follow != null ? S.trains.find(x => x.uid === SIM.follow) : null;
+  if (!t && SIM.SEL && SIM.SEL.startsWith("tr:")) t = S.trains.find(x => "tr:" + x.uid === SIM.SEL);
+  if (!t) { const fk = focusKm(); t = S.trains.slice().sort((a, b) => Math.abs(a.s - fk) - Math.abs(b.s - fk))[0]; }
+  if (t && SIM.follow !== t.uid) { SIM.select("tr:" + t.uid); SIM.setFollow(t.uid); }
+  return t;
+}
+function placeShot(now) {
+  const t = shotTrain(); if (!t) return;
+  let k = shot;
+  if (shot === "auto") { if (now - autoT > 9000) { autoT = now; autoI = (autoI + 1) % AUTO.length; sidePt = null; } k = AUTO[autoI]; }
+  const xf = t.s * KM, d = t.dir, [z] = zAt(t, t.s), cut = k !== lastShot; lastShot = k;
+  const gy = (x, zz) => { const P = W(x, 0, zz); return groundA(P.x + ORG.x, P.z + ORG.z) - frameA(x).y; };     // ground below a point, relative to the formation
+  if (k === "cab") { W(xf + d * 6, BASE + 2.4, z, CP); W(xf + d * 160, BASE + 1.0, z, CL); }
+  else if (k === "chase") { W(xf - d * 70, BASE + 13, z + 16, CP); W(xf + d * 25, BASE + 1.5, z, CL); }
+  else if (k === "air") { W(xf - d * 260, BASE + 140, z + 190, CP); W(xf + d * 60, 0, z, CL); }
+  else if (k === "low") { W(xf + d * 36, 0.55, z + d * 3.6, CP); W(xf, BASE + 1.4, z, CL); }
+  else if (k === "side") {
+    if (!sidePt || (sidePt.x - xf) * d < -140) { const x = xf + d * (220 + rnd(xf) * 120), zz = (rnd(xf * 3) < 0.5 ? -1 : 1) * (22 + rnd(xf * 7) * 14); sidePt = { x, z: zz, y: Math.max(gy(x, zz), -6) + 1.7 }; }
+    W(sidePt.x, sidePt.y, sidePt.z, CP); W(xf - d * 10, BASE + 1.2, z, CL);
+  }
+  if (cut || k === "cab" || k === "low" || k === "side") { camera.position.copy(CP); CLs.copy(CL); }
+  else { camera.position.lerp(CP, 0.12); CLs.lerp(CL, 0.2); }
+  camera.lookAt(CLs); controls.target.copy(CLs);
+}
+
 let panKm = null;
 function loop(now) {
   if (!on) return;
@@ -1175,13 +1222,15 @@ function loop(now) {
     slpAt = wireAt = treesAt = pwAt = null;
   }
   tilesNear(fw); chunks(fk);
-  const tgt = W(fk * KM, 2, 0);
-  if (!userPan) camera.position.add(tgt.clone().sub(controls.target));      // the camera keeps its offset from the focus
-  else tgt.copy(controls.target);
-  controls.target.copy(tgt); lastFocus = fk;
-  controls.update();
+  if (shot === "free") {
+    const tgt = W(fk * KM, 2, 0);
+    if (!userPan) camera.position.add(tgt.clone().sub(controls.target));      // the camera keeps its offset from the focus
+    else tgt.copy(controls.target);
+    controls.target.copy(tgt); controls.update();
+  } else placeShot(now);
+  lastFocus = fk;
   /* the camera never goes under the ground */
-  const gy = groundA(camera.position.x + ORG.x, camera.position.z + ORG.z) + 1.6; if (camera.position.y < gy) camera.position.y = gy;
+  const gy = groundA(camera.position.x + ORG.x, camera.position.z + ORG.z) + (shot === "low" ? 0.35 : shot === "free" ? 1.6 : 0.8); if (camera.position.y < gy) camera.position.y = gy;
   const fx = fk * KM;
   placeTrains(fk); placeStage2(fk, now); placeCrossings(fk, now); sweepTags(); placeMasts(fx); placeTrees(fw); placePower(fw); placeSleepers(fx); placeKmLabels(fx); light(fx);
   skyMesh.position.copy(camera.position);
@@ -1248,7 +1297,7 @@ async function build() {
   controls = new OrbitControls(camera, renderer.domElement);
   Object.assign(controls, { enableDamping: true, dampingFactor: 0.12, screenSpacePanning: false, minDistance: 6, maxDistance: 2500, maxPolarAngle: Math.PI * 0.495 });
   const fx = focusKm() * KM; W(fx, 2, 0, controls.target); camera.position.copy(W(fx - 60, 14, 38));
-  renderer.domElement.addEventListener("pointerdown", e => { if (e.button === 2 || e.shiftKey || e.ctrlKey || e.metaKey) userPan = true; });
+  renderer.domElement.addEventListener("pointerdown", e => { if (shot !== "free") { setShot("free"); controls.enabled = true; } if (e.button === 2 || e.shiftKey || e.ctrlKey || e.metaKey) userPan = true; });
   renderer.domElement.addEventListener("pointerup", () => { setTimeout(() => { userPan = false; }, 0); });
   renderer.domElement.addEventListener("contextmenu", e => e.preventDefault());
   let down = null;
@@ -1263,8 +1312,9 @@ async function build() {
     const step = { ArrowLeft: -0.2, ArrowRight: 0.2 }[e.key]; if (!step) return;
     e.preventDefault(); SIM.setFollow(null); SIM.V.k0 = Math.max(-SIM.V.w / 2, Math.min(SIM.LEN - SIM.V.w / 2, SIM.V.k0 + step)); SIM.viewChanged();
   });
+  buildCamBar();
   new ResizeObserver(resize).observe(host); resize();
-  I18N.onChange(() => { for (const s of stLabels) { const st = SIM.ST[s.userData.st], n = label(SIM.stName(st), 44, "#e6ebf5", "rgba(11,18,32,0.72)", st.big ? 2.0 : st.op ? 1.1 : 1.5); s.material.map.dispose(); s.material.map = n.material.map; s.scale.copy(n.scale); } for (const [, s] of labels) s.userData.txt = ""; });
+  I18N.onChange(() => { labelCamBar(); for (const s of stLabels) { const st = SIM.ST[s.userData.st], n = label(SIM.stName(st), 44, "#e6ebf5", "rgba(11,18,32,0.72)", st.big ? 2.0 : st.op ? 1.1 : 1.5); s.material.map.dispose(); s.material.map = n.material.map; s.scale.copy(n.scale); } for (const [, s] of labels) s.userData.txt = ""; });
 }
 
 let building = null;
@@ -1275,4 +1325,4 @@ export async function show(v) {
   if (on) { resize(); lastFocus = null; raf = requestAnimationFrame(loop); }
 }
 /* for tests: the camera, the line frame and the focus */
-export const debug = { get camera() { return camera; }, get controls() { return controls; }, W, focusKm, get chunks() { return CHUNKS; }, get tiles() { return TILES; } };
+export const debug = { setShot: k => setShot(k), get camera() { return camera; }, get controls() { return controls; }, W, focusKm, get chunks() { return CHUNKS; }, get tiles() { return TILES; } };
