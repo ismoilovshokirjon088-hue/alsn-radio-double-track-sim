@@ -164,7 +164,7 @@ function materials() {
   M.dark = mat("#1b1f24", { roughness: 0.6, metalness: 0.3 });
   M.edge = mat("#d9c24a", { roughness: 0.7 }); M.roof = mat("#aeb4ba", { metalness: 0.55, roughness: 0.4 });
   M.earth = mat("#ffffff", { map: texR("ground", 1, 1), normalMap: texR("ground_n", 1, 1, false), roughness: 1, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });
-  M.earth.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(0.245, 0.195, 0.125) * (0.45 + 1.1 * lum);"); };
+  M.earth.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(0.245, 0.195, 0.125) * (0.45 + 1.1 * lum); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.88, 0.92) * (0.75 + 0.35 * lum), snowAmt);"); sh.uniforms.snowAmt = WEA.snow; sh.fragmentShader = "uniform float snowAmt;\n" + sh.fragmentShader; };
   M.asphalt = mat("#5b5b5a", { roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   M.dirt = mat("#9b8a6c", { map: texR("soil", 0.12, 0.12), roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   M.water = mat("#4d6670", { roughness: 0.05, metalness: 0.35, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
@@ -449,7 +449,8 @@ function terrainMat(t) {
     sh.fragmentShader = "uniform sampler2D macroMap;\n" + sh.fragmentShader.replace("#include <map_fragment>",
       `#include <map_fragment>
        vec3 mc = texture2D( macroMap, vMapUv * ${(6 / TS).toFixed(8)} ).rgb; float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
-       diffuseColor.rgb = mc * (0.45 + 1.1 * lum);`);
+       diffuseColor.rgb = mc * (0.45 + 1.1 * lum); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.88, 0.92) * (0.75 + 0.35 * lum), snowAmt);`);
+    sh.uniforms.snowAmt = WEA.snow; sh.fragmentShader = "uniform float snowAmt;\n" + sh.fragmentShader;
   };
   m.userData.macro = macro; return m;
 }
@@ -1173,18 +1174,19 @@ const TOP = new THREE.Color(), HOR = new THREE.Color(), SUNC = new THREE.Color()
 let pmrem = null, envRT = null, envScene = null;
 function light(fx) {
   const hr = (SIM.S.clock / 3600) % 24, el = Math.sin(Math.PI * (hr - 7.8) / 9.2), up = Math.max(0, el), dusk = Math.max(0, 1 - Math.abs(el) * 4);
-  const day = Math.min(1, Math.max(0, el * 3 + 0.25));
+  const day = Math.min(1, Math.max(0, el * 3 + 0.25)), ov = { clear: 0, fog: 0.7, snow: 0.8, rain: 0.85 }[WEA.kind];
   TOP.copy(SKY.nightTop).lerp(SKY.dayTop, day).lerp(SKY.duskTop, dusk * 0.5); HOR.copy(SKY.nightHor).lerp(SKY.dayHor, day).lerp(SKY.duskHor, dusk * 0.7);
-  SUNC.set("#ffe7c0").lerp(C("#ff8a3d"), dusk).multiplyScalar(day);
+  { const grey = C("#9aa3ad").multiplyScalar(0.15 + 0.85 * day); TOP.lerp(grey, ov); HOR.lerp(grey.clone().multiplyScalar(1.08), ov); }
+  SUNC.set("#ffe7c0").lerp(C("#ff8a3d"), dusk).multiplyScalar(day * (1 - ov));
   skyUni.top.value.copy(TOP); skyUni.hor.value.copy(HOR); skyUni.sunC.value.copy(SUNC);
   const az = Math.PI * Math.max(0, Math.min(1, (hr - 7.8) / 9.2)), dir = new THREE.Vector3(-Math.cos(az), Math.max(0.04, Math.sin(az) * 0.55), 0.55).normalize();
   skyUni.sunDir.value.copy(dir);
-  scene.fog.color.copy(HOR); scene.fog.density = 0.00011 + 0.00006 * (1 - day);
-  sun.color.set("#fff1dc").lerp(C("#ffb070"), dusk); sun.intensity = 3.0 * day * (0.35 + 0.65 * up);
+  scene.fog.color.copy(HOR); scene.fog.density = WEA.kind === "clear" ? 0.00011 + 0.00006 * (1 - day) : { fog: 0.0045, snow: 0.0014, rain: 0.001 }[WEA.kind];
+  sun.color.set("#fff1dc").lerp(C("#ffb070"), dusk); sun.intensity = 3.0 * day * (0.35 + 0.65 * up) * (1 - 0.8 * ov);
   W(fx, 0, 0, sun.target.position); sun.position.copy(dir).multiplyScalar(400).add(sun.target.position); sun.target.updateMatrixWorld(); farHaze.value.copy(HOR);
   hemi.color.copy(TOP).lerp(C("#ffffff"), 0.4); hemi.groundColor.set("#6e5f45"); hemi.intensity = 0.25 + 0.9 * day;
   renderer.toneMappingExposure = 0.85 + 0.5 * (1 - day);
-  const night = 1 - day;
+  const night = 1 - day; NIGHT = night;
   wires.material.color.set("#3a3f46").multiplyScalar(0.25 + 0.75 * day);
   for (const b of bodies) b.side.emissiveIntensity = night * 1.4;
   /* the environment map (reflections, sky light on the surfaces) follows the sky, refreshed every quarter of an hour */
@@ -1260,6 +1262,220 @@ function placeShot(now) {
   camera.lookAt(CLs); controls.target.copy(CLs);
 }
 
+/* ---------- extras: faults shown where they are, weather, night lighting, sound, a map of the whole line ---------- */
+const WEA = { kind: "clear", snow: { value: 0 }, wet: 0 };
+const ENV = ["clear", "fog", "snow", "rain"], ENVK = { clear: "v3.wClear", fog: "v3.wFog", snow: "v3.wSnow", rain: "v3.wRain" };
+let envBar = null, NIGHT = 0, beacons, faultList = [], precip = null, halo = null, lampPoles, lampHeads, headSpot, pLights = [], snd = null, mapCv = null, mapAt = 0, mapPts = null;
+function buildExtras() {
+  /* the second bar: weather, sound, map */
+  envBar = document.createElement("div"); envBar.className = "cam3d env3d";
+  for (const k of ENV) { const b = document.createElement("button"); b.type = "button"; b.dataset.env = k; envBar.appendChild(b); }
+  for (const k of ["snd", "map"]) { const b = document.createElement("button"); b.type = "button"; b.dataset.tog = k; envBar.appendChild(b); }
+  envBar.addEventListener("click", e => {
+    const b = e.target.closest("[data-env],[data-tog]"); if (!b) return;
+    if (b.dataset.env) WEA.kind = b.dataset.env; else if (b.dataset.tog === "snd") toggleSound(); else mapCv.hidden = !mapCv.hidden;
+    labelEnvBar();
+  });
+  host.appendChild(envBar);
+  /* fault beacons: a pulsing red column with a lamp on top */
+  const bg = new THREE.CylinderGeometry(0.35, 0.35, 1, 10, 1, true); bg.translate(0, 0.5, 0);
+  beacons = new THREE.InstancedMesh(bg, new THREE.MeshBasicMaterial({ color: "#ff3b30", transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }), 80);
+  beacons.frustumCulled = false; beacons.count = 0; scene.add(beacons);
+  /* glows: one point cloud for signal lamps, head and tail lights, platform lamps, flashing crossing lights */
+  const gt = canvasTex((c, W, H) => { const g = c.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W / 2); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.25, "rgba(255,255,255,0.55)"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.fillRect(0, 0, W, H); }, 64, 64);
+  const hg = new THREE.BufferGeometry(); hg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(1500 * 3), 3)); hg.setAttribute("color", new THREE.BufferAttribute(new Float32Array(1500 * 3), 3));
+  halo = new THREE.Points(hg, new THREE.PointsMaterial({ size: 3.2, map: gt, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true }));
+  halo.frustumCulled = false; halo.renderOrder = 6; scene.add(halo);
+  /* platform lamps */
+  const pg = new THREE.CylinderGeometry(0.06, 0.09, 6, 6); pg.translate(0, 3, 0);
+  lampPoles = new THREE.InstancedMesh(pg, M.steel, 300); lampHeads = new THREE.InstancedMesh(new THREE.BoxGeometry(0.7, 0.16, 0.3).translate(0.25, 6.05, 0), new THREE.MeshStandardMaterial({ color: "#d8d8d0", emissive: new THREE.Color("#ffd9a0"), emissiveIntensity: 0 }), 300);
+  for (const m of [lampPoles, lampHeads]) { m.frustumCulled = false; m.count = 0; m.castShadow = true; scene.add(m); }
+  /* a fixed number of lights, so the shaders never change: the followed train's headlight and four lamps near the focus */
+  headSpot = new THREE.SpotLight("#fff2d6", 0, 420, 0.28, 0.5, 1.2); scene.add(headSpot, headSpot.target);
+  for (let i = 0; i < 4; i++) { const l = new THREE.PointLight("#ffd9a0", 0, 45, 1.6); scene.add(l); pLights.push(l); }
+  /* the map */
+  mapCv = document.createElement("canvas"); mapCv.className = "map3d"; mapCv.width = 440; mapCv.height = 300; host.appendChild(mapCv);
+  mapCv.addEventListener("click", e => { const km = mapKm(e); if (km != null) { SIM.setFollow(null); SIM.V.k0 = Math.max(-SIM.V.w / 2, Math.min(SIM.LEN - SIM.V.w / 2, km - SIM.V.w / 2)); SIM.viewChanged(); } });
+  labelEnvBar();
+}
+function labelEnvBar() {
+  envBar.setAttribute("aria-label", t_("v3.weather"));
+  for (const b of envBar.children) {
+    if (b.dataset.env) { b.textContent = t_(ENVK[b.dataset.env]); b.setAttribute("aria-pressed", String(WEA.kind === b.dataset.env)); }
+    else if (b.dataset.tog === "snd") { b.textContent = t_("v3.snd"); b.setAttribute("aria-pressed", String(!!(snd && snd.on))); }
+    else { b.textContent = t_("v3.map"); b.setAttribute("aria-pressed", String(!mapCv.hidden)); }
+  }
+}
+/* faults: where the 2D model has them, near the focus as beacons and labels, all of them on the map */
+function collectFaults() {
+  const S = SIM.S, T = SIM.T, F = [];
+  for (const b of T.bs) if (S.bsOff.has(b.i)) F.push({ x: b.km * KM, z: BSZ(b.top), h: 40, k: "v3.fBs", key: "bs" + b.i });
+  for (const g of T.seg) for (const [cab, z] of [["A", -26], ["B", 26]]) if ((cab === "A" ? S.cutA : S.cutB).has(g.j)) F.push({ x: (g.k0 + g.k1) / 2 * KM, z, h: 8, k: "v3.fCut", key: "c" + cab + g.j });
+  for (const s of T.sen) { const st = SIM.senState(s); if (st !== "ok") F.push({ x: s.km * KM + (s.tr === 1 ? -6 : 6), z: sideZ(s.tr, s.km, 4.4), h: 6, k: st === "false" ? "v3.fSenF" : "v3.fSen", key: "s" + s.key }); }
+  for (const c of T.cam) if (S.camOff.has(c.n)) F.push({ x: c.km * KM, z: c.top ? -(outerZ(c.km, -1) + 6) : outerZ(c.km, 1) + 6, h: 9, k: "v3.fCam", key: "cam" + c.n });
+  for (const x of SIM.XG) if (x.stuck || S.xObst.has(x.id)) F.push({ x: x.km * KM, z: 0, h: 8, k: "v3.fX", key: "x" + x.id });
+  for (const t of S.trains) { const k = t.radioFail ? "v3.fRadio" : t.alsnFail ? "v3.fAlsn" : t.dmrFail ? "v3.fDmr" : null; if (k) F.push({ x: t.s * KM, z: zAt(t, t.s)[0], h: 12, k, key: "t" + t.uid, y0: BASE + 4.5 }); }
+  return F;
+}
+function placeFaults(fk, now) {
+  faultList = collectFaults(); let n = 0; const pulse = 0.75 + 0.25 * Math.sin(now / 180);
+  for (const f of faultList) {
+    if (Math.abs(f.x / KM - fk) > NEAR || n >= 80) continue;
+    V3.set(f.x, f.y0 || 0, f.z); SC.set(pulse * 1.6, f.h, pulse * 1.6); M4.compose(V3, Q.identity(), SC); beacons.setMatrixAt(n++, wM(M4)); SC.set(1, 1, 1);
+    tag("f:" + f.key, "✕ " + t_(f.k), f.x, (f.y0 || 0) + f.h + 2.5, f.z, Math.abs(f.x / KM - fk) < 3, 0.6);
+  }
+  beacons.count = n; beacons.instanceMatrix.needsUpdate = true;
+}
+/* weather: fog thickens the haze, snow whitens the ground and falls, rain darkens the sky and falls in streaks */
+function buildPrecip(kind) {
+  if (precip) { scene.remove(precip); precip.geometry.dispose(); precip.material.dispose(); precip = null; }
+  if (kind !== "snow" && kind !== "rain") return;
+  const N = kind === "snow" ? 7000 : 9000, P = new Float32Array(N * (kind === "rain" ? 6 : 3));
+  for (let i = 0; i < N; i++) { const x = (Math.random() - 0.5) * 160, y = Math.random() * 70, z = (Math.random() - 0.5) * 160; if (kind === "rain") P.set([x, y, z, x + 0.05, y - 0.9, z], i * 6); else P.set([x, y, z], i * 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(P, 3));
+  precip = kind === "snow" ? new THREE.Points(g, new THREE.PointsMaterial({ color: "#ffffff", size: 0.09, transparent: true, opacity: 0.9, depthWrite: false }))
+    : new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: "#aab6c4", transparent: true, opacity: 0.45, depthWrite: false }));
+  precip.frustumCulled = false; precip.userData.kind = kind; scene.add(precip);
+}
+let lastT = 0;
+function weather(now) {
+  const dt = Math.min(0.1, (now - (lastT || now)) / 1000); lastT = now;
+  if ((precip ? precip.userData.kind : "none") !== (WEA.kind === "snow" || WEA.kind === "rain" ? WEA.kind : "none")) buildPrecip(WEA.kind);
+  WEA.snow.value += ((WEA.kind === "snow" ? 0.75 : 0) - WEA.snow.value) * Math.min(1, dt * 0.6);
+  if (!precip) return;
+  const p = precip.geometry.attributes.position, A = p.array, rain = precip.userData.kind === "rain", v = rain ? 22 : 1.3, step = rain ? 6 : 3;
+  for (let i = 0; i < A.length; i += step) {
+    const dy = v * dt; A[i + 1] -= dy; if (rain) A[i + 4] -= dy; else { A[i] += Math.sin(now / 900 + i) * 0.01; }
+    if (A[i + 1] < 0) { A[i + 1] += 70; if (rain) A[i + 4] += 70; }
+  }
+  p.needsUpdate = true; precip.position.set(camera.position.x, camera.position.y - 30, camera.position.z);
+}
+/* night: glows on every lamp, platform lamps near the focus, the followed train's headlight */
+function placeLights(fk, now) {
+  const hp = halo.geometry.attributes.position, hc = halo.geometry.attributes.color, glowK = Math.max(NIGHT, WEA.kind === "fog" ? 0.55 : WEA.kind === "clear" ? 0 : 0.3);
+  let n = 0; const C = new THREE.Color();
+  const add = (x, y, z, col, k = 1) => { if (n >= 1500) return; W(x, y, z, VW); hp.setXYZ(n, VW.x, VW.y, VW.z); C.set(col).multiplyScalar(glowK * k); hc.setXYZ(n, C.r, C.g, C.b); n++; };
+  if (glowK > 0.02) {
+    for (const sg of SIM.T.sig) {
+      if (Math.abs(sg.km - fk) > 3) continue;
+      const d = sg.tr === 2 ? 1 : -1, z = sg.sid ? SIDZ[sg.sid] + (sg.tr === 1 ? -2.1 : 2.1) : sideZ(sg.tr, sg.km, 2.3), a = SIM.aspect(sg), two = sg.kind === "entry";
+      add(sg.km * KM - d * 0.4, two ? 6.3 : 5.6, z, SIM.ASP[a] || "#000", 1.2);
+      if (two && a === "ЖЖ") add(sg.km * KM - d * 0.4, 5.6, z, SIM.ASP["Ж"], 1.2);
+    }
+    for (const t of SIM.S.trains) {
+      if (Math.abs(t.s - fk) > NEAR) continue;
+      const [zf] = zAt(t, t.s), tip = t.s * KM + t.dir * 0.6, tl = SIM.tailOf(t) * KM - t.dir * 0.6, [zt] = zAt(t, SIM.tailOf(t));
+      for (const g of [-0.85, 0.85]) add(tip, BASE + 0.85, zf + g, "#fff4d8", 1.4);
+      add(tip, BASE + 3.2, zf, "#fff4d8", 1.1);
+      for (const g of [-1.1, 1.1]) add(tl, BASE + 0.9, zt + g, "#ff3b30", 0.9);
+    }
+    const blink = Math.floor(now / 500) % 2;
+    for (const x of SIM.XG) {
+      if (Math.abs(x.km - fk) > 3) continue;
+      const on = SIM.xState(x) !== "open", zo = Math.max(outerZ(x.km, -1), outerZ(x.km, 1));
+      for (const s of [-1, 1]) { const xr = -s * 4.3 - s * 0.6; add(x.km * KM + xr + (blink ? -0.32 : 0.32), 2.75, s * (zo + 8) - s * 0.7, on ? "#ff3b30" : (blink ? "#f4f4ff" : "#000"), on ? 1.3 : 0.8); }
+    }
+  }
+  /* platform lamps every 30 m along the platforms of stations near the focus */
+  let nl = 0, np = 0; const lampsAt = [];
+  for (const L of LAY.st) {
+    if (Math.abs(L.st.k - fk) > 2.5) continue;
+    const pl = Math.min(2 * L.h * KM, 400), zOut = s => Math.max(...[2.05, ...L.sid.map(q => SIDZ[q] * s).filter(v => v > 0)]);
+    for (const s of [-1, 1]) for (let x = L.k - pl / 2 + 10; x <= L.k + pl / 2 - 10 && nl < 300; x += 30) {
+      const z = s * (zOut(s) + 1.75 + 2.4 + 1.6); Q.setFromAxisAngle(YAX, s > 0 ? Math.PI / 2 : -Math.PI / 2); V3.set(x, 1.1, z); M4.compose(V3, Q, SC);
+      lampPoles.setMatrixAt(nl, wM(M4)); lampHeads.setMatrixAt(nl, wM(M4)); nl++;
+      if (glowK > 0.02) add(x, 7.0, z - s * 0.25, "#ffd9a0", 1.0);
+      lampsAt.push([x, z - s * 0.3]);
+    }
+  }
+  lampPoles.count = lampHeads.count = nl; lampPoles.instanceMatrix.needsUpdate = lampHeads.instanceMatrix.needsUpdate = true;
+  lampHeads.material.emissiveIntensity = NIGHT * 2.2;
+  const fx = fk * KM; lampsAt.sort((a, b) => Math.abs(a[0] - fx) - Math.abs(b[0] - fx));
+  pLights.forEach((l, i) => { const p = lampsAt[i]; if (!p || NIGHT < 0.05) { l.intensity = 0; return; } W(p[0], 7.1, p[1], l.position); l.intensity = NIGHT * 90; });
+  hp.needsUpdate = hc.needsUpdate = true; halo.geometry.setDrawRange(0, n);
+  /* the headlight of the followed train */
+  const t = SIM.follow != null ? SIM.S.trains.find(x => x.uid === SIM.follow) : null;
+  if (t && NIGHT > 0.05) { const [z] = zAt(t, t.s); W(t.s * KM + t.dir * 1, BASE + 1.6, z, headSpot.position); W(t.s * KM + t.dir * 120, 0, z, headSpot.target.position); headSpot.target.updateMatrixWorld(); headSpot.intensity = NIGHT * 900; }
+  else headSpot.intensity = 0;
+}
+/* sound, made in the browser (no recordings): the rumble and wheel beats of the nearest train, its horn before
+   crossings and stations, the crossing bell while the crossing closes; it starts only when the button is pressed */
+function toggleSound() {
+  if (!snd) {
+    const A = new (window.AudioContext || window.webkitAudioContext)(), out = A.createGain(); out.gain.value = 0.6; out.connect(A.destination);
+    const nb = A.createBuffer(1, A.sampleRate * 2, A.sampleRate), d = nb.getChannelData(0); let last = 0;
+    for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; }
+    const src = A.createBufferSource(); src.buffer = nb; src.loop = true; const lp = A.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 260;
+    const rg = A.createGain(); rg.gain.value = 0; src.connect(lp); lp.connect(rg); rg.connect(out); src.start();
+    snd = { A, out, rg, lp, nb, on: true, nextBeat: 0, horned: new Set(), bellAt: 0 };
+  } else { snd.on = !snd.on; snd.on ? snd.A.resume() : snd.A.suspend(); }
+}
+function burst(f, q, dur, gain, delay = 0) {
+  const { A, out, nb } = snd, s = A.createBufferSource(); s.buffer = nb; const bp = A.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = f; bp.Q.value = q;
+  const g = A.createGain(), t0 = A.currentTime + delay; g.gain.setValueAtTime(gain, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  s.connect(bp); bp.connect(g); g.connect(out); s.start(t0, Math.random()); s.stop(t0 + dur + 0.05);
+}
+function tone(freqs, dur, gain, type = "sawtooth") {
+  const { A, out } = snd, t0 = A.currentTime, g = A.createGain(), lp = A.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1800;
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(gain, t0 + 0.05); g.gain.setValueAtTime(gain, t0 + dur - 0.1); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  lp.connect(g); g.connect(out); for (const f of freqs) { const o = A.createOscillator(); o.type = type; o.frequency.value = f; o.connect(lp); o.start(t0); o.stop(t0 + dur + 0.05); }
+}
+function sound(fk) {
+  if (!snd || !snd.on) return;
+  const A = snd.A, cam = camera.position, S = SIM.S;
+  let best = null;
+  const ck = kmAt(cam.x, cam.z, fk);
+  for (const t of S.trains) { if (Math.abs(t.s - fk) > 3) continue; const lo = Math.min(t.s, SIM.tailOf(t)), hi = Math.max(t.s, SIM.tailOf(t)), k = Math.max(lo, Math.min(hi, ck)), P = W(k * KM, BASE, zAt(t, k)[0]), d = P.distanceTo(cam); if (!best || d < best.d) best = { t, d }; }
+  const v = best ? best.t.v : 0, near = best ? 1 / (1 + best.d / 40) : 0;
+  snd.rg.gain.setTargetAtTime(Math.min(1, v / 40) * near * 0.9, A.currentTime, 0.2); snd.lp.frequency.setTargetAtTime(160 + v * 6, A.currentTime, 0.3);
+  if (best && v > 1 && A.currentTime > snd.nextBeat) {      // two bogies over a rail joint every 25 m
+    const g = Math.min(0.8, near * 1.2); burst(900, 2.5, 0.07, g); burst(700, 2.5, 0.07, g * 0.8, 2.6 / v); snd.nextBeat = A.currentTime + 25 / v;
+  }
+  /* horn: the followed train, 600 m before a crossing or a station it does not stop at */
+  const t = SIM.follow != null ? S.trains.find(x => x.uid === SIM.follow) : null;
+  if (t && t.v > 5) {
+    for (const x of SIM.XG) { const ah = (x.km - t.s) * t.dir, key = t.uid + ":x" + x.id; if (ah > 0.45 && ah < 0.6 && !snd.horned.has(key)) { snd.horned.add(key); tone([311, 370], 1.6, 0.18); } }
+    for (const st of SIM.ST) { const ah = (st.k - t.s) * t.dir, key = t.uid + ":s" + st.k; if (ah > 0.45 && ah < 0.6 && !snd.horned.has(key)) { snd.horned.add(key); tone([311, 370], 0.9, 0.15); } }
+  }
+  /* the crossing bell */
+  for (const x of SIM.XG) {
+    if (SIM.xState(x) === "open") continue;
+    const P = W(x.km * KM, 2, 0), d = P.distanceTo(cam); if (d > 500) continue;
+    if (A.currentTime > snd.bellAt) { snd.bellAt = A.currentTime + 0.5; tone([1400, 2800], 0.35, 0.12 / (1 + d / 60), "sine"); }
+  }
+}
+/* the map: the whole line, stations, trains, faults, and where the camera looks; a click moves the view there */
+function mapProj() {
+  if (!GEO.ok) return null;
+  if (!mapPts) { const P = GEO.P, pts = []; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < GEO.n; i += 40) { pts.push(P[i * 3], P[i * 3 + 1]); x0 = Math.min(x0, P[i * 3]); x1 = Math.max(x1, P[i * 3]); z0 = Math.min(z0, P[i * 3 + 1]); z1 = Math.max(z1, P[i * 3 + 1]); } mapPts = { pts, x0, x1, z0, z1 }; }
+  const { x0, x1, z0, z1 } = mapPts, W_ = mapCv.width, H_ = mapCv.height, s = Math.min((W_ - 60) / (x1 - x0), (H_ - 56) / (z1 - z0)), ox = (W_ - (x1 - x0) * s) / 2, oz = (H_ - (z1 - z0) * s) / 2;
+  return { f: (x, z) => [ox + (x - x0) * s, oz + (z - z0) * s], s, ox, oz, x0, z0 };
+}
+function mapKm(e) {
+  const pr = mapProj(); if (!pr) return null;
+  const r = mapCv.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * mapCv.width, pz = (e.clientY - r.top) / r.height * mapCv.height;
+  const x = (px - pr.ox) / pr.s + pr.x0, z = (pz - pr.oz) / pr.s + pr.z0, P = GEO.P; let best = 1e18, bi = 0;
+  for (let i = 0; i < GEO.n; i += 5) { const d = (P[i * 3] - x) ** 2 + (P[i * 3 + 1] - z) ** 2; if (d < best) { best = d; bi = i; } }
+  return bi * GEO.step / GEO.scale / KM;
+}
+function drawMap(fk, now) {
+  if (mapCv.hidden || now - mapAt < 250) return; mapAt = now;
+  const pr = mapProj(); if (!pr) return;
+  const c = mapCv.getContext("2d"), W_ = mapCv.width, H_ = mapCv.height, f = (km, z = 0) => { const F = frameA(km * KM); return pr.f(F.x - F.s * z, F.z + F.c * z); };
+  c.clearRect(0, 0, W_, H_); c.fillStyle = "rgba(11,18,32,0.82)"; c.beginPath(); if (c.roundRect) c.roundRect(0, 0, W_, H_, 12); else c.rect(0, 0, W_, H_); c.fill();
+  c.strokeStyle = "#8d99ad"; c.lineWidth = 3; c.beginPath(); const p = mapPts.pts; for (let i = 0; i < p.length; i += 2) { const [x, z] = pr.f(p[i], p[i + 1]); c[i ? "lineTo" : "moveTo"](x, z); } c.stroke();
+  c.fillStyle = "#e6ebf5"; c.font = "600 15px 'IBM Plex Sans Condensed', sans-serif";
+  const placed = []; for (const st of SIM.ST) { if (st.op) continue; const [x, z] = f(st.k); c.beginPath(); c.arc(x, z, st.big ? 5 : 3, 0, 7); c.fill(); if (st.big && !placed.some(([a, b]) => Math.abs(a - x) < 90 && Math.abs(b - z) < 22)) { c.fillText(SIM.stName(st), Math.min(x + 8, W_ - 8 - c.measureText(SIM.stName(st)).width), Math.max(18, z - 6)); placed.push([x, z]); } }
+  const TC = { speed: "#49d6ff", pass: "#7ee787", sub: "#ffd60a", freight: "#c79a6b" };
+  for (const t of SIM.S.trains) { const [x, z] = f(t.s); c.fillStyle = TC[t.type] || "#fff"; c.beginPath(); c.arc(x, z, t.uid === SIM.follow ? 6 : 4, 0, 7); c.fill(); }
+  c.fillStyle = "#ff453a"; for (const q of faultList) { const [x, z] = f(q.x / KM); c.fillRect(x - 4, z - 4, 8, 8); }
+  /* the camera: a triangle pointing where it looks */
+  const cx = camera.position.x + ORG.x, cz = camera.position.z + ORG.z, dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+  const [mx, mz] = pr.f(cx, cz), a = Math.atan2(dir.z, dir.x);
+  c.fillStyle = "#ffffff"; c.strokeStyle = "#04121c"; c.lineWidth = 2; c.beginPath(); c.moveTo(mx + Math.cos(a) * 12, mz + Math.sin(a) * 12); c.lineTo(mx + Math.cos(a + 2.5) * 8, mz + Math.sin(a + 2.5) * 8); c.lineTo(mx + Math.cos(a - 2.5) * 8, mz + Math.sin(a - 2.5) * 8); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = "#93a0b8"; c.font = "13px 'IBM Plex Sans', sans-serif"; c.fillText("© OpenStreetMap", 10, H_ - 10);
+}
+
 let panKm = null;
 function loop(now) {
   if (!on) return;
@@ -1290,7 +1506,7 @@ function loop(now) {
   /* the camera never goes under the ground */
   const gy = groundA(camera.position.x + ORG.x, camera.position.z + ORG.z) + (shot === "low" ? 0.35 : shot === "free" ? 1.6 : 0.8); if (camera.position.y < gy) camera.position.y = gy;
   const fx = fk * KM;
-  placeTrains(fk); placeStage2(fk, now); placeCrossings(fk, now); sweepTags(); placeMasts(fx); placeTrees(fw); placePower(fw); placeSleepers(fx); placeKmLabels(fx); light(fx);
+  placeTrains(fk); placeStage2(fk, now); placeCrossings(fk, now); sweepTags(); placeMasts(fx); placeTrees(fw); placePower(fw); placeSleepers(fx); placeKmLabels(fx); placeFaults(fk, now); weather(now); light(fx); placeLights(fk, now); sound(fk); drawMap(fk, now);
   skyMesh.position.copy(camera.position);
   for (const s of stLabels) { s.visible = Math.abs(s.userData.x - fx) < 6000; if (s.visible) W(s.userData.x, s.userData.y, s.userData.z, s.position); }
   hud.textContent = t_("v3.where", { km: fk.toFixed(2) });
@@ -1371,9 +1587,9 @@ async function build() {
     const step = { ArrowLeft: -0.2, ArrowRight: 0.2 }[e.key]; if (!step) return;
     e.preventDefault(); SIM.setFollow(null); SIM.V.k0 = Math.max(-SIM.V.w / 2, Math.min(SIM.LEN - SIM.V.w / 2, SIM.V.k0 + step)); SIM.viewChanged();
   });
-  buildCamBar();
+  buildCamBar(); buildExtras();
   new ResizeObserver(resize).observe(host); resize();
-  I18N.onChange(() => { labelCamBar(); for (const s of stLabels) { const st = SIM.ST[s.userData.st], n = label(SIM.stName(st), 44, "#e6ebf5", "rgba(11,18,32,0.72)", st.big ? 2.0 : st.op ? 1.1 : 1.5); s.material.map.dispose(); s.material.map = n.material.map; s.scale.copy(n.scale); } for (const [, s] of labels) s.userData.txt = ""; });
+  I18N.onChange(() => { labelCamBar(); labelEnvBar(); for (const s of stLabels) { const st = SIM.ST[s.userData.st], n = label(SIM.stName(st), 44, "#e6ebf5", "rgba(11,18,32,0.72)", st.big ? 2.0 : st.op ? 1.1 : 1.5); s.material.map.dispose(); s.material.map = n.material.map; s.scale.copy(n.scale); } for (const [, s] of labels) s.userData.txt = ""; });
 }
 
 let building = null;
@@ -1384,4 +1600,4 @@ export async function show(v) {
   if (on) { resize(); lastFocus = null; raf = requestAnimationFrame(loop); }
 }
 /* for tests: the camera, the line frame and the focus */
-export const debug = { setShot: k => setShot(k), get camera() { return camera; }, get controls() { return controls; }, W, focusKm, get chunks() { return CHUNKS; }, get tiles() { return TILES; } };
+export const debug = { setShot: k => setShot(k), setWeather: k => { WEA.kind = k; labelEnvBar(); }, get map() { return mapCv; }, get camera() { return camera; }, get controls() { return controls; }, W, focusKm, get chunks() { return CHUNKS; }, get tiles() { return TILES; } };
