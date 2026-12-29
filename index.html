@@ -124,7 +124,7 @@ ol.prs .ch{font-size:11.5px;color:var(--amute,#93a0b8);border:1px solid currentC
 @media(max-width:760px){.scr-lat{grid-template-columns:minmax(0,1fr)}.lrow{grid-template-columns:90px minmax(0,1fr) 104px}.hrow{grid-template-columns:90px minmax(0,1fr)}}
 .ddg{display:flex;gap:8px;align-items:center}
 .drill{margin:8px 0;padding-inline-start:22px}.drill li{margin:0 0 12px}.drill li b{display:block;color:var(--ink)}.drill li p{margin:2px 0}.drill .st{float:inline-end;font-size:12.5px;margin-inline-start:8px}.drill .mute{color:var(--mute)}.drill .dq{margin:6px 0 2px;padding:6px 8px;border:1px solid var(--edge);border-radius:6px;background:var(--pane2)}.drill .dqa{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.drill .dqa .right{border-color:var(--ok);color:var(--ok)}.drill .dqa .wrong{border-color:var(--bad);color:var(--bad)}.drill .acts{margin-top:4px}.drill p.good{color:var(--ok)}.drill p.bad{color:var(--bad)}
-#drillN{margin-inline-start:4px;font-variant-numeric:tabular-nums}
+#drillN{margin-inline-start:4px;font-variant-numeric:tabular-nums}#drillB.pend{border-color:var(--warn);color:var(--warn)}
 .rc{border-top:1px solid var(--edge);margin-top:10px;padding-top:10px}.rc h3{margin:0 0 4px;font:600 15px "IBM Plex Sans Condensed",sans-serif;color:var(--acc)}
 .rcf{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.rcf label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
 .rcf input{min-height:42px;min-width:220px;padding:0 10px;border:1px solid var(--edge);border-radius:6px;background:var(--pane2);color:var(--ink);font:16px "IBM Plex Sans",sans-serif}
@@ -316,9 +316,9 @@ ol.prs li.spk b::after{content:"";display:inline-block;width:7px;height:7px;marg
 </div>
 </main>
 <dialog id="dlg" aria-labelledby="dlgT"><div class="dlgh"><h2 id="dlgT"></h2><button class="b" id="dlgX" data-i18n-attr="aria-label:s.close;title:s.close">✕</button></div><div id="dlgB"></div></dialog>
-<script src="js/i18n.js?v=20261229f"></script>
-<script src="js/i18n-sim.js?v=20261229f"></script>
-<script src="js/rescode.js?v=20261229f"></script>
+<script src="js/i18n.js?v=20261229g"></script>
+<script src="js/i18n-sim.js?v=20261229g"></script>
+<script src="js/rescode.js?v=20261229g"></script>
 <script>
 {
 "use strict";
@@ -1394,10 +1394,14 @@ function drTrain(i) {
 }
 function drillCheck() {
   let ch = false;
-  DRILLS.forEach((f, i) => { if (!DRILL.has(i) && f()) { DRILL.add(i); ch = true; } });
+  let fresh = null;
+  DRILLS.forEach((f, i) => { if (!DRILL.has(i) && f()) { DRILL.add(i); ch = true; if (fresh == null) fresh = i; } });
   if (ch) drillSave();
-  let n = 0; DRILLS.forEach((f, i) => { if (drDone(i)) n++; });
-  $("drillN").textContent = n + "/" + DRILLS.length;
+  let n = 0, ask = 0; DRILLS.forEach((f, i) => { if (drDone(i)) n++; else if (DRILL.has(i)) ask++; });
+  $("drillN").textContent = n + "/" + DRILLS.length + (ask ? " · " + t_("drill.ask", { n: ask }) : "");
+  $("drillB").classList.toggle("pend", ask > 0);
+  /* the state of an exercise was just reached: open the exercises on its question, unless another window is open */
+  if (fresh != null && !DLG) { openDlg("drill", null); setTimeout(() => { const li = $("drList") && $("drList").querySelectorAll(".drill > li")[fresh]; if (li && li.scrollIntoView) li.scrollIntoView({ block: "center", behavior: "smooth" }); }, 60); }
 }
 const RCV = (() => { try { return JSON.parse(localStorage.getItem("alsnRc") || "{}"); } catch (e) { return {}; } })();
 const rcSave = () => { try { localStorage.setItem("alsnRc", JSON.stringify({ name: RCV.name || "", group: RCV.group || "" })); } catch (e) { /* no storage */ } };
@@ -2487,7 +2491,7 @@ let V3D = null;
 (() => {
   const pre = () => {
     if (V3D || !window.WebGL2RenderingContext || (navigator.connection && navigator.connection.saveData)) return;
-    import("./js/sim3d.js?v=20261229f").catch(() => { /* fetched again on the button */ });
+    import("./js/sim3d.js?v=20261229g").catch(() => { /* fetched again on the button */ });
     for (const f of ["meta.json", "route.bin", "far.bin"]) fetch("geo/" + f).catch(() => { /* fetched again on the button */ });
   };
   const idle = () => (window.requestIdleCallback ? requestIdleCallback(pre, { timeout: 8000 }) : setTimeout(pre, 3000));
@@ -2505,7 +2509,7 @@ $("v3b").addEventListener("click", async () => {
     let gl = null; try { gl = document.createElement("canvas").getContext("webgl2"); } catch (e) { /* no WebGL */ }
     if (!gl) { $("det3h").textContent = t_("v3.noGl"); return; }
     $("det3h").textContent = t_("v3.load");
-    try { V3D = await import("./js/sim3d.js?v=20261229f"); } catch (e) { $("det3h").textContent = t_("v3.noNet") + " (" + (e && e.message || e) + ")"; return; }
+    try { V3D = await import("./js/sim3d.js?v=20261229g"); } catch (e) { $("det3h").textContent = t_("v3.noNet") + " (" + (e && e.message || e) + ")"; return; }
   }
   if (V3D) try { await V3D.show(on); } catch (e) { $("det3h").textContent = t_("v3.fail") + " (" + (e && e.message || e) + ")"; }
   if (!on) viewChanged();
