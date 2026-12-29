@@ -927,7 +927,7 @@ function capTex(kind) {         // the end walls: a cab front with its windscree
     } else { c.fillStyle = "rgba(0,0,0,0.35)"; c.fillRect(W * 0.36, H * 0.1, W * 0.28, H * 0.82); }
   }, 128, 160);
 }
-let wheels, bogies, pantos, gangs, headL, tailL, roofKit, couplers, codeLamp; const CODEC = new THREE.Color();
+let wheels, bogies, pantos, gangs, headL, tailL, coilBox, coilLed, roofKit, couplers, codeLamp; const CODEC = new THREE.Color();
 function buildTrains() {
   for (const k in KIND) {
     const K = KIND[k], len = { speed: 24, speedEnd: 26, pass: 24.3, sub: 25.6, locoP: 21.5, locoF: 14.6, box: 13.9, gond: 13.9, tank: 13.9 }[k];
@@ -946,10 +946,15 @@ function buildTrains() {
   gangs = new THREE.InstancedMesh(new THREE.BoxGeometry(1.2, 2.6, 1.9), M.dark, 600);
   headL = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshBasicMaterial({ color: "#fff3cf" }), 120);
   tailL = new THREE.InstancedMesh(new THREE.SphereGeometry(0.1, 8, 6), new THREE.MeshBasicMaterial({ color: "#ff3b30" }), 120);
+  /* the ALSN receiving coils: one over each rail, about 0.18 m above the rail head, hung from the leading bogie's frame
+     ahead of the first wheelset; a lamp strip on the housing lights in the colour of the code the coil picks up,
+     in the code's pulses */
+  coilBox = new THREE.InstancedMesh(merge([new THREE.BoxGeometry(0.42, 0.2, 0.3).translate(0, 0.1, 0).toNonIndexed(), new THREE.BoxGeometry(0.06, 0.62, 0.06).translate(0, 0.5, 0).toNonIndexed()]), mat("#202326", { metalness: 0.4, roughness: 0.6 }), 400);
+  coilLed = new THREE.InstancedMesh(new THREE.BoxGeometry(0.44, 0.05, 0.32), new THREE.MeshBasicMaterial({ color: "#ffffff" }), 400); coilLed.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(1200), 3);
   roofKit = new THREE.InstancedMesh(merge([new THREE.BoxGeometry(3.2, 0.42, 1.5).translate(-2.2, 0.21, 0).toNonIndexed(), new THREE.BoxGeometry(2.0, 0.32, 1.1).translate(2.6, 0.16, 0).toNonIndexed(), new THREE.CylinderGeometry(0.09, 0.09, 0.55, 8).translate(0.6, 0.27, 0.45).toNonIndexed(), new THREE.CylinderGeometry(0.09, 0.09, 0.55, 8).translate(0.6, 0.27, -0.45).toNonIndexed()]), mat("#5d6166", { metalness: 0.5, roughness: 0.5 }), 200);
   couplers = new THREE.InstancedMesh(merge([new THREE.BoxGeometry(1.9, 0.28, 0.32).toNonIndexed(), new THREE.BoxGeometry(0.5, 0.5, 0.5).translate(0.95, 0, 0).toNonIndexed(), new THREE.BoxGeometry(0.5, 0.5, 0.5).translate(-0.95, 0, 0).toNonIndexed()]), M.dark, 900);
   codeLamp = new THREE.InstancedMesh(new THREE.SphereGeometry(0.24, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.7, 1), new THREE.MeshBasicMaterial({ color: "#ffffff" }), 200); codeLamp.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(600), 3);
-  for (const x of [wheels, bogies, pantos, gangs, headL, tailL, roofKit, couplers, codeLamp]) { x.castShadow = x !== headL && x !== tailL; x.receiveShadow = true; x.frustumCulled = false; x.count = 0; scene.add(x); }
+  for (const x of [wheels, bogies, pantos, gangs, headL, tailL, coilBox, coilLed, roofKit, couplers, codeLamp]) { x.castShadow = x !== headL && x !== tailL; x.receiveShadow = true; x.frustumCulled = false; x.count = 0; scene.add(x); }
 }
 /* lateral position of a point of a train: on its siding inside the yard, moving across the throat, else on its track */
 function zAt(t, km) {
@@ -965,7 +970,7 @@ const kindOf = (t, i) => t.type === "speed" ? (i === 0 || i === t.ty.cars - 1 ? 
 const QW = new THREE.Quaternion(), QZ = new THREE.Quaternion(), ZAX = new THREE.Vector3(0, 0, 1);
 function placeTrains(fk) {
   for (const b of bodies) { b.m.count = 0; b.uids = []; }
-  let nw = 0, nb = 0, np = 0, ng = 0, nh = 0, nt = 0, nk = 0, nc = 0, nc2 = 0;
+  let nw = 0, nb = 0, np = 0, ng = 0, nh = 0, nt = 0, nk = 0, nq = 0, nc = 0, nc2 = 0;
   const sel = SIM.SEL, seen = new Set();
   const put = (im, n, x, y, z, q, sx = 1) => { V3.set(x, y, z); SC.set(sx, 1, 1); M4.compose(V3, q, SC); im.setMatrixAt(n, wM(M4)); SC.set(1, 1, 1); };
   for (const t of SIM.S.trains) {
@@ -999,6 +1004,14 @@ function placeTrains(fk) {
     }
     /* the front: headlights, and the high-speed train's long nose with its windscreen; tail lights at the back */
     const [zf] = zAt(t, t.s), xf = t.s * KM;
+    /* the receiving coils ahead of the leading wheelset (1.0 m behind the nose tip of the high-speed train, 1.4 m behind the front of the others) */
+    if (nq < 398) {
+      const xq = xf - t.dir * (t.type === "speed" ? 1.0 : 1.4), [zq] = zAt(t, xq / KM), c = t.rail ? SIM.CODES[t.rail] : null;
+      const ph = (performance.now() / 1000) % 1.6, np2 = { "З": 3, "Ж": 2, "КЖ": 1 }[t.rail] || 0;
+      const lit = !c ? false : t.rail === "КЖ" ? ph < 0.75 : Math.floor(ph / 0.32) < np2 && ph % 0.32 < 0.2;
+      const col = c ? (t.rail === "КЖ" && Math.floor(performance.now() / 400) % 2 ? c[1] : c[0]) : "#3a3f46";
+      for (const g of [-G2, G2]) { put(coilBox, nq, xq, RAIL_TOP + 0.18, zq + g, Q.identity()); put(coilLed, nq, xq, RAIL_TOP + 0.4, zq + g, Q.identity()); coilLed.setColorAt(nq++, CODEC.set(col).multiplyScalar(lit ? 1.6 : 0.18)); }
+    }
     const hs = t.type === "speed", tip = hs ? xf + t.dir * 0.06 : xf - t.dir * 0.5;
     for (const g of hs ? [-0.36, 0.36] : [-0.85, 0.85]) if (nh < 120) put(headL, nh++, tip + t.dir * 0.05, BASE + (hs ? 0.8 : 0.85), zf + g, Q.identity());
     const xt = t.s * KM - t.dir * (acc - 1.0) + t.dir * 0.5, [zt] = zAt(t, xt / KM);
@@ -1009,13 +1022,13 @@ function placeTrains(fk) {
     if (sel === "tr:" + t.uid) { if (lastShot === "cab") { const s = labels.get(t.uid); if (s) s.visible = false; } else placeTag(t, xf, zf); }
   }
   couplers.count = nc; codeLamp.count = nc2; couplers.instanceMatrix.needsUpdate = codeLamp.instanceMatrix.needsUpdate = true; if (codeLamp.instanceColor) codeLamp.instanceColor.needsUpdate = true;
-  roofKit.count = nk; roofKit.instanceMatrix.needsUpdate = true; wheels.count = nw; bogies.count = nb; pantos.count = np; gangs.count = ng; headL.count = nh; tailL.count = nt;
-  for (const x of [wheels, bogies, pantos, gangs, headL, tailL, ...bodies.map(b => b.m)]) x.instanceMatrix.needsUpdate = true;
+  roofKit.count = nk; roofKit.instanceMatrix.needsUpdate = true; wheels.count = nw; bogies.count = nb; pantos.count = np; gangs.count = ng; headL.count = nh; tailL.count = nt; coilBox.count = coilLed.count = nq; coilLed.instanceColor.needsUpdate = true;
+  for (const x of [wheels, bogies, pantos, gangs, headL, tailL, coilBox, coilLed, ...bodies.map(b => b.m)]) x.instanceMatrix.needsUpdate = true;
   for (const [uid, s] of labels) if (!seen.has(uid) || sel !== "tr:" + uid) { scene.remove(s); dispose(s); labels.delete(uid); }
 }
 /* the selected train: its number and speed above the head car */
 function placeTag(t, x, z) {
-  const txt = t.no + " · " + t_("v.kmh", { v: Math.round(t.v * 3.6) }) + " · ALSN " + (t.rail || "—");
+  const txt = t.no + " · " + t_("v.kmh", { v: Math.round(t.v * 3.6) }) + " · ALSN " + (t.rail ? SIM.disp(t.rail) : "—");
   let s = labels.get(t.uid);
   if (!s || s.userData.txt !== txt) { if (s) { scene.remove(s); dispose(s); } s = label(txt, 40, "#04121c", "rgba(73,214,255,0.92)", 0.8); s.userData.txt = txt; scene.add(s); labels.set(t.uid, s); }
   W(x, BASE + 7.5, z, s.position); s.visible = true;
@@ -1633,6 +1646,7 @@ function hit(e) {
 }
 
 async function build() {
+  const step = async n => { if (hud) hud.textContent = t_("v3.load") + " " + n + "%"; await new Promise(r => setTimeout(r, 0)); };      // let the page show how far the loading got
   host = document.getElementById("det3c"); hud = document.getElementById("det3h");
   renderer = new THREE.WebGLRenderer({ canvas: host.querySelector("canvas"), antialias: true, logarithmicDepthBuffer: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -1646,7 +1660,7 @@ async function build() {
   Object.assign(sun.shadow.camera, { left: -140, right: 140, top: 140, bottom: -140, near: 1, far: 900 }); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.04;
   scene.add(sun, sun.target);
   buildSky(); materials();
-  await loadGeo(); routeHash();
+  await step(5); await loadGeo(); routeHash(); await step(20);
   if (GEO.ok) {
     GEO.tiles = new Set(GEO.meta.tiles.map(([a, b]) => tileKey(a, b)));
     try {
@@ -1655,7 +1669,7 @@ async function build() {
     } catch (e) { console.warn("3D far terrain", e); }
   }
   const fa0 = frameA(focusKm() * KM); ORG.x = Math.round(fa0.x); ORG.z = Math.round(fa0.z); if (farMesh) farMesh.position.set(-ORG.x, 0, -ORG.z);
-  layout(); buildSleepers(); buildMasts(); buildLandscape(); buildPower(); buildKmPosts(); buildTrains(); buildStage2(); buildCrossings();
+  await step(35); layout(); buildSleepers(); buildMasts(); buildLandscape(); buildPower(); buildKmPosts(); await step(50); buildTrains(); buildStage2(); buildCrossings(); await step(60);
   SIM.ST.forEach((st, i) => {
     const lb = label(SIM.stName(st), 44, "#e6ebf5", "rgba(11,18,32,0.72)", st.big ? 2.0 : st.op ? 1.1 : 1.5);
     Object.assign(lb.userData, { st: i, x: st.k * KM, y: st.op ? 9 : st.big ? 20 : 12, z: -(outerZ(st.k, -1) + 14) }); scene.add(lb); stLabels.push(lb);
@@ -1689,6 +1703,14 @@ async function build() {
     bloom = new UnrealBloomPass(new THREE.Vector2(256, 128), 0.3, 0.5, 0.9); composer.addPass(bloom); composer.addPass(new OutputPass());
   } catch (e) { console.warn("3D: no after-effects", e); composer = null; }
   new ResizeObserver(resize).observe(host); resize();
+  { const fw = { x: fa0.x, z: fa0.z }, end = performance.now() + 15000;
+    for (;;) {
+      tilesNear(fw); chunks(focusKm());
+      let all = 0, ready = 0; for (const [, t] of TILES) { all++; if (t.grp || t.failed) ready++; }
+      if (hud) hud.textContent = t_("v3.load") + " " + Math.round(60 + 40 * (all ? ready / all : 1)) + "%";
+      if (ready >= all || performance.now() > end) break;
+      await new Promise(r => setTimeout(r, 0));
+    } }
   I18N.onChange(() => { labelCamBar(); labelEnvBar(); for (const s of stLabels) { const st = SIM.ST[s.userData.st], n = label(SIM.stName(st), 44, "#e6ebf5", "rgba(11,18,32,0.72)", st.big ? 2.0 : st.op ? 1.1 : 1.5); s.material.map.dispose(); s.material.map = n.material.map; s.scale.copy(n.scale); } for (const [, s] of labels) s.userData.txt = ""; });
 }
 
