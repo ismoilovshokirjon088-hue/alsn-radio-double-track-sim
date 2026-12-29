@@ -2454,7 +2454,8 @@ buildOverview(); viewChanged();
 requestAnimationFrame(frame);
 /* 3D view (js/sim3d.js): loaded on the first press of the 3D button; it reads the model through this bridge */
 window.SIM = { get S() { return S; }, ST, LEN, TYPES, THR, tailOf, yardHalf, stName, get V() { return V; }, viewChanged, get follow() { return follow; }, setFollow(u) { follow = u; }, select, openCab, get SEL() { return SEL; },
-  get T() { return T; }, aspect, ASP, senState, senRoute, senLit: s => OCC[s.tr].has(s.b), nodeOk, disp, SIDZ: null, openObj: id => openObj(id) };
+  get T() { return T; }, aspect, ASP, senState, senRoute, senLit: s => OCC[s.tr].has(s.b), nodeOk, disp, SIDZ: null, openObj: id => openObj(id),
+  XG, xState, XWARN_S, XLOWER_S, CAR_T, camRoute };
 let V3D = null;
 $("v3b").addEventListener("click", async () => {
   const on = $("det3").hidden;

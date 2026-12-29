@@ -591,6 +591,115 @@ function tag(key, text, x, y, z, show, scale) {
 }
 function sweepTags() { for (const [k, s] of TAGS) { if (!s.userData.seen) s.visible = false; s.userData.seen = false; } }
 
+/* ---------- stage 3: level crossings, road traffic, CCTV ----------
+   Each crossing is built as a guarded crossing with automatic crossing signalling (the Instruction on signalling;
+   Uzbek crossing rules, MinTrans order No. 4 of 10.03.2022): asphalt road with a rubber deck over the tracks, crossing
+   lights (two red flashing, white flashing while open) facing the road on both sides, automatic barriers, barrier
+   plates (УЗП) that rise from the road, the attendant's booth, barrier signals for the trains 50 m before the crossing
+   on each track, and the "С" whistle sign 1 km before. Barriers, lights, plates and cars follow the 2D model. */
+const XB = [];                // per crossing: { x, root, arms[], red[], white[], uzp[], bsig[] }
+let carBody, carGlass, carWheel, camPole, camHead, xgPick = [];
+function asphaltTex() {
+  return canvasTex((c, W, H) => {
+    c.fillStyle = "#4a4b4c"; c.fillRect(0, 0, W, H);
+    for (let i = 0; i < 9000; i++) { const v = 50 + Math.random() * 60; c.fillStyle = `rgba(${v},${v},${v},0.5)`; c.fillRect(Math.random() * W, Math.random() * H, 2, 2); }
+    for (let i = 0; i < 30; i++) { c.strokeStyle = "rgba(20,20,20,0.35)"; c.lineWidth = 2; c.beginPath(); let x = Math.random() * W, y = Math.random() * H; c.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (Math.random() - 0.5) * 60; y += Math.random() * 40; c.lineTo(x, y); } c.stroke(); }
+    c.fillStyle = "#e8e6df"; c.fillRect(8, 0, 10, H); c.fillRect(W - 18, 0, 10, H);
+    for (let y = 0; y < H; y += 128) c.fillRect(W / 2 - 5, y, 10, 64);
+  }, 256, 512);
+}
+function plateTex(txt, bg, fg) { return canvasTex((c, W, H) => { c.fillStyle = bg; c.fillRect(0, 0, W, H); c.strokeStyle = fg; c.lineWidth = 8; c.strokeRect(6, 6, W - 12, H - 12); c.fillStyle = fg; c.font = "700 150px 'IBM Plex Sans', sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(txt, W / 2, H / 2 + 8); }, 256, 256); }
+function armTex() { return canvasTex((c, W, H) => { for (let x = 0; x < W; x += 64) { c.fillStyle = (x / 64) % 2 ? "#f2f2ee" : "#d22b2b"; c.fillRect(x, 0, 64, H); } }, 512, 16); }
+function buildCrossings() {
+  const asph = asphaltTex(), roadM = mat("#ffffff", { map: asph, roughness: 0.9 }), deckM = mat("#2b2b2c", { roughness: 0.95 }), armM = mat("#ffffff", { map: armTex(), roughness: 0.5 });
+  const postM = mat("#e9e9e4", { roughness: 0.6 }), blk = mat("#15181c"), boothM = mat("#d9d3c3"), sM = mat("#ffffff", { map: plateTex("С", "#f4f4f0", "#111") }), uzpM = mat("#e0b632", { metalness: 0.5, roughness: 0.5 });
+  for (const x of SIM.XG) {
+    const X0 = x.km * KM, root = new THREE.Group(); root.position.set(X0, 0, 0); scene.add(root);
+    const zo = Math.max(outerZ(x.km, -1), outerZ(x.km, 1));
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(7, 600), roadM); road.material.map.repeat.set(1, 600 / 14); road.material.map.wrapT = THREE.RepeatWrapping;
+    road.rotation.x = -Math.PI / 2; road.position.y = 0.03; road.receiveShadow = true; root.add(road);
+    for (const z of [TRZ[1], TRZ[2]]) { const d = box(7, 0.09, 3.0, deckM, 0, RAIL_TOP - 0.05, z, false); root.add(d); }
+    const B = { x: X0, root, arms: [], red: [], white: [], uzp: [], bsig: [], id: x.id };
+    for (const s of [-1, 1]) {
+      const zs = s * (zo + 8), xr = -s * 4.3;                  // traffic towards the tracks keeps right: the barrier stands on its right
+      /* crossing light: post, two red lamps and a white one above, facing the oncoming road traffic */
+      const post = box(0.14, 3.2, 0.14, postM, xr - s * 0.6, 1.6, zs - s * 0.4); root.add(post);
+      const head = box(1.1, 0.42, 0.25, blk, xr - s * 0.6, 2.75, zs - s * 0.55); root.add(head);
+      for (const dx of [-0.32, 0.32]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshBasicMaterial({ color: "#331513" })); l.position.set(xr - s * 0.6 + dx, 2.75, zs - s * 0.7); root.add(l); B.red.push(l); }
+      const w = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshBasicMaterial({ color: "#2a2f3a" })); w.position.set(xr - s * 0.6, 3.15, zs - s * 0.7); root.add(w); B.white.push(w);
+      /* barrier: drive box and a 6.5 m striped arm pivoting about the road's axis */
+      root.add(box(0.5, 1.0, 0.5, postM, xr, 0.5, zs));
+      const piv = new THREE.Group(); piv.position.set(xr, 1.0, zs); if (s > 0) piv.rotation.y = Math.PI; root.add(piv);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.11, 0.09), armM); arm.position.x = 3.3; arm.castShadow = true; piv.add(arm); B.arms.push(piv);
+      /* barrier plates (УЗП) across the incoming lane, raised when the crossing is closed */
+      const u = box(3.4, 0.08, 1.4, uzpM, -s * 1.75, 0.03, s * (zo + 5.2)); root.add(u); B.uzp.push(u);
+    }
+    /* the attendant's booth */
+    const bz = -(zo + 15); root.add(box(4, 3, 3, boothM, 11, 1.5, bz)); root.add(box(4.6, 0.25, 3.6, mat("#5a6068"), 11, 3.1, bz));
+    /* barrier signals for the trains 50 m before the crossing on each track, and the "С" sign 1 km before */
+    for (const tr of [1, 2]) {
+      const d = tr === 2 ? 1 : -1, z = (tr === 1 ? -1 : 1) * (outerZ(x.km - d * 0.05, tr === 1 ? -1 : 1) + 2.4), bx = -d * 50;
+      root.add(box(0.12, 4.6, 0.12, postM, bx, 2.3, z)); root.add(box(0.36, 0.7, 0.5, blk, bx - d * 0.05, 4.4, z));
+      const l = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), new THREE.MeshBasicMaterial({ color: "#1a2333" })); l.position.set(bx - d * 0.3, 4.4, z); root.add(l); B.bsig.push(l);
+      const sx = -d * 1000; root.add(box(0.08, 2.2, 0.08, postM, sx, 1.1, z + (tr === 1 ? -1 : 1) * 1.2));
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.7), sM); p.position.set(sx - d * 0.05, 2.4, z + (tr === 1 ? -1 : 1) * 1.2); p.rotation.y = d > 0 ? -Math.PI / 2 : Math.PI / 2; root.add(p);
+    }
+    root.traverse(o => { if (o.isMesh) { o.castShadow = o.castShadow || false; o.receiveShadow = true; o.userData.xg = x.id; } });
+    XB.push(B);
+  }
+  /* cars: one instanced mesh each for bodies, glass and wheels */
+  const s = new THREE.Shape(); s.moveTo(-2.2, 0.25); s.lineTo(2.2, 0.25); s.quadraticCurveTo(2.35, 0.3, 2.3, 0.75); s.lineTo(1.25, 0.85); s.lineTo(0.55, 1.42); s.lineTo(-1.2, 1.44); s.lineTo(-2.15, 0.95); s.lineTo(-2.3, 0.4); s.closePath();
+  const cg = new THREE.ExtrudeGeometry(s, { depth: 1.7, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelSegments: 3 }); cg.translate(0, 0, -0.85); cg.rotateY(Math.PI / 2);
+  carBody = new THREE.InstancedMesh(cg, mat("#ffffff", { roughness: 0.25, metalness: 0.6 }), 160); carBody.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(480), 3);
+  const gg = new THREE.BoxGeometry(1.72, 0.5, 1.6); gg.translate(0, 1.12, 0.05); carGlass = new THREE.InstancedMesh(gg, mat("#1a232c", { roughness: 0.1, metalness: 0.8 }), 160);
+  const wg = new THREE.CylinderGeometry(0.32, 0.32, 0.22, 14); wg.rotateZ(Math.PI / 2); carWheel = new THREE.InstancedMesh(wg, mat("#1d1d1d", { roughness: 0.8 }), 640);
+  const pg = new THREE.CylinderGeometry(0.08, 0.1, 6, 8); pg.translate(0, 3, 0); camPole = new THREE.InstancedMesh(pg, M.steel, 60);
+  const hg = new THREE.BoxGeometry(0.22, 0.22, 0.5); hg.translate(0, 6.1, 0.3); camHead = new THREE.InstancedMesh(hg, mat("#e9ecef", { roughness: 0.4 }), 60);
+  for (const m of [carBody, carGlass, carWheel, camPole, camHead]) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); }
+}
+const CARC = ["#f2f2ef", "#f2f2ef", "#c9ccd0", "#8e949a", "#1c1f24", "#2d3f5c", "#7a1f22", "#f2f2ef"].map(c => new THREE.Color(c));
+function placeCrossings(fk, now) {
+  const S = SIM.S, blink = Math.floor(now / 500) % 2;
+  let nc = 0, nw = 0;
+  const car = (x, z, dirZ, col) => {
+    if (nc >= 160) return;
+    Q.setFromAxisAngle(YAX, dirZ > 0 ? 0 : Math.PI); V3.set(x, 0, z); M4.compose(V3, Q, SC);
+    carBody.setMatrixAt(nc, M4); carGlass.setMatrixAt(nc, M4); carBody.setColorAt(nc, col);
+    for (const [wx, wz] of [[-0.8, 1.45], [0.8, 1.45], [-0.8, -1.4], [0.8, -1.4]]) { V3.set(x + wx * (dirZ > 0 ? 1 : -1), 0.32, z + wz * dirZ); M4.compose(V3, Q, SC); carWheel.setMatrixAt(nw++, M4); }
+    nc++;
+  };
+  for (const B of XB) {
+    const x = SIM.XG[B.id], vis = Math.abs(x.km - fk) < 4;
+    B.root.visible = vis; if (!vis) continue;
+    const st = SIM.xState(x), dt = x.t0 == null ? 0 : S.clock - x.t0, on = st !== "open";
+    const down = st === "closed" ? 1 : st === "lower" ? Math.min(1, (dt - SIM.XWARN_S) / (SIM.XLOWER_S - SIM.XWARN_S)) : 0;
+    for (const a of B.arms) a.rotation.z = (1 - down) * Math.PI / 2 * (a.rotation.y ? -1 : 1);
+    B.red.forEach((l, i) => l.material.color.set(on && (i % 2 ? !blink : blink) ? "#ff3b30" : "#331513"));
+    B.white.forEach(l => l.material.color.set(!on && blink ? "#f4f4ff" : "#2a2f3a"));
+    const up = st === "closed" && dt > SIM.XLOWER_S + 2; B.uzp.forEach(u => { u.position.y = up ? 0.28 : 0.03; u.rotation.x = up ? (u.position.z < 0 ? 0.6 : -0.6) : 0; });
+    B.bsig.forEach(l => l.material.color.set(S.xObst.has(x.id) ? "#ff3b30" : "#1a2333"));
+    /* cars: the queue at each stop line, the ones crossing, and a car stalled on a track */
+    const zo = Math.max(outerZ(x.km, -1), outerZ(x.km, 1)), stop = zo + 10;
+    for (let n = 0; n < Math.min(6, x.q[0]); n++) car(B.x - 1.75, -(stop + 3 + n * 6.5), 1, CARC[(n + x.id) % 8]);
+    for (let n = 0; n < Math.min(6, x.q[1]); n++) car(B.x + 1.75, stop + 3 + n * 6.5, -1, CARC[(n + x.id + 3) % 8]);
+    for (const c of x.cars) {
+      const p = Math.min(1, (S.rt - c.t0) / SIM.CAR_T), d = c.side === 0 ? 1 : -1;
+      const z = c.stuck ? TRZ[c.side === 0 ? 1 : 2] : d * (-stop + p * (2 * stop + 6));
+      car(B.x + (c.side === 0 ? -1.75 : 1.75), z, d, c.stuck ? CARC[6] : CARC[(Math.round(c.t0) + x.id) % 8]);
+    }
+  }
+  carBody.count = carGlass.count = nc; carWheel.count = nw;
+  /* CCTV cameras on poles, near the focus */
+  let np = 0; const T = SIM.T;
+  for (const c of T.cam) {
+    if (Math.abs(c.km - fk) > 3 || np >= 60) continue;
+    const z = c.top ? -(outerZ(c.km, -1) + 6) : outerZ(c.km, 1) + 6, aim = c.aim >= c.km ? 1 : -1;
+    Q.setFromAxisAngle(YAX, aim > 0 ? Math.PI / 2 : -Math.PI / 2); V3.set(c.km * KM, 0, z); M4.compose(V3, Q, SC); camPole.setMatrixAt(np, M4); camHead.setMatrixAt(np, M4); np++;
+  }
+  camPole.count = camHead.count = np;
+  for (const m of [carBody, carGlass, carWheel, camPole, camHead]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+}
+
 /* ---------- light: sun and sky follow the model's clock (Tashkent, December: sunrise about 7:50, sunset about 17:00) ---------- */
 const C = (h) => new THREE.Color(h);
 const SKY = { dayTop: C("#4d7fb8"), dayHor: C("#c9d8e4"), duskTop: C("#2b3d66"), duskHor: C("#e7a56f"), nightTop: C("#050a16"), nightHor: C("#121c30") };
@@ -638,7 +747,7 @@ function loop(now) {
   controls.target.copy(tgt); lastFocus = fk;
   controls.update();
   const fx = fk * KM;
-  placeTrains(fk); placeStage2(fk, now); sweepTags(); placeMasts(fx); placeLandscape(fx); placeSleepers(fx); placeKmLabels(fx); light(fx);
+  placeTrains(fk); placeStage2(fk, now); placeCrossings(fk, now); sweepTags(); placeMasts(fx); placeLandscape(fx); placeSleepers(fx); placeKmLabels(fx); light(fx);
   ground.position.x = Math.round(fx / 8) * 8; skyMesh.position.copy(camera.position); hills.position.set(camera.position.x, 0, camera.position.z); hills.material.color.copy(HOR).lerp(TOP, 0.35).multiplyScalar(0.92);
   for (const s of stLabels) s.visible = Math.abs(s.position.x - fx) < 6000;
   hud.textContent = t_("v3.where", { km: fk.toFixed(2) });
@@ -668,6 +777,7 @@ function hit(e) {
     const h = RAY.intersectObject(m, false)[0];
     if (h && (!o || h.distance < o.d)) o = { d: h.distance, id: pre + list[h.instanceId] };
   }
+  if (!o) { const vis = XB.filter(B => B.root.visible).map(B => B.root); const h = RAY.intersectObjects(vis, true)[0]; if (h) { let r = h.object; while (r && r.userData.xg == null) r = r.parent; if (r) return { obj: "xg:" + r.userData.xg }; } }
   return o ? { obj: o.id } : null;
 }
 
@@ -694,7 +804,7 @@ function build() {
     sh.fragmentShader = "uniform sampler2D macroMap;\n" + sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n vec3 mc = texture2D( macroMap, vMapUv * 0.0187 ).rgb; float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lum), 0.4) * mc * 2.15;");
   };
   ground = new THREE.Mesh(new THREE.PlaneGeometry(24000, 3200, 240, 32), soil); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; scene.add(ground);
-  scene.add(buildLine()); buildSleepers(); buildMasts(); buildLandscape(); buildKmPosts(); buildTrains(); buildStage2();
+  scene.add(buildLine()); buildSleepers(); buildMasts(); buildLandscape(); buildKmPosts(); buildTrains(); buildStage2(); buildCrossings();
   controls = new OrbitControls(camera, renderer.domElement);
   Object.assign(controls, { enableDamping: true, dampingFactor: 0.12, screenSpacePanning: false, minDistance: 6, maxDistance: 2500, maxPolarAngle: Math.PI * 0.495 });
   const fx = focusKm() * KM; controls.target.set(fx, 2, 0); camera.position.set(fx - 60, 14, 38);
