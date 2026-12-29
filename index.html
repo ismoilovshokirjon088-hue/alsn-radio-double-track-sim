@@ -106,6 +106,18 @@ ol.prs{list-style:none;margin:0;padding:0;max-height:200px;overflow:auto;font-si
 ol.prs li.dsp b{color:#1d6fe0}.arm.night ol.prs li.dsp b,.cabprs ol.prs li.dsp b{color:#49d6ff}ol.prs li.drv b{color:#a86b00}.cabprs ol.prs li.drv b{color:#ffd60a}ol.prs li.sys b{color:#c8100c}
 ol.prs .ch{font-size:11.5px;color:var(--amute,#93a0b8);border:1px solid currentColor;border-radius:3px;padding:0 4px;margin-inline-start:4px;white-space:nowrap}
 .cabprs{border-top:1px solid #1b2433;margin-top:8px;padding-top:6px;color:var(--ink)}.cabprs .prsh{color:#49d6ff}
+.scr-lat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;border-top:1px solid #1b2433;margin-top:8px;padding-top:8px;font-size:13px;color:var(--mute)}
+.scr-lat h4{margin:0 0 6px;font:600 13.5px "IBM Plex Sans Condensed",sans-serif;color:#49d6ff}
+.lrow,.hrow{display:grid;grid-template-columns:120px minmax(0,1fr) 92px;gap:8px;align-items:center;margin:4px 0}.hrow{grid-template-columns:120px minmax(0,1fr)}
+.lrow .lv{text-align:end;font-variant-numeric:tabular-nums;color:var(--ink)}
+.trk{position:relative;height:12px;background:#111b2b;border-radius:3px}.trk i{position:absolute;inset:0 auto 0 0;background:#49d6ff;border-radius:3px}
+.trk .tc{position:absolute;top:-3px;bottom:-3px;width:2px;background:#ffd60a}.trk .tc.k7{background:#ff9f0a}
+.hrow svg{width:100%;height:12px;display:block;border-radius:2px}
+.scr-lat .lt{margin:0 0 6px;font-size:12px;line-height:1.4}
+@media(max-width:760px){.scr-lat{grid-template-columns:minmax(0,1fr)}.lrow{grid-template-columns:90px minmax(0,1fr) 70px}.hrow{grid-template-columns:90px minmax(0,1fr)}}
+.ddg{display:flex;gap:8px;align-items:center}
+.drill{margin:8px 0;padding-inline-start:22px}.drill li{margin:0 0 12px}.drill li b{display:block;color:var(--ink)}.drill li p{margin:2px 0}.drill .st{float:inline-end;font-size:12.5px;margin-inline-start:8px}.drill .mute{color:var(--mute)}
+#drillN{margin-inline-start:4px;font-variant-numeric:tabular-nums}
 .klab{align-self:center;font-size:13.5px;color:var(--mute);margin-inline-end:6px}
 dialog.wide{width:min(1440px,98vw)}
 dialog.full{width:100vw;height:100vh;max-width:none;max-height:none;margin:0;border:0;border-radius:0}
@@ -237,6 +249,7 @@ ol.prs li.spk b::after{content:"";display:inline-block;width:7px;height:7px;marg
   <label class="adv"><span data-i18n="ctl.isd">Шаг БС, км</span> <span class="pair"><input type="range" id="isd" min="2" max="20" step="0.5" value="7"><input type="number" id="isdN" min="1" max="30" step="0.5" class="num" data-i18n-attr="aria-label:ctl.isd"></span></label>
   <label class="adv"><span data-i18n="ctl.radius">Радиус БС, км</span> <span class="pair"><input type="range" id="r" min="1" max="20" step="0.5" value="5"><input type="number" id="rN" min="0.5" max="30" step="0.5" class="num" data-i18n-attr="aria-label:ctl.radius"></span></label>
   <button class="b" id="fx" data-i18n-attr="title:fx.title"><span aria-hidden="true">ƒ(x)</span> <span data-i18n="fx.btn">Формулы</span></button>
+  <button class="b" id="drillB"><span data-i18n="drill.btn">Упражнения</span> <span id="drillN" class="cnt"></span></button>
   <label class="adv"><span data-i18n="ctl.accel">Ускорение времени</span> <output id="kO"></output><input type="range" id="k" min="1" max="300" step="1" value="20" data-i18n-attr="aria-label:ctl.accel"></label>
   <div class="seg" role="group" data-i18n-attr="aria-label:ctl.accel" id="kSeg"><button data-k="1">×1</button><button data-k="20">×20</button><button data-k="60">×60</button><button data-k="300">×300</button></div>
 </div>
@@ -283,7 +296,8 @@ ol.prs li.spk b::after{content:"";display:inline-block;width:7px;height:7px;marg
   </section>
   <section class="pane fold" data-fold="log">
     <div class="phead"><h2><button class="foldb" aria-expanded="true" aria-controls="fbLog"><i class="car" aria-hidden="true">▾</i><span data-i18n="h.log">Журнал RBC</span><span class="cnt" id="logCnt"></span></button></h2>
-      <div class="dd"><button class="b sm" aria-haspopup="menu" aria-expanded="false" id="logFltB"></button><div class="menu end" role="menu" hidden id="logFltM"></div></div></div>
+      <div class="ddg"><div class="dd"><button class="b sm" aria-haspopup="menu" aria-expanded="false" id="csvB">CSV ▾</button><div class="menu end" role="menu" hidden id="csvM"><button role="menuitem" id="csvLog" data-i18n="csv.log">Журнал (CSV)</button><button role="menuitem" id="csvMis" data-i18n="csv.mis">Несовпадения кодов (CSV)</button></div></div>
+      <div class="dd"><button class="b sm" aria-haspopup="menu" aria-expanded="false" id="logFltB"></button><div class="menu end" role="menu" hidden id="logFltM"></div></div></div></div>
     <div id="fbLog"><ol id="log"></ol></div>
   </section>
 </div>
@@ -511,10 +525,9 @@ function buildTopology(isd) {
 
 /* ---------- state ---------- */
 let S, ROUTE, follow = null, SEL = null, last = 0, UID = 0, PKT = [];
-const MAC = n => "02:4A:" + [n * 7 + 16, n * 13 + 32, n * 29 + 48, n * 3 + 64].map(x => (x % 256).toString(16).padStart(2, "0").toUpperCase()).join(":");
 function fresh(keep) {
   const S0 = { isd: keep ? keep.isd : 7, r: keep ? keep.r : 5, k: keep ? keep.k : 20, dens: keep ? keep.dens : 1, play: true, clock: 6 * 3600,
-    bsOff: new Set(), cutA: new Set(), cutB: new Set(), sen: {}, log: [], msgs: 0, mism: 0, trains: [], broken: 0, quiet: true, next: {}, numc: { 1: 0, 2: 0 }, occPrev: {},
+    bsOff: new Set(), cutA: new Set(), cutB: new Set(), sen: {}, log: [], logAll: [], misAll: [], hSec: -1, msgs: 0, mism: 0, trains: [], broken: 0, quiet: true, next: {}, numc: { 1: 0, 2: 0 }, occPrev: {},
     lim: keep ? keep.lim.slice() : ST.slice(1).map(() => 160), sid: {}, prs: [], closed: new Set(), xMan: new Set(), xObst: new Set(), dmrOff: new Set(), camOff: new Set(), rt: 0, band: keep ? keep.band : "B8" };
   for (const ty in TYPES) for (const tr of [1, 2]) S0.next[ty + tr] = S0.clock + Math.random() * TYPES[ty].hw * 60 * 0.8;
   return S0;
@@ -522,7 +535,7 @@ function fresh(keep) {
 const senState = s => S.sen[s.key] || "ok";
 const hms = s => { s = Math.floor(s) % 86400; return [s / 3600, s / 60 % 60, s % 60].map(v => String(Math.floor(v)).padStart(2, "0")).join(":"); };
 let logDirty = true;
-function log(key, vars) { if (S.quiet) return; S.log.unshift([hms(S.clock), key, vars || {}]); S.log.length = Math.min(S.log.length, 120); logDirty = true; }
+function log(key, vars) { if (S.quiet) return; const e = [hms(S.clock), key, vars || {}]; S.log.unshift(e); S.log.length = Math.min(S.log.length, 120); S.logAll.push(e); if (S.logAll.length > 50000) S.logAll.shift(); logDirty = true; }
 /* filters of the trains table and the RBC log, folded or open panes: kept between visits */
 const FLT = (() => { const d = { tr: "all", ty: "all", log: "all", fold: { tr: true, log: true } }; try { const v = JSON.parse(localStorage.getItem("alsn-flt") || "{}"); return Object.assign(d, v, { fold: Object.assign(d.fold, v.fold || {}) }); } catch (e) { return d; } })();
 const saveFlt = () => { try { localStorage.setItem("alsn-flt", JSON.stringify(FLT)); } catch (e) { /* storage blocked */ } };
@@ -643,7 +656,7 @@ function spawn(type, tr) {
   for (const t of S.trains) if (t.tr === tr) { const a = Math.min(t.s, tailOf(t)), b = Math.max(t.s, tailOf(t)); if (b > lo && a < hi) return false; }
   const n = S.numc[tr]++, no = "UZT " + String((2 * n + (tr === 2 ? 0 : 1)) % 1000).padStart(3, "0");
   const t = { uid: ++UID, no, type, ty, tr, dir: d, s: head, v: 0, served: new Set([from]), from, to,
-    dwell: type === "pass" || type === "sub" ? 30 : 0, bs: null, rail: "З", radio: null, eff: "З", mis: false, blk: null, mac: MAC(UID), allow: 0, tgt: null, done: false, lastStop: from, hold: false, radioFail: false, alsnFail: false, sid: null, sidSt: null, vlim: 0 };
+    dwell: type === "pass" || type === "sub" ? 30 : 0, bs: null, rail: "З", radio: null, eff: "З", mis: false, blk: null, allow: 0, tgt: null, done: false, lastStop: from, hold: false, radioFail: false, alsnFail: false, sid: null, sidSt: null, vlim: 0 };
   S.trains.push(t);
   log("log.dep", { t: t.no, k: type, s: ST[from] });
   return true;
@@ -676,7 +689,7 @@ function moveTrain(t, dt) {
   const ra = rbcOf(t.s); if (t.rbc != null && ra !== t.rbc) { S.rbcHo = (S.rbcHo || 0) + 1; if (t.radio) log("log.rbcHo", { t: t.no, a: rbcName(t.rbc), b: rbcName(ra) }); } t.rbc = ra;
   t.eff = t.rail ? (t.radio && RANK[t.radio] > RANK[t.rail] ? t.radio : t.rail) : (t.radio || "Б");
   const mis = !!t.radio && !!t.rail && t.radio !== t.rail;
-  if (mis && (!t.mis || hb !== t.blk)) { S.mism++; log("log.mism", { t: t.no, a: t.rail, b: t.radio, c: t.eff }); }
+  if (mis && (!t.mis || hb !== t.blk)) { S.mism++; log("log.mism", { t: t.no, a: t.rail, b: t.radio, c: t.eff }); if (!S.quiet) { const sn = T.senBy[t.tr + ":" + hb]; S.misAll.push([hms(S.clock), t.no, trName(t.tr), f1(t.s), hb + 1, sn ? sn.id : "", t.rail, t.radio, t.eff]); if (S.misAll.length > 20000) S.misAll.shift(); } }
   t.mis = mis; t.blk = hb;
   const ns = nextStop(t);
   // siding: a stopping train takes a free siding when it comes to a station with one
@@ -734,6 +747,7 @@ function step(dt) {
     occ();
     sensorEvents();
     xingStep();
+    const sec = Math.floor(S.clock); if (sec !== S.hSec) { S.hSec = sec; for (const t of S.trains) { (t.hist || (t.hist = [])).push([t.rail, t.radio, t.mis ? 1 : 0]); if (t.hist.length > HIST_N) t.hist.shift(); } }
   }
   S.rt += dt; for (const x of XG) roadStep(x);
   let on = 0; for (const s of T.sen) if (senRoute(s)) on++;
@@ -1238,12 +1252,13 @@ const perName = p => t_("s.per", { a: stName(ST[p]), b: stName(ST[p + 1]) });
 const occText = (tr, b) => { const t = occBy(tr, b); return t ? esc(t_("v.occ", { n: t.no })) + " " + trL(t) : C("good", t_("v.free")); };
 
 /* ---------- cab display: ALSN lamps plus the radio channel ---------- */
+const gaugeMax = ty => ty.vmax > 200 ? 400 : ty.vmax >= 150 ? 200 : 140;
 function gaugeSVG(v, allow, vmax) {
   const R0 = 62, cx = 80, cy = 78, A0 = Math.PI * 0.85, A1 = Math.PI * 2.15, ang = x => A0 + (A1 - A0) * Math.max(0, Math.min(1, x / vmax));
   const pt = (a, r) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
   const arc = (a0, a1, r) => { const [x0, y0] = pt(a0, r), [x1, y1] = pt(a1, r); return `M${x0.toFixed(1)},${y0.toFixed(1)} A${r},${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1.toFixed(1)},${y1.toFixed(1)}`; };
   let ticks = "";
-  for (let s = 0; s <= vmax; s += vmax >= 150 ? 40 : 20) { const [x0, y0] = pt(ang(s), R0 - 2), [x1, y1] = pt(ang(s), R0 - 9), [tx, ty] = pt(ang(s), R0 - 19); ticks += `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" stroke="#93a0b8" stroke-width="1.5"/><text x="${tx.toFixed(1)}" y="${(ty + 3).toFixed(1)}" text-anchor="middle" font-size="9" fill="#93a0b8">${s}</text>`; }
+  for (let s = 0; s <= vmax; s += vmax > 200 ? 80 : vmax >= 150 ? 40 : 20) { const [x0, y0] = pt(ang(s), R0 - 2), [x1, y1] = pt(ang(s), R0 - 9), [tx, ty] = pt(ang(s), R0 - 19); ticks += `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" stroke="#93a0b8" stroke-width="1.5"/><text x="${tx.toFixed(1)}" y="${(ty + 3).toFixed(1)}" text-anchor="middle" font-size="9" fill="#93a0b8">${s}</text>`; }
   const [px, py] = pt(ang(allow), R0 + 4), [nx, ny] = pt(ang(v), R0 - 6);
   return `<svg id="gauge" viewBox="0 0 160 120" width="160" height="120" aria-hidden="true"><path d="${arc(A0, A1, R0)}" stroke="#24324d" stroke-width="8" fill="none"/><path d="${arc(A0, Math.max(A0 + 0.01, ang(v)), R0)}" stroke="#49d6ff" stroke-width="8" fill="none"/>${ticks}` +
     `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4.5" fill="#ffd60a"/><line x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="#e6ebf5" stroke-width="2"/><text x="${cx}" y="${cy + 30}" text-anchor="middle" font-size="26" font-weight="600" fill="#e6ebf5">${Math.round(v)}</text><text x="${cx}" y="${cy + 42}" text-anchor="middle" font-size="9" fill="#93a0b8">${esc(t_("th.kmh"))}</text></svg>`;
@@ -1253,7 +1268,7 @@ function renderCab() {
   const t = SEL && SEL.startsWith("tr:") ? S.trains.find(x => x.uid === +SEL.slice(3)) : null;
   if (!t) { if (cabSig !== "none") { $("cabNo").textContent = "—"; $("cabBody").innerHTML = `<p class="note">${esc(t_("s.cabHint"))}</p>`; cabSig = "none"; } return; }
   $("cabNo").textContent = "№ " + t.no + " · " + t_("t." + t.type);
-  const v = t.v * 3.6, allow = Math.min(t.ty.vmax, t.allow * 3.6);
+  const v = t.v * 3.6, allow = Math.min(t.vlim || t.ty.vmax, t.allow * 3.6);
   const lamps = [["З", "#30d158"], ["Ж", "#ffd60a"], ["КЖ", "linear-gradient(#ff453a 50%,#ffd60a 50%)"], ["К", "#ff453a"], ["Б", "#f2f5fa"]];
   const lit = t.v < 0.1 && t.eff === "КЖ" ? "К" : t.eff;
   let tgt = t_("s.free");
@@ -1261,12 +1276,102 @@ function renderCab() {
   else if (t.tgt && isFinite(t.tgt[0])) tgt = t.tgt[1] === 0 ? t_("s.stopIn", { m: Math.max(0, Math.round(t.tgt[0])) }) : t_("s.speedTo", { v: Math.round(t.tgt[1] * 3.6), m: Math.max(0, Math.round(t.tgt[0])) });
   const cmp = !t.radio ? C("warn", t_("v.radioMissing")) : !t.rail ? C("warn", t_("v.railLost", { c: disp(t.eff) })) : t.radio === t.rail ? C("good", t_("v.match")) : C("bad", t_("v.mism", { c: disp(t.eff) }));
   const lv = t.bs !== null ? esc(disp(T.bs[t.bs].id) + " · " + (() => { const d = bsDist(T.bs[t.bs], t); return t_("v.dbm", { d: Math.round(rxDbm(d)), km: f1(d) }); })()) : C("bad", t_("v.none"));
-  const lampName = c => c === "Б" ? (I18N.lang === "ru" ? "Б" : "W") : c === "К" ? redName() : disp(c);
-  $("cabBody").innerHTML = `<div class="mid">${gaugeSVG(v, allow, t.ty.vmax >= 150 ? 200 : 140)}<div class="lamps">${lamps.map(([c, col]) => `<span class="${c === lit ? "on" : ""}"><i style="${c === lit ? "background:" + col + ";box-shadow:0 0 10px " + (col.startsWith("#") ? col : "#ff453a") : ""}"></i>${esc(lampName(c))}</span>`).join("")}</div></div>` +
+  const lampName = c => c === "К" ? redName() : disp(c);
+  $("cabBody").innerHTML = `<div class="mid">${gaugeSVG(v, allow, gaugeMax(t.ty))}<div class="lamps">${lamps.map(([c, col]) => `<span class="${c === lit ? "on" : ""}"><i style="${c === lit ? "background:" + col + ";box-shadow:0 0 10px " + (col.startsWith("#") ? col : "#ff453a") : ""}"></i>${esc(lampName(c))}</span>`).join("")}</div></div>` +
     `<dl><dt>${esc(t_("s.permit"))}</dt><dd>${esc(t_("v.kmh", { v: Math.round(allow) }))}</dd><dt>${esc(t_("s.target"))}</dt><dd>${esc(tgt)}</dd>` +
-    `<dt>${esc(t_("r.rail"))}</dt><dd>${lampH(t.rail)}</dd><dt>${esc(t_("r.radio"))}</dt><dd>${t.radio ? lampH(t.radio) : C("warn", t_("v.noData"))}</dd>` +
-    `<dt>${esc(t_("r.cmp"))}</dt><dd>${cmp}</dd><dt>${esc(t_("r.serving"))}</dt><dd>${lv}</dd><dt>${esc(t_("r.freq"))}</dt><dd>${freqText(t).map(esc).join("<br>")}</dd></dl>`;
+    `<dt>${esc(t_("r.rail"))}</dt><dd>${lampH(t.rail)}</dd><dt>${esc(t_("r.d2"))}</dt><dd>${d2Text(t)}</dd><dt>${esc(t_("r.radio"))}</dt><dd>${t.radio ? lampH(t.radio) : C("warn", t_("v.noData"))}</dd>` +
+    `<dt>${esc(t_("r.cmp"))}</dt><dd>${cmp}</dd><dt>${esc(t_("r.k2lat"))}</dt><dd>${k2Short(t)}</dd><dt>${esc(t_("r.serving"))}</dt><dd>${lv}</dd><dt>${esc(t_("r.freq"))}</dt><dd>${freqText(t).map(esc).join("<br>")}</dd></dl>`;
   cabSig = "t";
+}
+
+
+/* ---------- channel delay: the radio code K2 must reach the cab within one ALSN code cycle T_c ----------
+   K1 (rails): the cab decoder needs one full code cycle, T_c = 1.6 s (KPTSh-5) or 1.86 s (KPTSh-7).
+   K2 (radio): fibre from the sensor to the RBC and from the RBC to the serving base station (τ = n·L/c, n = 1.468,
+   cable 5 % longer than the line), plus the radio leg at the bound its source gives: LTE-R 155 ms (99th percentile of the
+   published LTE-R train-control model, Network 2026, 6, 119), GSM-R 500 ms at 99 % (UNISIG SUBSET-093), FRMCS 100 ms
+   at 99.9999 % (3GPP TS 22.289). DMR-only mode has no data channel for the code. Sensor, server and decoder times are
+   not included: no source gives them. */
+const TC5 = 1600, TC7 = 1860, HIST_N = 180;
+const AIR = { "LTE-R": [155, "lat.srcLte"], "GSM-R": [500, "lat.srcGsm"], "FRMCS": [100, "lat.srcFrmcs"] };
+function k2Delay(t) {
+  if (!t || !t.radio || t.bs === null || !AIR[SYS()]) return null;
+  const B = T.bs[t.bs], rk = ST[RBC_AT[B.rbc]].k, sn = T.senBy[t.tr + ":" + blockAt(t.s)];
+  const L = (Math.abs((sn ? sn.km : t.s) - rk) + Math.abs(B.km - rk)) * 1.05, fib = 1.468 * L * 1000 / 3e8 * 1000;
+  const [air, src] = AIR[SYS()];
+  return { fib, air, tot: fib + air, src };
+}
+function k2Short(t) {
+  const k = k2Delay(t); if (!k) return C("warn", t_(SYS() === "DMR" ? "lat.dmr" : "lat.none"));
+  return C(k.tot <= TC5 ? "good" : "bad", t_("lat.short", { ms: Math.round(k.tot) }));
+}
+function d2Text(t) {
+  const up = !t.radioFail && t.bs !== null && nodeOk(t.bs), tail = up ? (t.rail ? " " + esc(t_("v.d2sent")) : " · " + esc(t_("v.d2told"))) : " · " + C("warn", t_("v.d2noRadio"));
+  return (t.rail ? lampH(t.rail) : C("warn", t_("v.d2none"))) + tail;
+}
+const HCOL = c => !c ? "#2a3448" : CODES[c][0];
+function histSVG(t, q, mis) {
+  const h = t.hist || [], n = HIST_N, x0 = n - h.length;
+  let r = "";
+  h.forEach((s, i) => {
+    const x = x0 + i;
+    if (mis) { if (s[2]) r += `<rect x="${x}" y="0" width="1.05" height="10" fill="#ff453a"/>`; return; }
+    const c = s[q];
+    if (c === "КЖ") r += `<rect x="${x}" y="0" width="1.05" height="5" fill="#ff453a"/><rect x="${x}" y="5" width="1.05" height="5" fill="#ffd60a"/>`;
+    else r += `<rect x="${x}" y="0" width="1.05" height="10" fill="${HCOL(c)}"/>`;
+  });
+  return `<svg viewBox="0 0 ${n} 10" preserveAspectRatio="none" aria-hidden="true"><rect width="${n}" height="10" fill="#111b2b"/>${r}</svg>`;
+}
+function latHTML(t) {
+  const k = k2Delay(t), W = 2000, pc = v => Math.min(100, v / W * 100).toFixed(1);
+  const marks = `<b class="tc" style="left:${pc(TC5)}%" title="T_c KPTSh-5"></b><b class="tc k7" style="left:${pc(TC7)}%" title="T_c KPTSh-7"></b>`;
+  const row = (lab, val, w, txt) => `<div class="lrow"><span>${esc(lab)}</span><div class="trk"><i style="width:${w}%"></i>${marks}</div><span class="lv">${val}</span></div>${txt ? `<p class="lt">${txt}</p>` : ""}`;
+  const k1 = row(t_("lat.k1"), t.rail ? esc(TC5 + " / " + TC7 + " ms") : C("warn", t_("v.noData")), t.rail ? pc(TC5) : 0, esc(t_("lat.k1t")));
+  const k2 = k ? row(t_("lat.k2"), C(k.tot <= TC5 ? "good" : "bad", Math.round(k.tot) + " ms"), pc(k.tot),
+    esc(t_("lat.k2t", { f: k.fib.toFixed(2), s: SYS(), a: k.air })) + " · " + C("good", t_("lat.margin", { m: Math.round(TC5 - k.tot) })) + "<br>" + esc(t_(k.src)))
+    : row(t_("lat.k2"), C("warn", t_(SYS() === "DMR" ? "lat.dmr" : "lat.none")), 0, "");
+  const hrow = (lab, q, mis) => `<div class="hrow"><span>${esc(lab)}</span>${histSVG(t, q, mis)}</div>`;
+  return `<div class="scr-lat"><div><h4>${esc(t_("lat.title"))}</h4>${k1}${k2}<p class="lt">${esc(t_("lat.note"))}</p></div>` +
+    `<div><h4>${esc(t_("hist.title", { n: HIST_N }))}</h4>${hrow(t_("hist.rail"), 0)}${hrow(t_("hist.radio"), 1)}${hrow(t_("hist.mis"), 0, true)}<p class="lt">${esc(t_("hist.note"))}</p></div></div>`;
+}
+
+/* ---------- export: the RBC log and the code mismatches as CSV (UTF-8 with BOM, so that Excel reads it) ---------- */
+const logText = (key, vars) => { const v = {}; for (const k in vars) v[k] = typeof vars[k] === "object" ? stName(vars[k]) : k === "k" ? t_("t." + vars[k]) : disp(vars[k]); return t_(key, v); };
+const csvCell = v => { v = String(v == null ? "" : v); return /[",;\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+function saveCSV(name, head, rows) {
+  const txt = "\ufeff" + [head, ...rows].map(r => r.map(csvCell).join(",")).join("\r\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "text/csv;charset=utf-8" }));
+  const d = new Date(), p2 = x => String(x).padStart(2, "0");
+  a.download = name + "-" + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + "-" + p2(d.getHours()) + p2(d.getMinutes()) + ".csv";
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+$("csvLog").addEventListener("click", () => { closeMenus(); saveCSV("rbc-log", [t_("csv.time"), t_("csv.cat"), t_("csv.event")], S.logAll.map(([tm, key, vars]) => [tm, (() => { const c = logCat(key); return c === "sys" ? "" : t_("f.log_" + c); })(), logText(key, vars)])); });
+$("csvMis").addEventListener("click", () => { closeMenus(); saveCSV("code-mismatch", ["time", "train", "track", "km", "block", "sensor", "rail", "radio", "accepted"].map(k => t_("csv." + k)), S.misAll.map(r => [r[0], r[1], r[2], r[3], r[4], r[5] ? disp(r[5]) : "", disp(r[6]), disp(r[7]), disp(r[8])])); });
+
+/* ---------- exercises: each one ticks itself when its state appears in the model ---------- */
+const DRILL = new Set((() => { try { return JSON.parse(localStorage.getItem("alsnDrill") || "[]"); } catch (e) { return []; } })());
+const drillSave = () => { try { localStorage.setItem("alsnDrill", JSON.stringify([...DRILL])); } catch (e) { /* no storage */ } };
+const DRILLS = [
+  () => { const t = DLG && DLG.kind === "cab" ? S.trains.find(x => x.uid === DLG.ref) : null; return !!(t && t.rail && t.radio && t.rail === t.radio); },
+  () => S.trains.some(h => h.hold && S.trains.some(o => o !== h && o.tr === h.tr && (h.s - o.s) * o.dir > 0 && (h.s - o.s) * o.dir < 12 && (o.rail === "Ж" || o.rail === "КЖ"))),
+  () => S.trains.some(t => t.alsnFail && t.radio),
+  () => S.trains.some(t => t.mis) && Object.values(S.sen).includes("false"),
+  () => S.bsOff.size > 0,
+  () => S.cutA.size > 0,
+  () => SYS() === "DMR",
+  () => S.xObst.size > 0
+];
+function drillCheck() {
+  let ch = false;
+  DRILLS.forEach((f, i) => { if (!DRILL.has(i) && f()) { DRILL.add(i); ch = true; } });
+  if (ch) drillSave();
+  $("drillN").textContent = DRILL.size + "/" + DRILLS.length;
+}
+function drillHTML() {
+  const cv = { g: disp("З"), y: disp("Ж"), ry: disp("КЖ") };
+  return `<p class="note">${esc(t_("drill.hint"))}</p><ol class="drill">${DRILLS.map((f, i) => { const ok = DRILL.has(i), n = i + 1;
+    return `<li class="${ok ? "ok" : ""}"><span class="st ${ok ? "good" : "warn"}">${ok ? "✓ " + esc(t_("drill.done")) : esc(t_("drill.wait"))}</span><b>${esc(t_("dr" + n + ".t", cv))}</b><p>${esc(t_("dr" + n + ".do", cv))}</p><p class="mute">${esc(t_("dr" + n + ".see", cv))}</p></li>`; }).join("")}</ol>` +
+    `<div class="acts"><button class="b" data-drill="reset">${esc(t_("drill.reset"))}</button></div>`;
 }
 
 /* ---------- object panel ---------- */
@@ -1288,7 +1393,8 @@ function spec(o) {
       [t_("r.sensor"), senL(sen) + " · " + senStatus(sen)],
       [t_("r.rbc"), L("rbc:" + rbcOf(t.s), rbcName(rbcOf(t.s))) + " · " + esc(stName(ST[RBC_AT[rbcOf(t.s)]]))],
       [t_("r.freq"), freqText(t).map(esc).join("<br>")],
-      [t_("r.mac"), esc(t.mac)]
+      [t_("r.d2"), d2Text(t)],
+      [t_("r.k2lat"), k2Short(t)]
     ], acts: [t.hold ? ["go", t_("a.go"), { main: true }] : ["stop", t_("a.stop"), { main: true }], ["cab", t_("a.cab")],
       [t.radioFail ? "radioFix" : "radioFail", t_("a.radioFail"), { menu: "s.faults", on: t.radioFail }], [t.dmrFail ? "dmrFix" : "dmrFail", t_("a.dmrFail"), { menu: "s.faults", on: !!t.dmrFail }], [t.alsnFail ? "alsnFix" : "alsnFail", t_("a.alsnFail"), { menu: "s.faults", on: t.alsnFail }],
       [follow === t.uid ? "unfollow" : "follow", t_("a.follow"), { sw: true, on: follow === t.uid, neutral: true }]] };
@@ -1421,7 +1527,7 @@ function spec(o) {
     return { title: t_("o.rbcN", { r: rbcName(n) }), sub: t_("v.rbcAt", { s: stName(ST[RBC_AT[n]]), km: ST[RBC_AT[n]].k }), rows: [
       [t_("r.area"), esc(t_("s.window", { a: f1(lo), b: f1(hi) }))],
       [t_("r.nodes"), esc(nodes + " / " + area.length)], [t_("r.senOn"), esc(sens.filter(senRoute).length + " / " + sens.length)],
-      [t_("r.trRadio"), esc(trR + " / " + trs.length)], [t_("r.mism"), S.mism ? C("bad", String(S.mism)) : C("good", "0")],
+      [t_("r.trRadio"), esc(trR + " / " + trs.length)], [t_("r.mism"), (() => { const c = trs.filter(t => t.mis).length; return C(c ? "bad" : "good", t_("v.mismNow", { a: c, b: S.mism })); })()],
       [t_("r.rbcNb"), nb], [t_("r.rbcHo"), esc(String(S.rbcHo || 0))],
       [t_("r.spans"), bsL(T.rbcNodes[n])], [t_("r.cams"), L("nvr:" + n, cams.filter(camRoute).length + " / " + cams.length)]
     ], acts: [] };
@@ -1631,7 +1737,9 @@ function openCab(uid) { select("tr:" + uid); openDlg("cab", uid); }
 function openDsp(i) { select("st:" + i); openDlg("dsp", i); }
 function openObj(o) { select(o); openDlg("obj", o); }
 $("fx").addEventListener("click", () => openDlg("fx", null));
+$("drillB").addEventListener("click", () => openDlg("drill", null));
 $("dlgB").addEventListener("click", e => {
+  if (e.target.closest("[data-drill=reset]")) { DRILL.clear(); drillSave(); DLG.cache.dr = null; renderDlg(); return; }
   if (armClick(e)) return;
   if (DLG && DLG.kind === "obj") {
     const l = e.target.closest("[data-o]"); if (l) { const o = l.dataset.o; if (o.startsWith("tr:")) { openCab(+o.slice(3)); return; } if (spec(o)) { DLG.ref = o; select(o); DLG.built = false; renderDlg(); } return; }
@@ -1670,20 +1778,21 @@ function renderDlg() {
     if (t.dwell > 0) tgt = t_("s.dwell", { s: Math.ceil(t.dwell) });
     else if (t.tgt && isFinite(t.tgt[0])) { const m = Math.max(0, Math.round(t.tgt[0])); tgt = t.tgt[1] === 0 ? t_("s.stopIn", { m }) : t_("s.speedTo", { v: Math.round(t.tgt[1] * 3.6), m }); frac = Math.max(0, Math.min(1, 1 - m / 4000)); }
     const cmp = !t.radio ? C("warn", t_("v.radioMissing")) : !t.rail ? C("warn", t_("v.railLost", { c: disp(t.eff) })) : t.radio === t.rail ? C("good", t_("v.match")) : C("bad", t_("v.mism", { c: disp(t.eff) }));
-    const scale = t.ty.vmax > 200 ? 400 : t.ty.vmax >= 150 ? 200 : 140;
+    const scale = gaugeMax(t.ty);
     $("scr").innerHTML = `<div class="scr-top"><span>${hms(S.clock)}</span><span>№ ${esc(t.no)} · ${esc(t_("t." + t.type))}</span><span>${esc(t_("s.track"))} ${trName(t.tr)} · ${esc(t_("v.km", { km: f1(t.s) }))}</span></div>` +
       `<div class="scr-mid">${gaugeSVG(v, allow, scale)}<div class="lamps big">${lamps.map(([c, col]) => `<span class="${c === lit ? "on" : ""}"><i style="${c === lit ? "background:" + col + ";box-shadow:0 0 14px " + (col.startsWith("#") ? col : "#ff453a") : ""}"></i>${esc(c === "К" ? red : disp(c))}</span>`).join("")}</div>` +
       `<dl><dt>${esc(t_("s.permit"))}</dt><dd>${esc(t_("v.kmh", { v: Math.round(allow) }))}</dd><dt>${esc(t_("r.lim"))}</dt><dd>${limText(t)}</dd>` +
-      `<dt>${esc(t_("r.rail"))}</dt><dd>${t.rail ? lampH(t.rail) : C("warn", t_("v.noData"))}</dd><dt>${esc(t_("r.radio"))}</dt><dd>${t.radio ? lampH(t.radio) : C("warn", t_("v.noData"))}</dd>` +
+      `<dt>${esc(t_("r.rail"))}</dt><dd>${t.rail ? lampH(t.rail) : C("warn", t_("v.noData"))}</dd><dt>${esc(t_("r.d2"))}</dt><dd>${d2Text(t)}</dd><dt>${esc(t_("r.radio"))}</dt><dd>${t.radio ? lampH(t.radio) : C("warn", t_("v.noData"))}</dd>` +
       `<dt>${esc(t_("r.cmp"))}</dt><dd>${cmp}</dd></dl></div>` +
       `<div class="scr-bot"><div>${esc(t_("s.target"))}: <b style="color:#e6ebf5">${esc(tgt)}</b><div class="bar"><i style="width:${Math.round(frac * 100)}%"></i></div></div>` +
       `<div>${bars(t)}${t.bs !== null ? esc(disp(T.bs[t.bs].id)) + " · " + (nodeOk(t.bs) ? C("good", "RBC ✓") : C("warn", t_("ch.noRbc"))) : C("bad", t_("ch.alsn"))}</div>` +
-      `<div>${esc(t_("r.freq"))}: <b style="color:#e6ebf5">${esc(freqText(t).join(" · "))}</b></div><div>${esc(t_(stAt(t.s) != null ? "r.where" : "r.stretch"))}: <b style="color:#e6ebf5">${esc(whereTxt(t.s))}</b></div><div>${esc(t_("r.next"))}: <b style="color:#e6ebf5">${ns ? esc(stName(ST[ns.i]) + " · " + t_("v.dist", { km: f1(Math.max(0, ns.d)) })) : esc(t_("v.noStop"))}</b></div></div>`;
+      `<div>${esc(t_("r.freq"))}: <b style="color:#e6ebf5">${esc(freqText(t).join(" · "))}</b></div><div>${esc(t_(stAt(t.s) != null ? "r.where" : "r.stretch"))}: <b style="color:#e6ebf5">${esc(whereTxt(t.s))}</b></div><div>${esc(t_("r.next"))}: <b style="color:#e6ebf5">${ns ? esc(stName(ST[ns.i]) + " · " + t_("v.dist", { km: f1(Math.max(0, ns.d)) })) : esc(t_("v.noStop"))}</b></div></div>` + latHTML(t);
     { const di = stNear(t), ch = prsChannel(t, di), h = `${esc(t_("prs.toDsp", { s: stName(ST[di]) }))} · ${esc(chName(ch))}`; if ($("cabDsp").innerHTML !== h) $("cabDsp").innerHTML = h;
       const pl = `<h4 class="prsh">${esc(t_("prs.title"))}</h4>` + prsList(S.prs.filter(m => m.uid === t.uid).slice(0, 4)); if (DLG.cache.prs !== pl) { $("cabPrs").innerHTML = pl; DLG.cache.prs = pl; } }
     if (DLG.cabState !== [t.hold, t.radioFail, t.alsnFail].join() && !document.querySelector("#dlgB .menu:not([hidden])")) DLG.built = false;
     return;
   }
+  if (DLG.kind === "drill") { $("dlgT").textContent = t_("drill.title"); const h = drillHTML(); if (DLG.cache.dr !== h) { $("dlgB").innerHTML = h; DLG.cache.dr = h; } return; }
   if (DLG.kind === "fx") { $("dlgT").textContent = t_("fx.title"); const h = fxHTML(); if (DLG.cache.fx !== h) { $("dlgB").innerHTML = h; DLG.cache.fx = h; } return; }
   if (DLG.kind === "obj") {
     const sp = spec(DLG.ref); if (!sp) { closeDlg(); return; }
@@ -1718,9 +1827,10 @@ function fxHTML() {
     const tg = t.tgt && isFinite(t.tgt[0]) ? t.tgt : [1000, 0], vt = tg[1] * 3.6, sd = Math.max(0, tg[0]), va = Math.sqrt(tg[1] * tg[1] + 2 * t.ty.b * sd) * 3.6;
     out.push(card("brake", "v<sub>a</sub> = √( v<sub>t</sub><sup>2</sup> + 2 · b · s )", [[K("b"), n0(t.ty.b, 2) + " m/s²"], [K("s"), n0(sd, 0) + " m"], [K("vt"), n0(vt, 0) + " km/h"]], "v_a = " + n0(Math.min(va, t.vlim || va), 0) + " km/h"));
     const base = Math.min(t.ty.vmax, S.lim[perOf(t.s)]);
-    out.push(card("lim", `v<sub>max</sub> = min( v<sub>design</sub>, v<sub>section</sub>, 160<sub>ALSN only</sub>, 40<sub>${I18N.lang === "ru" ? "Б" : "W"}</sub>, 40<sub>${I18N.lang === "ru" ? "ДСП" : "DSP"}</sub> )`, [[K("vd"), t.ty.vmax + " km/h"], [K("vs"), S.lim[perOf(t.s)] + " km/h"], [K("radio"), t.radio ? t_("v.on") : t_("v.noData")], [K("code"), disp(t.eff)]], "v_max = " + Math.round(t.vlim || base) + " km/h"));
+    out.push(card("lim", `v<sub>max</sub> = min( v<sub>design</sub>, v<sub>section</sub>, 160<sub>ALSN only</sub>, 40<sub>${esc(disp("Б"))}</sub>, 40<sub>${I18N.lang === "ru" ? "ДСП" : "DSP"}</sub> )`, [[K("vd"), t.ty.vmax + " km/h"], [K("vs"), S.lim[perOf(t.s)] + " km/h"], [K("radio"), t.radio ? t_("v.on") : t_("v.noData")], [K("code"), disp(t.eff)]], "v_max = " + Math.round(t.vlim || base) + " km/h"));
     const f = t.bs !== null ? bsFreq(T.bs[t.bs]).dl : sysF(), fd = t.v * f * 1e6 / 3e8;
     out.push(card("dop", "f<sub>D</sub> = v · f / c", [[K("v"), n0(t.v * 3.6, 0) + " km/h"], [K("f"), fmtF(f) + " MHz"]], "f_D = " + n0(fd, 0) + " Hz"));
+    { const k = k2Delay(t); out.push(card("lat", "τ<sub>K2</sub> = τ<sub>OTAL</sub> + τ<sub>radio</sub> ≤ T<sub>c</sub>", [[t_("lat.fibV"), k ? n0(k.fib, 3) + " ms" : "—"], [t_("lat.airV", { s: SYS() }), k ? k.air + " ms" : "—"], ["T_c", "1600 ms (KPTSh-5) / 1860 ms (KPTSh-7)"]], k ? "τ_K2 = " + n0(k.tot, 1) + " ms, " + t_("lat.margin", { m: Math.round(TC5 - k.tot) }) : t_("lat.none"))); }
     out.push(card("alsn", `code(b) = ${disp("КЖ")} if occ(b+1); ${disp("Ж")} if occ(b+2); else ${disp("З")}`, [[K("fc"), ALSN_HZ + " Hz"], [K("blk"), String(blockAt(t.s) + 1)], [K("rail"), t.rail ? disp(t.rail) : "—"]], ""));
   }
   if (B) {
@@ -2211,7 +2321,7 @@ function drawTables() {
   const lost = S.trains.filter(t => t.bs === null).length, on = T.bs.length - S.bsOff.size, nodes = T.bs.filter(B => nodeOk(B.i)).length;
   $("kpi").innerHTML = [[S.trains.length, t_("kpi.trains")], [LEN + " " + t_("s.km"), t_("kpi.len")], [ST.length, t_("kpi.st")], [on + " / " + T.bs.length, t_("kpi.bsOn")],
     [nodes + " / " + T.bs.length, t_("kpi.nodes"), nodes < T.bs.length ? "bad" : "good"], [(S.senOn ?? 0) + " / " + T.sen.length, t_("kpi.sen"), (S.senOn ?? 0) < T.sen.length ? "warn" : "good"],
-    [lost, t_("kpi.lost"), lost ? "bad" : "good"], [S.mism, t_("kpi.mism"), S.mism ? "bad" : "good"], [Math.floor(S.msgs), t_("kpi.msgs")]]
+    [lost, t_("kpi.lost"), lost ? "bad" : "good"], [S.trains.filter(t => t.mis).length, t_("kpi.mismNow", { n: S.mism }), S.trains.some(t => t.mis) ? "bad" : "good"], [Math.floor(S.msgs), t_("kpi.msgs")]]
     .map(([v, l, c]) => `<div><b class="${c || ""}">${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
   const rows = S.trains.filter(t => (FLT.tr === "all" || String(t.tr) === FLT.tr) && (FLT.ty === "all" || t.type === FLT.ty)).sort((x, y) => x.tr - y.tr || x.s - y.s);
   $("repair").disabled = !anyFault();
@@ -2232,7 +2342,7 @@ function fltMenus() {
 }
 function applyFold() {
   document.querySelectorAll(".fold").forEach(p => { const k = p.dataset.fold, shut = !!FLT.fold[k], b = p.querySelector(".foldb"), body = $(b.getAttribute("aria-controls"));
-    p.classList.toggle("shut", shut); b.setAttribute("aria-expanded", String(!shut)); body.hidden = shut; p.querySelector(".dd").hidden = shut; });
+    p.classList.toggle("shut", shut); b.setAttribute("aria-expanded", String(!shut)); body.hidden = shut; p.querySelectorAll(".dd").forEach(d => { d.hidden = shut; }); });
 }
 document.querySelectorAll(".foldb").forEach(b => b.addEventListener("click", () => { const k = b.closest(".fold").dataset.fold; FLT.fold[k] = !FLT.fold[k]; saveFlt(); applyFold(); }));
 document.addEventListener("click", e => {
@@ -2275,10 +2385,10 @@ function start(keep) {
   route();
   const k = S.k; S.k = 1;
   for (let i = 0; i < 4500; i++) step(2);
-  S.k = k; S.quiet = false; S.msgs = 0; S.mism = 0;
+  S.k = k; S.quiet = false; S.msgs = 0; S.mism = 0; S.misAll = []; S.logAll = [];
   occ(); for (const tr of [1, 2]) for (let b = 0; b < NB; b++) S.occPrev[tr + ":" + b] = OCC[tr].has(b) ? 1 : 0;
   syncCtl();
-  log("log.start2", { a: ST[0], b: ST[ST.length - 1], km: LEN, s: ST.length, n: T.bs.length, r: RBC_AT.map((si, n) => rbcName(n) + " " + ST[si].ru).join(", ") });
+  log("log.start2", { a: ST[0], b: ST[ST.length - 1], km: LEN, s: ST.length, n: T.bs.length, r: RBC_AT.map((si, n) => rbcName(n) + " " + stName(ST[si])).join(", ") });
 }
 let fN = 0, pT = 0;
 function frame(now) {
@@ -2288,7 +2398,7 @@ function frame(now) {
   drawDynamic(now);
   $("clock").textContent = hms(S.clock);
   if (fN++ % 12 === 0) { drawTables(); drawOverviewTrains(); renderLog(); }
-  if (now - pT > 250) { pT = now; renderPanel(); renderCab(); drawOverviewBS(); renderDlg(); }
+  if (now - pT > 250) { pT = now; drillCheck(); renderPanel(); renderCab(); drawOverviewBS(); renderDlg(); }
   requestAnimationFrame(frame);
 }
 buildTopology(7);
