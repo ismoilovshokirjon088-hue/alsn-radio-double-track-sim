@@ -207,21 +207,6 @@ function placeSleepers(fx) {
 }
 
 /* station buildings: plastered walls with windows drawn on a canvas */
-function facadeTex(big) {
-  return canvasTex((c, W, H) => {
-    c.fillStyle = big ? "#e3dccd" : "#dcd5c6"; c.fillRect(0, 0, W, H);
-    for (let i = 0; i < 1600; i++) { c.fillStyle = `rgba(0,0,0,${Math.random() * 0.05})`; c.fillRect(Math.random() * W, Math.random() * H, 3, 3); }
-    c.fillStyle = "#b9ae98"; c.fillRect(0, H - 28, W, 28);
-    const rows = big ? 2 : 1, cols = big ? 14 : 6, ww = W / cols;
-    for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) {
-      const x = k * ww + ww * 0.22, y = (r + 0.25) * (H - 28) / rows, w = ww * 0.56, h = (H - 28) / rows * 0.55;
-      c.fillStyle = "#cfc6b2"; c.fillRect(x - 5, y - 5, w + 10, h + 10);
-      const gr = c.createLinearGradient(x, y, x + w, y + h); gr.addColorStop(0, "#26313c"); gr.addColorStop(0.6, "#3f5163"); gr.addColorStop(1, "#1b232b");
-      c.fillStyle = gr; c.fillRect(x, y, w, h); c.fillStyle = "#e9e4d8"; c.fillRect(x + w / 2 - 2, y, 4, h); c.fillRect(x, y + h * 0.35, w, 3);
-    }
-  }, 1024, 256);
-}
-/* layout of the permanent way in line coordinates (made once): straight tracks, turnouts, stations */
 const LAY = { tracks: [], diags: [], st: [], bridges: [] };
 function layout() {
   const L = SIM.LEN * KM;
@@ -248,28 +233,96 @@ function formHalf(km, side) {
   return w;
 }
 let wallMats = null;
+/* station walls: light render with cornices; arched windows on the hall and wings of a big station, a door in the
+   middle of a small one; all seen from the tracks */
+function stationTex(kind) {
+  return canvasTex((c, W, H) => {
+    c.fillStyle = kind === "small" ? "#e7e1d3" : "#ece6d8"; c.fillRect(0, 0, W, H);
+    for (let i = 0; i < 2600; i++) { c.fillStyle = `rgba(90,80,60,${Math.random() * 0.05})`; c.fillRect(Math.random() * W, Math.random() * H, 2 + Math.random() * 4, 2 + Math.random() * 4); }
+    c.fillStyle = "#c9bea6"; c.fillRect(0, H - H * 0.09, W, H * 0.09); c.fillStyle = "#d6ccb6"; c.fillRect(0, 0, W, H * 0.06); c.fillRect(0, H * 0.06, W, 4);
+    const win = (x, y, w, h, arch) => {
+      c.fillStyle = "#cdbf9f"; c.beginPath(); if (arch) { c.moveTo(x - 6, y + h + 6); c.lineTo(x - 6, y + w / 2); c.arc(x + w / 2, y + w / 2, w / 2 + 6, Math.PI, 0); c.lineTo(x + w + 6, y + h + 6); } else c.rect(x - 6, y - 6, w + 12, h + 12); c.fill();
+      const g = c.createLinearGradient(x, y, x + w, y + h); g.addColorStop(0, "#2b3946"); g.addColorStop(0.55, "#4d6275"); g.addColorStop(1, "#1d2731"); c.fillStyle = g;
+      c.beginPath(); if (arch) { c.moveTo(x, y + h); c.lineTo(x, y + w / 2); c.arc(x + w / 2, y + w / 2, w / 2, Math.PI, 0); c.lineTo(x + w, y + h); } else c.rect(x, y, w, h); c.fill();
+      c.fillStyle = "#efe9dc"; c.fillRect(x + w / 2 - 2, y + (arch ? 0 : 0), 4, h); c.fillRect(x, y + h * 0.62, w, 3);
+    };
+    if (kind === "hall") {          // a tall arched window over the doors, pilasters beside it
+      const aw = W * 0.34, ax = W / 2 - aw / 2; win(ax, H * 0.14, aw, H * 0.58, true);
+      c.fillStyle = "#3a2c22"; for (let k = 0; k < 3; k++) c.fillRect(ax + aw * (0.08 + k * 0.31), H * 0.74, aw * 0.22, H * 0.17);
+      c.fillStyle = "#e0d7c4"; for (const x of [ax - 60, ax + aw + 30]) c.fillRect(x, H * 0.08, 30, H * 0.83);
+      for (const x of [W * 0.06, W * 0.17, W * 0.74, W * 0.85]) { win(x, H * 0.2, W * 0.075, H * 0.22, true); win(x, H * 0.55, W * 0.075, H * 0.22, false); }
+    } else if (kind === "wing") {
+      for (let k = 0; k < 6; k++) { const x = W * (0.04 + k * 0.163); win(x, H * 0.16, W * 0.09, H * 0.26, true); win(x, H * 0.55, W * 0.09, H * 0.26, false); }
+    } else {
+      for (let k = 0; k < 6; k++) { if (k === 2 || k === 3) continue; win(W * (0.05 + k * 0.16), H * 0.3, W * 0.1, H * 0.38, false); }
+      c.fillStyle = "#cdbf9f"; c.fillRect(W * 0.38, H * 0.22, W * 0.24, H * 0.7); c.fillStyle = "#3a2c22"; c.fillRect(W * 0.41, H * 0.42, W * 0.18, H * 0.49);
+      c.fillStyle = "#9aa8b5"; c.fillRect(W * 0.41, H * 0.28, W * 0.18, H * 0.1);
+    }
+  }, 1024, 256);
+}
+/* a station's name board: white capitals on blue, in Uzbek (Latin), as on the line's stations */
+const NAMET = new Map();
+function nameMat(st) {
+  const key = st.uz; if (NAMET.has(key)) return NAMET.get(key);
+  const txt = st.uz.toLocaleUpperCase("uz");
+  const t = canvasTex((c, W, H) => {
+    c.fillStyle = "#1f4a8c"; c.fillRect(0, 0, W, H); c.strokeStyle = "#f4f6f8"; c.lineWidth = 8; c.strokeRect(10, 10, W - 20, H - 20);
+    let fs = 96; c.font = `700 ${fs}px "IBM Plex Sans Condensed", "Arial Narrow", Arial, sans-serif`; while (c.measureText(txt).width > W - 80 && fs > 30) { fs -= 4; c.font = `700 ${fs}px "IBM Plex Sans Condensed", "Arial Narrow", Arial, sans-serif`; }
+    c.fillStyle = "#f4f6f8"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(txt, W / 2, H / 2 + 4);
+  }, 1024, 160);
+  const m = [mat("#1f4a8c", { roughness: 0.6 }), mat("#1f4a8c", { roughness: 0.6 }), mat("#1f4a8c", { roughness: 0.6 }), mat("#1f4a8c", { roughness: 0.6 }), mat("#ffffff", { map: t, roughness: 0.5, emissive: new THREE.Color("#ffffff"), emissiveMap: t, emissiveIntensity: 0.08 }), mat("#ffffff", { map: t, roughness: 0.5 })];
+  NAMET.set(key, m); return m;
+}
+function board(grp, st, x, z, w, y, face) {        // a board on two posts; face +1 reads from +z
+  const b = new THREE.Mesh(new THREE.BoxGeometry(w, w * 0.156, 0.1), face >= 0 ? nameMat(st) : nameMat(st).slice(0, 4).concat([nameMat(st)[5], nameMat(st)[4]]));
+  b.position.set(x, y, z); b.castShadow = true; grp.add(b);
+  if (face !== 0) for (const dx of [-w * 0.38, w * 0.38]) grp.add(box(0.1, y - 1.1 + 0.1, 0.1, M.steel, x + dx, (y + 1.1) / 2 - 0.1, z - 0.08 * Math.sign(face)));
+}
+function canopy(grp, x0, len, z, y, w, posts) {        // posts down the platform's middle and a gable roof with white fascias
+  for (let x = x0; x <= x0 + len + 0.1; x += posts) { grp.add(box(0.26, y - 1.1, 0.26, M.canopy, x, 1.1 + (y - 1.1) / 2, z)); grp.add(box(0.2, 0.3, w * 0.86, M.canopy, x, y - 0.1, z)); }
+  for (const s of [-1, 1]) {
+    const r = new THREE.Mesh(new THREE.BoxGeometry(len + 2, 0.12, w / 2 + 0.2, Math.ceil(len / 10), 1, 1), M.roof); r.position.set(x0 + len / 2, y + 0.18, z + s * w / 4); r.rotation.x = s * 0.12; r.castShadow = true; r.receiveShadow = true; grp.add(r);
+    grp.add(box(len + 2.2, 0.32, 0.06, M.fascia, x0 + len / 2, y + 0.08, z + s * (w / 2 + 0.15)));
+  }
+}
 function stationParts(grp, L) {
   const { st, k, h, sid } = L, edgeM = M.edge, roofM = M.roof;
-  if (!wallMats) { const b = facadeTex(true), s = facadeTex(false); wallMats = [mat("#ffffff", { map: b, roughness: 0.9 }), mat("#ffffff", { map: s, roughness: 0.9 }), mat("#e3dccd", { roughness: 0.9 }), mat("#dcd5c6", { roughness: 0.9 })]; }
+  if (!wallMats) {
+    const tx = { hall: stationTex("hall"), wing: stationTex("wing"), small: stationTex("small") }, plain = mat("#e3dccd", { roughness: 0.9 });
+    wallMats = { hall: mat("#ffffff", { map: tx.hall, roughness: 0.9 }), wing: mat("#ffffff", { map: tx.wing, roughness: 0.9 }), small: mat("#ffffff", { map: tx.small, roughness: 0.9 }), plain, trim: mat("#cfc4ad", { roughness: 0.85 }) };
+    M.canopy = mat("#dfe3e8", { metalness: 0.4, roughness: 0.5 }); M.fascia = mat("#f2f3f1", { roughness: 0.6 });
+  }
   const pl = Math.min(2 * h, 400), zOut = s => Math.max(...[2.05, ...sid.map(n => SIDZ[n] * s).filter(v => v > 0)]);
+  const zB = -(zOut(-1) + 4.15 + 2.4 + 6);            // the building's front, beyond the platform on the left
   for (const s of [-1, 1]) {
     const z = s * (zOut(s) + 1.75 + 2.4); grp.add(box(pl, 1.1, 4.8, M.concrete, k, 0.55, z));
     grp.add(box(pl, 0.012, 0.35, edgeM, k, 1.106, z - s * 2.0, false));
-    if (st.big) {
-      const cl = Math.min(pl, 160);
-      for (let x = k - cl / 2; x <= k + cl / 2 + 0.1; x += 12) grp.add(box(0.25, 3.4, 0.25, M.steel, x, 2.8, z + s * 0.8));
-      grp.add(box(cl + 2, 0.18, 4.2, roofM, k, 4.6, z + s * 0.4));
-    }
+    const cl = st.big ? Math.min(pl - 20, 200) : st.op ? 12 : Math.min(pl - 20, 42);
+    canopy(grp, k - cl / 2, cl, z + s * 0.4, st.big ? 4.9 : 4.2, 4.6, st.big ? 12 : 6);
+    /* name boards on the platform: at both ends and, on longer platforms, in the middle; read from the tracks */
+    const xs = st.op ? [k - cl / 2 - 6, k + cl / 2 + 6] : [k - pl / 2 + 14, k + pl / 2 - 14].concat(pl > 160 ? [k - cl / 2 - 8, k + cl / 2 + 8] : []);
+    for (const x of xs) board(grp, st, x, z + s * 1.9, 4.6, 3.0, -s);
+    if (st.op) { grp.add(box(cl - 1, 2.2, 0.08, M.glass || (M.glass = mat("#9fb3c4", { transparent: true, opacity: 0.35, roughness: 0.1, metalness: 0.3 })), k, 2.2, z + s * 2.2, false)); grp.add(box(3.2, 0.45, 0.5, M.dark, k, 1.55, z + s * 1.8)); }
   }
-  if (!st.op) {
-    const bw = st.big ? 64 : 24, bd = st.big ? 16 : 10, bh = st.big ? 10 : 5.5, z = -(zOut(-1) + 4.15 + 2.4 + 6 + bd / 2);
-    const wm = wallMats[st.big ? 0 : 1], side = wallMats[st.big ? 2 : 3];
-    const b = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd, Math.ceil(bw / 10), 1, 1), [side, side, roofM, roofM, wm, wm]); b.position.set(k, bh / 2, z); b.castShadow = b.receiveShadow = true; grp.add(b);
-    grp.add(box(bw + 1.2, 0.5, bd + 1.2, roofM, k, bh + 0.25, z));
-    grp.add(box(bw + 8, 0.06, bd + 10, M.concrete, k, 0.03, z, false));
+  if (st.op) return;
+  const front = (bw, bh, bd, x, z, wm, y0 = 0) => {           // a block whose track side (+z) carries the facade picture
+    const b = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd, Math.ceil(bw / 10), 1, 1), [wallMats.plain, wallMats.plain, roofM, roofM, wm, wallMats.plain]);
+    b.position.set(x, y0 + bh / 2, z - bd / 2); b.castShadow = b.receiveShadow = true; grp.add(b);
+    grp.add(box(bw + 0.6, 0.45, bd + 0.6, wallMats.trim, x, y0 + bh + 0.22, z - bd / 2)); grp.add(box(bw + 0.2, 0.7, 0.3, wallMats.trim, x, y0 + bh + 0.8, z - 0.15));     // cornice and parapet
+  };
+  if (st.big) {
+    front(28, 17, 18, k, zB, wallMats.hall); front(30, 10, 14, k - 29, zB - 1.5, wallMats.wing); front(30, 10, 14, k + 29, zB - 1.5, wallMats.wing);
+    board(grp, st, k, zB + 0.2, 20, 15.2, 0);
+    grp.add(box(7, 3.6, 1.2, wallMats.trim, k, 19.8, zB - 0.6));
+    const clk = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 0.2, 32), [M.dark, mat("#f4f1e8", { roughness: 0.5 }), M.dark]); clk.rotation.x = Math.PI / 2; clk.position.set(k, 19.8, zB + 0.1); grp.add(clk);
+    grp.add(box(30, 0.9, 4, roofM, k, 5.2, zB + 2)); for (const x of [k - 13, k - 4.3, k + 4.3, k + 13]) grp.add(box(0.5, 5, 0.5, wallMats.trim, x, 2.5, zB + 3.7));      // entrance canopy on columns
+  } else {
+    front(24, 6, 10, k, zB, wallMats.small); front(8, 7.2, 11, k, zB + 0.5, wallMats.small);
+    board(grp, st, k, zB + 0.62, 7.4, 6.2, 0);
+    grp.add(box(10, 0.3, 2.6, roofM, k, 3.5, zB + 1.8));
   }
+  grp.add(box(st.big ? 100 : 34, 0.06, st.big ? 30 : 16, M.concrete, k, 0.03, zB - (st.big ? 8 : 4), false));
 }
-/* the earthwork under the tracks: a flat formation, side slopes of 1:1.5 down (or up) to the ground; none on bridges */
 function formation(grp, a, b) {
   const P = [], U = [];
   for (const side of [-1, 1]) {
