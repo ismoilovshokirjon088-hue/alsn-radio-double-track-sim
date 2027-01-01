@@ -578,7 +578,7 @@ async function loadTile(k) {
 let tileBuilt = 0;
 function tilesNear(fw) {       // fw: absolute focus point
   if (!GEO.ok) return;
-  const R = NEAR * KM + 1500, a0 = Math.floor((fw.x - R) / TS), a1 = Math.floor((fw.x + R) / TS), b0 = Math.floor((fw.z - R) / TS), b1 = Math.floor((fw.z + R) / TS);
+  const R = [4000, 6000, NEAR * KM + 1500][QL], a0 = Math.floor((fw.x - R) / TS), a1 = Math.floor((fw.x + R) / TS), b0 = Math.floor((fw.z - R) / TS), b1 = Math.floor((fw.z + R) / TS);
   let built = 0;
   for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) {
     const k = tileKey(a, b); if (!GEO.tiles.has(k)) continue;
@@ -634,7 +634,7 @@ function buildLandscape() {
 const BARE = [new THREE.Color("#6b6156"), new THREE.Color("#5f574c"), new THREE.Color("#746a5c"), new THREE.Color("#57513f")], SHR = [new THREE.Color("#7c7655"), new THREE.Color("#6a6a48"), new THREE.Color("#8a7f5e")];
 function placeTrees(fw) {        // fw: absolute focus; refilled when it moves 120 m or a tile arrives
   const key = Math.round(fw.x / 120) + ":" + Math.round(fw.z / 120) + ":" + ORG.x + ":" + ORG.z; if (treesAt === key) return; treesAt = key;
-  const Rr = 1700, Cc = new THREE.Color(); let np = 0, nr = 0, ns = 0;
+  const Rr = TREE_R, Cc = new THREE.Color(); let np = 0, nr = 0, ns = 0;
   const put = (im, cm, n, x, z, i, sc, pal) => {
     const y = groundA(x, z); Q.setFromAxisAngle(YAX, rnd(i) * 6.28); V3.set(x - ORG.x, y - 0.1, z - ORG.z); SC.set(sc, sc * (0.85 + rnd(i * 9) * 0.3), sc); M4.compose(V3, Q, SC);
     im.setMatrixAt(n, M4); if (cm) { cm.setMatrixAt(n, M4); cm.setColorAt(n, Cc.copy(pal[Math.floor(rnd(i * 13) * pal.length)]).multiplyScalar(0.85 + rnd(i * 17) * 0.3)); } else im.setColorAt(n, pal[Math.floor(rnd(i * 5.5) * pal.length)]);
@@ -642,9 +642,9 @@ function placeTrees(fw) {        // fw: absolute focus; refilled when it moves 1
   for (const [, t] of TILES) {
     if (!t.trees || !t.grp) continue;
     const T = t.trees;
-    for (let i = 0; i < T.pop.length && np < POP_N; i += 2) { const x = T.pop[i], z = T.pop[i + 1]; if (Math.abs(x - fw.x) > Rr || Math.abs(z - fw.z) > Rr) continue; const r = nearRoute(x, z); if (r.d < formHalf(Math.max(0, Math.min(SIM.LEN, r.km)), r.n < 0 ? -1 : 1) + 6) continue; put(trunks, crowns, np++, x, z, x * 0.7 + z, 0.75 + rnd(x + z) * 0.55, BARE); }
-    for (let i = 0; i < T.rnd.length && nr < RND_N; i += 2) { const x = T.rnd[i], z = T.rnd[i + 1]; if (Math.abs(x - fw.x) > Rr || Math.abs(z - fw.z) > Rr) continue; const r = nearRoute(x, z); if (r.d < formHalf(Math.max(0, Math.min(SIM.LEN, r.km)), r.n < 0 ? -1 : 1) + 6) continue; put(rtrunks, rcrowns, nr++, x, z, x * 1.3 + z, 0.7 + rnd(x * 2 + z) * 0.6, BARE); }
-    for (let i = 0; i < T.shr.length && ns < SHR_N; i += 2) { const x = T.shr[i], z = T.shr[i + 1]; if (Math.abs(x - fw.x) > Rr || Math.abs(z - fw.z) > Rr) continue; put(shrubs, null, ns++, x, z, x + z * 1.1, 0.6 + rnd(x - z) * 1.2, SHR); }
+    for (let i = 0; i < T.pop.length && np < POP_N; i += 2) { const x = T.pop[i], z = T.pop[i + 1]; if (Math.abs(x - fw.x) > Rr || Math.abs(z - fw.z) > Rr) continue; const r = nearRoute(x, z); if (r.d < formHalf(Math.max(0, Math.min(SIM.LEN, r.km)), r.n < 0 ? -1 : 1) + 6) continue; if (TREE_F < 1 && rnd(x * 0.37 + z * 1.91) > TREE_F) continue; put(trunks, crowns, np++, x, z, x * 0.7 + z, 0.75 + rnd(x + z) * 0.55, BARE); }
+    for (let i = 0; i < T.rnd.length && nr < RND_N; i += 2) { const x = T.rnd[i], z = T.rnd[i + 1]; if (Math.abs(x - fw.x) > Rr || Math.abs(z - fw.z) > Rr) continue; const r = nearRoute(x, z); if (r.d < formHalf(Math.max(0, Math.min(SIM.LEN, r.km)), r.n < 0 ? -1 : 1) + 6) continue; if (TREE_F < 1 && rnd(x * 0.37 + z * 1.91) > TREE_F) continue; put(rtrunks, rcrowns, nr++, x, z, x * 1.3 + z, 0.7 + rnd(x * 2 + z) * 0.6, BARE); }
+    for (let i = 0; i < T.shr.length && ns < SHR_N; i += 2) { const x = T.shr[i], z = T.shr[i + 1]; if (Math.abs(x - fw.x) > Rr || Math.abs(z - fw.z) > Rr) continue; if (TREE_F < 1 && rnd(x * 0.37 + z * 1.91) > TREE_F) continue; put(shrubs, null, ns++, x, z, x + z * 1.1, 0.6 + rnd(x - z) * 1.2, SHR); }
   }
   SC.set(1, 1, 1);
   trunks.count = crowns.count = np; rtrunks.count = rcrowns.count = nr; shrubs.count = ns;
@@ -1396,16 +1396,36 @@ function placeCodes(fk, now) {
 }
 /* ---------- extras: faults shown where they are, weather, night lighting, sound ---------- */
 const WEA = { kind: "clear", snow: { value: 0 }, wet: 0, codes: true };
+/* picture quality: low / medium / high, or auto (starts by the screen, steps down by itself when frames get slow) */
+const QK = ["auto", "low", "mid", "high"]; let qSet = "auto", QL = 2, qSlow = 0, qLast = 0, qAt = 0, qFrame = 0, TREE_R = 1700, TREE_F = 1;
+try { const s = localStorage.getItem("alsn3dQ"); if (QK.includes(s)) qSet = s; } catch (e) { }
+function qAuto() { const d = window.devicePixelRatio || 1, sc = globalThis.screen, small = !!sc && Math.min(sc.width, sc.height) < 820 && (globalThis.navigator && navigator.maxTouchPoints) > 0; return small || d > 2.2 ? 1 : 2; }
+function applyQ() {
+  renderer.setPixelRatio(Math.min([1, 1.5, 2][QL], window.devicePixelRatio || 1));
+  const n = [1024, 2048, 4096][QL];
+  if (sun.shadow.mapSize.x !== n) { sun.shadow.mapSize.set(n, n); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  renderer.shadowMap.autoUpdate = QL > 0; renderer.shadowMap.needsUpdate = true;
+  TREE_R = [1000, 1400, 1700][QL]; TREE_F = [0.45, 0.75, 1][QL]; treesAt = null;
+  qSlow = 0; qAt = performance.now(); resize();
+}
+function qTick(now) {          // called every frame: average frame time; in auto, one step down after 4 s of slow frames
+  const dt = qLast ? now - qLast : 0; qLast = now;
+  if (dt > 0 && dt < 400) qSlow = qSlow ? qSlow * 0.95 + dt * 0.05 : dt;
+  if (QL === 0 && ++qFrame % 3 === 0) renderer.shadowMap.needsUpdate = true;
+  if (qSet === "auto" && QL > 0 && qSlow > 40 && now - qAt > 4000) { QL--; console.warn("3D: slow frames, quality lowered to", QK[QL + 1]); applyQ(); labelEnvBar(); }
+}
 const ENV = ["clear", "fog", "snow", "rain"], ENVK = { clear: "v3.wClear", fog: "v3.wFog", snow: "v3.wSnow", rain: "v3.wRain" };
 let envBar = null, NIGHT = 0, beacons, faultList = [], precip = null, halo = null, lampPoles, lampHeads, headSpot, pLights = [], snd = null;
 function buildExtras() {
   /* the second bar: weather, sound, map */
   envBar = document.createElement("div"); envBar.className = "cam3d env3d";
   for (const k of ENV) { const b = document.createElement("button"); b.type = "button"; b.dataset.env = k; envBar.appendChild(b); }
-  for (const k of ["codes", "snd"]) { const b = document.createElement("button"); b.type = "button"; b.dataset.tog = k; envBar.appendChild(b); }
+  for (const k of ["codes", "snd", "q"]) { const b = document.createElement("button"); b.type = "button"; b.dataset.tog = k; envBar.appendChild(b); }
   envBar.addEventListener("click", e => {
     const b = e.target.closest("[data-env],[data-tog]"); if (!b) return;
-    if (b.dataset.env) WEA.kind = b.dataset.env; else if (b.dataset.tog === "snd") toggleSound(); else { WEA.codes = !WEA.codes; }
+    if (b.dataset.env) WEA.kind = b.dataset.env; else if (b.dataset.tog === "snd") toggleSound();
+    else if (b.dataset.tog === "q") { qSet = QK[(QK.indexOf(qSet) + 1) % 4]; QL = qSet === "auto" ? qAuto() : QK.indexOf(qSet) - 1; try { localStorage.setItem("alsn3dQ", qSet); } catch (e) { } applyQ(); }
+    else { WEA.codes = !WEA.codes; }
     labelEnvBar();
   });
   host.appendChild(envBar);
@@ -1432,6 +1452,7 @@ function labelEnvBar() {
   for (const b of envBar.children) {
     if (b.dataset.env) { b.textContent = t_(ENVK[b.dataset.env]); b.setAttribute("aria-pressed", String(WEA.kind === b.dataset.env)); }
     else if (b.dataset.tog === "snd") { b.textContent = t_("v3.snd"); b.setAttribute("aria-pressed", String(!!(snd && snd.on))); }
+    else if (b.dataset.tog === "q") { b.textContent = t_("v3.q") + ": " + t_("v3.q_" + qSet) + (qSet === "auto" ? " (" + t_("v3.q_" + QK[QL + 1]).toLowerCase() + ")" : ""); b.title = t_("v3.qHint"); }
     else { b.textContent = t_("v3.codes"); b.setAttribute("aria-pressed", String(WEA.codes)); }
   }
 }
@@ -1576,7 +1597,7 @@ function sound(fk) {
 let panKm = null;
 function loop(now) {
   if (!on) return;
-  raf = requestAnimationFrame(loop);
+  raf = requestAnimationFrame(loop); qTick(now);
   let fk = focusKm();
   if (userPan) {        // the user dragged the view along the line: the 2D window follows
     const k = Math.max(0, Math.min(SIM.LEN, kmAt(controls.target.x, controls.target.z, panKm == null ? fk : panKm))); panKm = k;
@@ -1607,7 +1628,7 @@ function loop(now) {
   skyMesh.position.copy(camera.position);
   for (const s of stLabels) { s.visible = Math.abs(s.userData.x - fx) < 6000; if (s.visible) W(s.userData.x, s.userData.y, s.userData.z, s.position); }
   hud.textContent = t_("v3.where", { km: fk.toFixed(2) });
-  if (composer) {
+  if (composer && QL === 2) {
     bloom.strength = 0.18 + 0.75 * NIGHT; bloom.threshold = 0.92 - 0.35 * NIGHT;
     const t0 = performance.now();
     try { composer.render(); } catch (e) { console.warn("3D: after-effects off", e); composer = null; renderer.render(scene, camera); }
@@ -1735,6 +1756,7 @@ async function build() {
     composer = new EffectComposer(renderer, rt); composer.addPass(new RenderPass(scene, camera));
     bloom = new UnrealBloomPass(new THREE.Vector2(256, 128), 0.3, 0.5, 0.9); composer.addPass(bloom); composer.addPass(new OutputPass());
   } catch (e) { console.warn("3D: no after-effects", e); composer = null; }
+  QL = qSet === "auto" ? qAuto() : QK.indexOf(qSet) - 1; applyQ();
   new ResizeObserver(resize).observe(host); resize();
   { const fw = { x: fa0.x, z: fa0.z }, end = performance.now() + 15000;
     for (;;) {
@@ -1757,4 +1779,4 @@ export async function show(v) {
 /* for tests: the camera, the line frame and the focus */
 export const ready = () => built;
 export function focus(uid) { SIM.select("tr:" + uid); SIM.setFollow(uid); setShot("chase"); }
-export const debug = { setShot: k => setShot(k), setWeather: k => { WEA.kind = k; labelEnvBar(); }, get camera() { return camera; }, get controls() { return controls; }, W, focusKm, get chunks() { return CHUNKS; }, get tiles() { return TILES; } };
+export const debug = { setQ: k => { qSet = k; QL = k === "auto" ? qAuto() : QK.indexOf(k) - 1; applyQ(); labelEnvBar(); }, q: () => ({ set: qSet, QL, slow: Math.round(qSlow) }), setShot: k => setShot(k), setWeather: k => { WEA.kind = k; labelEnvBar(); }, get camera() { return camera; }, get controls() { return controls; }, W, focusKm, get chunks() { return CHUNKS; }, get tiles() { return TILES; } };
