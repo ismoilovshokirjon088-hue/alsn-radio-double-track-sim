@@ -164,8 +164,13 @@ function materials() {
   M.dark = mat("#1b1f24", { roughness: 0.6, metalness: 0.3 });
   M.edge = mat("#d9c24a", { roughness: 0.7 }); M.roof = mat("#aeb4ba", { metalness: 0.55, roughness: 0.4 });
   M.earth = mat("#ffffff", { map: texR("ground", 1, 1), normalMap: texR("ground_n", 1, 1, false), roughness: 1, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });
-  M.earth.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(0.245, 0.195, 0.125) * (0.45 + 1.1 * lum); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.88, 0.92) * (0.75 + 0.35 * lum), snowAmt);"); sh.uniforms.snowAmt = WEA.snow; sh.fragmentShader = "uniform float snowAmt;\n" + sh.fragmentShader; };
+  M.earth.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); float l0 = dot(texture2D(map, vMapUv * 0.029).rgb, vec3(0.33)), l1 = dot(texture2D(map, vMapUv * 0.137 + 0.31).rgb, vec3(0.33)); float gr = clamp(0.5 + (l0 - l1) * 5.0, 0.0, 1.0); diffuseColor.rgb = mix(vec3(0.235, 0.19, 0.125), vec3(0.3, 0.27, 0.18), gr) * (0.45 + 1.1 * lum); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.88, 0.92) * (0.75 + 0.35 * lum), snowAmt);"); sh.uniforms.snowAmt = WEA.snow; sh.fragmentShader = "uniform float snowAmt;\n" + sh.fragmentShader; };
   M.asphalt = mat("#5b5b5a", { roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  /* roads by class, with GOST-style markings: motorways and trunk roads four lanes with a double solid centre line,
+     primary and secondary two lanes with edge lines and a dashed centre, tertiary a dashed centre only, the rest none;
+     one texture repeat is 12 m of road (3 m dash, 9 m gap) */
+  const road = (lanes, edges, w, worn) => { const t = roadTex(lanes, edges, worn); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.repeat.set(1, w / 12); return mat("#ffffff", { map: t, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); };
+  M.road = { m: road(4, true, RW.m), t: road(4, true, RW.t), p: road(2, true, RW.p), s: road(2, true, RW.s), e: road(2, false, RW.e), u: road(0, false, RW.u, true), r: road(0, false, RW.r), l: road(0, false, RW.l, true) };
   M.dirt = mat("#9b8a6c", { map: texR("soil", 0.12, 0.12), roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   M.water = mat("#4d6670", { roughness: 0.05, metalness: 0.35, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   M.building = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
@@ -423,20 +428,80 @@ function tilesReady(c) {
   return true;
 }
 /* land-use colours for December: ploughed fields, stubble and winter wheat, orchards, villages, water */
-const LUC = { f: ["#7b6851", "#857358", "#6d7748", "#8d7d62", "#756a50"], o: ["#5d5f43"], r: ["#867d6e"], i: ["#8b8a85"], c: ["#8e877c"], y: ["#7a735f"], y2: ["#8a7f6c"], g: ["#717850"], a: ["#6b684b"], h: ["#b7bcc0"], x: ["#7d7365"] };
+const LUC = { f: ["#7b6851", "#857358", "#6d7748", "#8d7d62", "#756a50"], o: ["#5d5f43"], r: ["#867d6e"], i: ["#8b8a85"], c: ["#8e877c"], y: ["#7a735f"], y2: ["#8a7f6c"], g: ["#717850"], a: ["#6b684b"], h: ["#b7bcc0"], x: ["#86795d"] };
 const LAC = { W: "#4f5937", B: "#6f6d4e", M: "#5b6450", G: "#87825d", Y: "#bfae88" };
+/* the ground picture of a tile, 4 m a pixel. Open land is cut into fields the way the irrigated Syrdarya plain is:
+   blocks along the canals, each split into long strips; in December a strip is cotton stubble, autumn ploughing,
+   young winter wheat or a wet (leached) field. The alpha channel carries each strip's furrow direction for the shader. */
+const FIELD = [["#7a6753", "#82705a", "#736150"], ["#5f4b39", "#67523e", "#584634"], ["#6a7344", "#737c4b", "#63693f"], ["#4f4436", "#574b3b"], ["#8b7c60", "#86785e"]];
+const FIELD_P = [0.35, 0.65, 0.9, 0.95, 1];        // cumulative shares: stubble, ploughed, wheat, wet, fallow
+function gridAngle(f) {         // the main direction of canals (else roads) in the tile, folded into 0..90 degrees
+  let cx = 0, sx = 0;
+  const add = pts => { for (let i = 2; i < pts.length; i += 2) { const dx = pts[i] - pts[i - 2], dz = pts[i + 1] - pts[i - 1], l = Math.hypot(dx, dz), a = Math.atan2(dz, dx) * 4; cx += Math.cos(a) * l; sx += Math.sin(a) * l; } };
+  for (const [cls, pts] of f.wl || []) if (cls !== "R") add(pts);
+  if (Math.hypot(cx, sx) < 1) for (const [cls, pts] of f.road || []) add(pts);
+  return Math.atan2(sx, cx) / 4;
+}
 function tileCanvas(t) {
   return canvasTex((c, Wd, Hd) => {
-    const s = Wd / 40960, P = (ring) => { c.beginPath(); for (let i = 0; i < ring.length; i += 2) c[i ? "lineTo" : "moveTo"](ring[i] * s, ring[i + 1] * s); c.closePath(); };
-    c.fillStyle = "#8b7c60"; c.fillRect(0, 0, Wd, Hd);
-    for (let i = 0; i < 2500; i++) { c.fillStyle = `rgba(${90 + Math.random() * 60},${80 + Math.random() * 50},${60 + Math.random() * 30},0.18)`; const r = 3 + Math.random() * 14; c.fillRect(Math.random() * Wd, Math.random() * Hd, r, r); }
-    const f = t.f;
-    for (const [cls, rings] of f.lu || []) { const pal = LUC[cls] || ["#8b7c60"], h = Math.abs((rings[0][0] * 7 + rings[0][1] * 13) % 997); c.fillStyle = pal[h % pal.length]; c.beginPath(); for (const r of rings) { for (let i = 0; i < r.length; i += 2) c[i ? "lineTo" : "moveTo"](r[i] * s, r[i + 1] * s); c.closePath(); } c.fill("evenodd"); }
-    for (const [cls, rings] of f.la || []) { c.fillStyle = LAC[cls] || "#6f6d4e"; c.beginPath(); for (const r of rings) { for (let i = 0; i < r.length; i += 2) c[i ? "lineTo" : "moveTo"](r[i] * s, r[i + 1] * s); c.closePath(); } c.fill("evenodd"); }
+    const s = Wd / 40960, f = t.f, seed = t.x * 7919 + t.z * 104729;
+    const path = (cx, rings) => { cx.beginPath(); for (const r of rings) { for (let i = 0; i < r.length; i += 2) cx[i ? "lineTo" : "moveTo"](r[i] * s, r[i + 1] * s); cx.closePath(); } };
+    const mk = document.createElement("canvas"); mk.width = Wd; mk.height = Hd; const m = mk.getContext("2d");
+    m.fillStyle = "#000"; m.fillRect(0, 0, Wd, Hd);
+    c.fillStyle = "#7d6c55"; c.fillRect(0, 0, Wd, Hd);
+    /* fields: blocks 380-620 m by 300-460 m on the canal grid, strips 90-160 m wide along the long side */
+    const th = gridAngle(f), ca = Math.cos(th), sa = Math.sin(th), px = Wd / TS, R = TS * 0.75, cen = TS / 2;
+    const pt = (u, v) => [(cen + u * ca - v * sa) * px, (cen + u * sa + v * ca) * px];
+    const quad = (cx, u0, v0, u1, v1) => { cx.beginPath(); const q = [pt(u0, v0), pt(u1, v0), pt(u1, v1), pt(u0, v1)]; cx.moveTo(q[0][0], q[0][1]); for (let i = 1; i < 4; i++) cx.lineTo(q[i][0], q[i][1]); cx.closePath(); };
+    let bi = 0;
+    for (let v = -R; v < R; bi++) {
+      const bh = 300 + rnd(seed + bi * 3.1) * 160;
+      for (let u = -R, bj = 0; u < R; bj++) {
+        const bw = 380 + rnd(seed + bi * 17.3 + bj * 5.7) * 240, along = rnd(seed + bi * 2.9 + bj * 11.1) < 0.5;        // strips run along u or along v
+        const span = along ? bh : bw; let o = 0, k = 0;
+        while (o < span - 20) {
+          const w = Math.min(span - o, 90 + rnd(seed + bi * 7 + bj * 13 + k * 3.7) * 70), h = rnd(seed + bi * 31 + bj * 47 + k * 19);
+          let ty = 0; while (h > FIELD_P[ty]) ty++;
+          const pal = FIELD[ty]; c.fillStyle = pal[Math.floor(rnd(h * 97) * pal.length)];
+          const [u0, v0, u1, v1] = along ? [u + 6, v + o + 2, u + bw - 6, v + o + w - 2] : [u + o + 2, v + 6, u + o + w - 2, v + bh - 6];
+          quad(c, u0, v0, u1, v1); c.fill();
+          if (ty !== 4) { const code = 8 + ((along ? 0 : 8) + Math.floor(th / Math.PI * 16 + 16)) % 16 * 15; m.fillStyle = `rgb(${code},${code},${code})`; quad(m, u0, v0, u1, v1); m.fill(); }
+          o += w; k++;
+        }
+        u += bw;
+      }
+      v += bh;
+    }
+    /* grain over everything: two sizes of soft specks */
+    for (let i = 0; i < 6000; i++) { const g = rnd(seed + i * 1.37), r = g < 0.8 ? 1 + g * 2 : 3 + g * 8; c.fillStyle = `rgba(${70 + rnd(i * 3.3) * 80},${60 + rnd(i * 5.1) * 60},${45 + rnd(i * 7.7) * 40},0.16)`; c.fillRect(rnd(i * 9.1 + seed) * Wd, rnd(i * 4.3 - seed) * Hd, r, r); }
+    /* what is not a field: villages, orchards, industry, then scrub, wood, sand; grassland only tints */
+    const none = rings => { m.fillStyle = "#000"; path(m, rings); m.fill("evenodd"); };
+    for (const [cls, rings] of f.lu || []) {
+      if (cls === "f") continue; const pal = LUC[cls] || ["#8b7c60"], h = Math.abs((rings[0][0] * 7 + rings[0][1] * 13) % 997); c.fillStyle = pal[h % pal.length]; path(c, rings); c.fill("evenodd"); none(rings);
+      if (cls === "x" || cls === "g") {          // railway land and grass: dry winter grass in patches, not a flat colour
+        c.save(); path(c, rings); c.clip("evenodd");
+        let bx0 = 1e9, bx1 = -1e9, by0 = 1e9, by1 = -1e9; for (let i = 0; i < rings[0].length; i += 2) { bx0 = Math.min(bx0, rings[0][i] * s); bx1 = Math.max(bx1, rings[0][i] * s); by0 = Math.min(by0, rings[0][i + 1] * s); by1 = Math.max(by1, rings[0][i + 1] * s); }
+        const na = Math.min(4000, (bx1 - bx0) * (by1 - by0) / 6);
+        for (let i = 0; i < na; i++) { const g = rnd(h + i * 2.17); c.fillStyle = g < 0.5 ? `rgba(${150 + g * 60},${135 + g * 50},${95 + g * 30},0.35)` : `rgba(${75 + g * 30},${72 + g * 25},${50},0.3)`; const r = 1 + rnd(i * 5.3 + h) * 5; c.beginPath(); c.ellipse(bx0 + rnd(i * 1.7 + h) * (bx1 - bx0), by0 + rnd(i * 3.9 - h) * (by1 - by0), r, r * 0.7, rnd(i) * 3, 0, 6.3); c.fill(); }
+        c.restore();
+      }
+    }
+    for (const [cls, rings] of f.la || []) {
+      c.globalAlpha = cls === "G" ? 0.3 : cls === "B" ? 0.55 : cls === "M" ? 0.7 : 1; c.fillStyle = LAC[cls] || "#6f6d4e"; path(c, rings); c.fill("evenodd"); c.globalAlpha = 1;
+      if (cls !== "G") none(rings);
+    }
     c.lineCap = "round"; c.lineJoin = "round";
-    for (const [cls, pts] of f.wl || []) { c.strokeStyle = cls === "D" ? "rgba(70,78,70,0.85)" : "#4b5a5e"; c.lineWidth = Math.max(1, (cls === "D" ? 2.5 : cls === "S" ? 5 : cls === "C" ? 12 : 30) * s * 10); c.beginPath(); for (let i = 0; i < pts.length; i += 2) c[i ? "lineTo" : "moveTo"](pts[i] * s, pts[i + 1] * s); c.stroke(); }
-    for (const [cls, rings] of f.wa || []) { c.fillStyle = "#43535a"; c.beginPath(); for (const r of rings) { for (let i = 0; i < r.length; i += 2) c[i ? "lineTo" : "moveTo"](r[i] * s, r[i + 1] * s); c.closePath(); } c.fill("evenodd"); }
-    for (const [cls, pts] of f.road || []) { c.strokeStyle = "kv".includes(cls) ? "#9c8b6e" : "#5e5d5b"; c.lineWidth = Math.max(1, (RW[cls] || 5) * s * 10); c.beginPath(); for (let i = 0; i < pts.length; i += 2) c[i ? "lineTo" : "moveTo"](pts[i] * s, pts[i + 1] * s); c.stroke(); }
+    for (const [cls, pts] of f.wl || []) { c.strokeStyle = cls === "D" ? "rgba(62,70,58,0.9)" : "#4b5a5e"; c.lineWidth = Math.max(1, (cls === "D" ? 2.5 : cls === "S" ? 5 : cls === "C" ? 12 : 30) * s * 10); c.beginPath(); for (let i = 0; i < pts.length; i += 2) c[i ? "lineTo" : "moveTo"](pts[i] * s, pts[i + 1] * s); c.stroke(); }
+    for (const [cls, rings] of f.wa || []) { c.fillStyle = "#43535a"; path(c, rings); c.fill("evenodd"); none(rings); }
+    m.strokeStyle = "#000"; m.lineCap = "round";
+    for (const [cls, pts] of f.road || []) {
+      c.strokeStyle = "kv".includes(cls) ? "#9c8b6e" : "#5e5d5b"; c.lineWidth = Math.max(1, (RW[cls] || 5) * s * 10); m.lineWidth = c.lineWidth + 2;
+      for (const cx of [c, m]) { cx.beginPath(); for (let i = 0; i < pts.length; i += 2) cx[i ? "lineTo" : "moveTo"](pts[i] * s, pts[i + 1] * s); cx.stroke(); }
+    }
+    /* the furrow mask goes into the alpha channel: 255 = no furrows, else 136 + 7 * direction (16 directions over 180 degrees) */
+    const im = c.getImageData(0, 0, Wd, Hd), mm = m.getImageData(0, 0, Wd, Hd).data, d = im.data;
+    for (let i = 0; i < d.length; i += 4) { const g = mm[i]; d[i + 3] = g < 4 ? 255 : 136 + 7 * Math.max(0, Math.min(15, Math.round((g - 8) / 15))); }
+    c.putImageData(im, 0, 0);
   }, 1024, 1024);
 }
 const RW = { m: 22, t: 15, p: 11, s: 9, e: 7.5, u: 6, r: 6, l: 5, v: 4, k: 3.5 };
@@ -448,14 +513,20 @@ function terrainMat(t) {
     sh.uniforms.macroMap = { value: macro };
     sh.fragmentShader = "uniform sampler2D macroMap;\n" + sh.fragmentShader.replace("#include <map_fragment>",
       `#include <map_fragment>
-       vec3 mc = texture2D( macroMap, vMapUv * ${(6 / TS).toFixed(8)} ).rgb; float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
-       diffuseColor.rgb = mc * (0.45 + 1.1 * lum); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.88, 0.92) * (0.75 + 0.35 * lum), snowAmt);`);
+       vec2 muv = vMapUv * ${(6 / TS).toFixed(8)}; vec4 mt = texture2D( macroMap, muv ); vec3 mc = mt.rgb; float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+       diffuseColor.rgb = mc * (0.45 + 1.1 * lum);
+       float fa = mt.a * 255.0;
+       if (fa < 251.0) {          // a field: rows 0.9 m apart across its direction, and wider tractor passes, faded out with distance
+         float ang = floor((fa - 136.0) / 7.0 + 0.5) * 0.19635, q = dot(vec2(muv.x, 1.0 - muv.y) * ${TS.toFixed(1)}, vec2(-sin(ang), cos(ang)));
+         float fw = fwidth(q), rows = 0.5 + 0.5 * sin(q * 6.9813), pass = 0.5 + 0.5 * sin(q * 0.3491 + sin(q * 0.013) * 2.0);
+         diffuseColor.rgb *= mix(1.0, 0.8 + 0.3 * rows, clamp(1.0 - fw * 1.4, 0.0, 1.0) * 0.85) * mix(1.0, 0.94 + 0.1 * pass, clamp(1.0 - fw * 0.05, 0.0, 1.0));
+       } diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.88, 0.92) * (0.75 + 0.35 * lum), snowAmt);`);
     sh.uniforms.snowAmt = WEA.snow; sh.fragmentShader = "uniform float snowAmt;\n" + sh.fragmentShader;
   };
   m.userData.macro = macro; return m;
 }
 /* draped ribbons: roads, canals; y from the ground plus a lift */
-function ribbon(P, U, pts, ox, oz, w, lift, yAt) {
+function ribbon(P, U, pts, ox, oz, w, lift, yAt, C) {
   const n = pts.length / 2; if (n < 2) return;
   const X = [], Z = [];
   for (let i = 0; i < n; i++) { X.push(pts[i * 2] / 10 + ox); Z.push(pts[i * 2 + 1] / 10 + oz); }
@@ -468,6 +539,7 @@ function ribbon(P, U, pts, ox, oz, w, lift, yAt) {
     const a = Math.max(0, i - 1), b = Math.min(RX.length - 1, i + 1), dx = RX[b] - RX[a], dz = RZ[b] - RZ[a], l = Math.hypot(dx, dz) || 1, nx = -dz / l * w / 2, nz = dx / l * w / 2;
     const y = yAt(RX[i], RZ[i]) + lift;
     if (i) v += Math.hypot(RX[i] - RX[i - 1], RZ[i] - RZ[i - 1]);
+    if (C) C.push(RX[i], y, RZ[i], v);
     L.push([RX[i] + nx, y, RZ[i] + nz, RX[i] - nx, y, RZ[i] - nz, v]);
   }
   for (let i = 1; i < L.length; i++) {
@@ -507,14 +579,20 @@ function buildTile(t) {
     for (const e of ends) for (let i = 0; i < e.pts.length; i += 2) { const d = Math.hypot(e.pts[i] / 10 + ox - x, e.pts[i + 1] / 10 + oz - z); if (d < 160) y = Math.max(y, e.h - (e.h - base) * Math.min(1, d / 160) ** 1.2); }
     return y;
   };
-  const RA = [], RAU = [], RD = [], RDU = [];
+  const RB = {}, RD = [], RDU = [], lanes = [];
   for (const [cls, pts, br] of f.road || []) {
-    const dirt = "kv".includes(cls), w = RW[cls] || 5;
-    ribbon(dirt ? RD : RA, dirt ? RDU : RAU, pts, ox, oz, w, dirt ? 0.12 : 0.18, (x, z) => lift(x, z, yG(x, z)));
+    const dirt = "kv".includes(cls), w = RW[cls] || 5, key = M.road[cls] ? cls : "l", b = RB[key] || (RB[key] = [[], []]), C = "mtps".includes(cls) ? [] : null;
+    ribbon(dirt ? RD : b[0], dirt ? RDU : b[1], pts, ox, oz, w, dirt ? 0.12 : 0.18, (x, z) => lift(x, z, yG(x, z)), C);
+    if (C && C.length > 6) {          // the centre line of a main road, for the cars; points near the railway marked, unless on a bridge
+      const n = C.length / 4, bad = new Uint8Array(n); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+      for (let i = 0; i < n; i++) { const x = C[i * 4], z = C[i * 4 + 2], r = nearRoute(x, z); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); if (r.d < 30 && C[i * 4 + 1] < frameA(r.km * KM).y + 5) bad[i] = 1; }
+      lanes.push({ cls, w, C, bad, bb: [x0, x1, z0, z1], id: lanes.length + t.x * 131 + t.z * 977 });
+    }
   }
   const shift = arr => { for (let i = 0; i < arr.length; i += 3) { arr[i] -= ox; arr[i + 2] -= oz; } return arr; };
-  if (RA.length) grp.add(meshOf(shift(RA), RAU, M.asphalt));
+  for (const k in RB) if (RB[k][0].length) grp.add(meshOf(shift(RB[k][0]), RB[k][1], M.road[k]));
   if (RD.length) grp.add(meshOf(shift(RD), RDU, M.dirt));
+  t.lanes = lanes;
   /* water: canals, streams and rivers as ribbons, lakes and river areas as flat surfaces */
   const WP = [];
   for (const [cls, pts] of f.wl || []) if (WW[cls]) ribbon(WP, [], pts, ox, oz, WW[cls], 0.08, (x, z) => demA(x, z) - 0.4);
@@ -1158,6 +1236,21 @@ function sweepTags() { for (const [k, s] of TAGS) { if (!s.userData.seen) s.visi
    on each track, and the "С" whistle sign 1 km before. Barriers, lights, plates and cars follow the 2D model. */
 const XB = [];                // per crossing: { x, root, arms[], red[], white[], uzp[], bsig[] }
 let carBody, carGlass, carWheel, camPole, camHead, xgPick = [];
+function roadTex(lanes, edges, worn) {
+  return canvasTex((c, W, H) => {
+    const base = worn ? [112, 108, 100] : [74, 75, 76];
+    c.fillStyle = `rgb(${base})`; c.fillRect(0, 0, W, H);
+    for (let i = 0; i < 7000; i++) { const v = (worn ? 80 : 45) + Math.random() * 60; c.fillStyle = `rgba(${v},${v},${v - 4},0.45)`; c.fillRect(Math.random() * W, Math.random() * H, 1 + Math.random() * 2, 1 + Math.random() * 2); }
+    const wheel = lanes ? lanes : 2;         // darker, smoother wheel tracks in each lane
+    for (let l = 0; l < wheel; l++) for (const o of [0.28, 0.72]) { const x = (l + o) / wheel * W; c.fillStyle = "rgba(25,25,25,0.16)"; c.fillRect(x - W * 0.035 / wheel * 2, 0, W * 0.07 / wheel * 2, H); }
+    if (worn) for (let i = 0; i < 14; i++) { c.fillStyle = `rgba(${60 + Math.random() * 30},${55 + Math.random() * 25},45,0.35)`; c.beginPath(); c.ellipse(Math.random() * W, Math.random() * H, 6 + Math.random() * 20, 4 + Math.random() * 12, Math.random() * 3, 0, 6.3); c.fill(); }
+    c.fillStyle = "#e6e4dc"; const lw = Math.max(2, W * 0.016);
+    const solid = x => c.fillRect(x - lw / 2, 0, lw, H), dash = x => c.fillRect(x - lw / 2, 0, lw, H / 4);
+    if (edges) { solid(W * 0.035); solid(W * 0.965); }
+    if (lanes === 2) dash(W / 2);
+    if (lanes === 4) { solid(W / 2 - lw); solid(W / 2 + lw); dash(W / 4); dash(W * 3 / 4); }
+  }, 256, 256);
+}
 function asphaltTex() {
   return canvasTex((c, W, H) => {
     c.fillStyle = "#4a4b4c"; c.fillRect(0, 0, W, H);
@@ -1218,6 +1311,44 @@ function buildCrossings() {
   const pg = new THREE.CylinderGeometry(0.08, 0.1, 6, 8); pg.translate(0, 3, 0); camPole = new THREE.InstancedMesh(pg, M.steel, 60);
   const hg = new THREE.BoxGeometry(0.22, 0.22, 0.5); hg.translate(0, 6.1, 0.3); camHead = new THREE.InstancedMesh(hg, mat("#e9ecef", { roughness: 0.4 }), 60);
   for (const m of [carBody, carGlass, carWheel, camPole, camHead]) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); }
+  /* traffic on the main roads near the focus: the same car, its own instances */
+  rcBody = new THREE.InstancedMesh(cg, carBody.material, RC_N); rcBody.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(RC_N * 3), 3);
+  rcGlass = new THREE.InstancedMesh(gg, carGlass.material, RC_N); rcWheel = new THREE.InstancedMesh(wg, carWheel.material, RC_N * 4);
+  for (const m of [rcBody, rcGlass, rcWheel]) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); }
+}
+const RC_N = 260; let rcBody, rcGlass, rcWheel;
+const RCM = new THREE.Matrix4(), RCW = new THREE.Matrix4(), RCQ = new THREE.Quaternion(), RCV = new THREE.Vector3(), RCS = new THREE.Vector3(1, 1, 1), RCE = new THREE.Euler();
+function placeRoadCars(fw, now) {
+  if (!rcBody) return;
+  const ts = now / 1000, RR = [700, 1100, 1500][QL]; let n = 0, nw = 0;
+  for (const [, t] of TILES) {
+    if (!t.grp || !t.lanes) continue;
+    for (const L of t.lanes) {
+      const [x0, x1, z0, z1] = L.bb; if (fw.x < x0 - RR || fw.x > x1 + RR || fw.z < z0 - RR || fw.z > z1 + RR) continue;
+      const C = L.C, np = C.length / 4, len = C[C.length - 1], four = L.cls === "m" || L.cls === "t", spacing = four ? 110 : L.cls === "p" ? 180 : 280;
+      for (const dir of [1, -1]) for (let ln = 0; ln < (four ? 2 : 1); ln++) {
+        const v = (four ? (ln ? 27 : 21) : 17) * (0.9 + 0.2 * rnd(L.id * 7 + ln * 3 + dir)), off = L.w * (four ? (ln ? 0.125 : 0.375) : 0.25);
+        const cnt = Math.floor(len / spacing);
+        for (let k = 0; k < cnt && n < RC_N; k++) {
+          const h = rnd(L.id * 13.1 + k * 3.7 + ln * 1.9 + dir * 5.3);
+          let sp = ((k + h * 0.7) * spacing + v * ts) % len; if (dir < 0) sp = len - sp;
+          let a = 0, b = np - 1; while (b - a > 1) { const m = (a + b) >> 1; if (C[m * 4 + 3] <= sp) a = m; else b = m; }
+          if (L.bad[a] || L.bad[b]) continue;
+          const sl = C[b * 4 + 3] - C[a * 4 + 3] || 1, q = (sp - C[a * 4 + 3]) / sl;
+          let dx = (C[b * 4] - C[a * 4]) / sl * dir, dz = (C[b * 4 + 2] - C[a * 4 + 2]) / sl * dir;
+          const x = C[a * 4] + (C[b * 4] - C[a * 4]) * q - dz * off, z = C[a * 4 + 2] + (C[b * 4 + 2] - C[a * 4 + 2]) * q + dx * off;
+          if (Math.abs(x - fw.x) > RR || Math.abs(z - fw.z) > RR) continue;
+          const y = C[a * 4 + 1] + (C[b * 4 + 1] - C[a * 4 + 1]) * q - 0.02;
+          RCQ.setFromEuler(RCE.set(0, Math.atan2(-dx, -dz), 0)); RCV.set(x - ORG.x, y, z - ORG.z); RCM.compose(RCV, RCQ, RCS);
+          rcBody.setMatrixAt(n, RCM); rcGlass.setMatrixAt(n, RCM); rcBody.setColorAt(n, CARC[Math.floor(h * 97) % CARC.length]);
+          for (const [wx, wz] of [[-0.8, 1.45], [0.8, 1.45], [-0.8, -1.4], [0.8, -1.4]]) { RCW.makeTranslation(wx, 0.32, wz); rcWheel.setMatrixAt(nw++, RCW.premultiply(RCM)); }
+          n++;
+        }
+      }
+    }
+  }
+  rcBody.count = rcGlass.count = n; rcWheel.count = nw;
+  for (const m of [rcBody, rcGlass, rcWheel]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
 }
 const CARC = ["#f2f2ef", "#f2f2ef", "#c9ccd0", "#8e949a", "#1c1f24", "#2d3f5c", "#7a1f22", "#f2f2ef"].map(c => new THREE.Color(c));
 function placeCrossings(fk, now) {
@@ -1624,7 +1755,7 @@ function loop(now) {
   /* the camera never goes under the ground */
   const gy = groundA(camera.position.x + ORG.x, camera.position.z + ORG.z) + (shot === "low" ? 0.35 : shot === "free" ? 1.6 : 0.8); if (camera.position.y < gy) camera.position.y = gy;
   const fx = fk * KM;
-  placeTrains(fk); placeStage2(fk, now); placeCrossings(fk, now); sweepTags(); placeMasts(fx); placeTrees(fw); placePower(fw); placeSleepers(fx); placeKmLabels(fx); placeFaults(fk, now); placeCodes(fk, now); placeDesk(now); weather(now); light(fx); placeLights(fk, now); sound(fk);
+  placeTrains(fk); placeStage2(fk, now); placeCrossings(fk, now); sweepTags(); placeMasts(fx); placeTrees(fw); placeRoadCars(fw, now); placePower(fw); placeSleepers(fx); placeKmLabels(fx); placeFaults(fk, now); placeCodes(fk, now); placeDesk(now); weather(now); light(fx); placeLights(fk, now); sound(fk);
   skyMesh.position.copy(camera.position);
   for (const s of stLabels) { s.visible = Math.abs(s.userData.x - fx) < 6000; if (s.visible) W(s.userData.x, s.userData.y, s.userData.z, s.position); }
   hud.textContent = t_("v3.where", { km: fk.toFixed(2) });
