@@ -1477,7 +1477,10 @@ function placeShot(now) {
   if (shot === "auto") { if (now - autoT > 9000) { autoT = now; autoI = (autoI + 1) % AUTO.length; sidePt = null; } k = AUTO[autoI]; }
   const xf = t.s * KM, d = t.dir, [z] = zAt(t, t.s), cut = k !== lastShot; lastShot = k;
   const gy = (x, zz) => { const P = W(x, 0, zz); return groundA(P.x + ORG.x, P.z + ORG.z) - frameA(x).y; };     // ground below a point, relative to the formation
-  if (k === "cab") { W(xf + d * 6, BASE + 2.4, z, CP); W(xf + d * 160, BASE + 1.0, z, CL); }
+  if (k === "cab") {         // the driver's seat: right-hand side of the leading cab, at eye height
+    const [bx, by] = t.type === "speed" ? [7.0, 1.9] : t.type === "sub" ? [1.7, 2.1] : [1.9, 2.4];
+    W(xf - d * bx, BASE + by, z + d * 0.55, CP); W(xf + d * 200, BASE + by - 1.2, z + d * 0.55, CL);
+  }
   else if (k === "chase") { W(xf - d * 70, BASE + 13, z + 16, CP); W(xf + d * 25, BASE + 1.5, z, CL); }
   else if (k === "air") { W(xf - d * 260, BASE + 140, z + 190, CP); W(xf + d * 60, 0, z, CL); }
   else if (k === "low") { W(xf + d * 36, 0.55, z + d * 3.6, CP); W(xf, BASE + 1.4, z, CL); }
@@ -1794,40 +1797,78 @@ function hit(e) {
   return o ? { obj: o.id } : null;
 }
 
-/* the driver's desk under the cab view: the locomotive ALSN signal (the lamp of the code the train runs on), the
+/* the cab seen from the driver's seat: windscreen frame, pillars, roof edge and the desk, held in front of the camera
+   and drawn over the scene; on the desk the ALSN locomotive signal (the lamp of the code the train runs on), the
    speedometer with the permitted speed, and the two codes compared (from the rails, by radio) */
-let desk = null, deskT = 0;
+let desk = null, deskT = 0, cab = null, cabPanel = null, cabCtx = null, cabKind = "", cabAspect = 0;
+const CAB_D = 0.5, CAB_H = CAB_D * Math.tan(19 * Math.PI / 180);       // half the view's height at the frame's distance (fov 38)
 function buildDesk() {
   desk = document.createElement("div"); desk.className = "desk3d"; desk.hidden = true; host.appendChild(desk);
+  cab = new THREE.Group(); cab.visible = false; camera.add(cab); scene.add(camera);
+  const cv = document.createElement("canvas"); cv.width = 1280; cv.height = 220; cabCtx = cv.getContext("2d");
+  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
+  cabPanel = new THREE.Mesh(new THREE.PlaneGeometry(1, 220 / 1280), new THREE.MeshBasicMaterial({ map: tx, depthTest: false, depthWrite: false, transparent: true, toneMapped: false }));
+  cabPanel.renderOrder = 62; cab.userData.tx = tx;
 }
-function deskSVG(t) {
+function cabMat(c, e = 0.09) { return new THREE.MeshStandardMaterial({ color: c, roughness: 0.75, metalness: 0.15, emissive: new THREE.Color(c), emissiveIntensity: e, depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide }); }
+function layoutCab(kind) {        // rebuilt when the view's shape or the kind of cab changes
+  const A = camera.aspect, hw = CAB_H * A, hh = CAB_H;
+  if (kind === cabKind && Math.abs(A - cabAspect) < 0.01) return; cabKind = kind; cabAspect = A;
+  for (const o of cab.children.slice()) { cab.remove(o); if (o !== cabPanel) { o.geometry.dispose(); o.material.dispose(); } }
+  const hst = kind === "speed", top = hh * (hst ? 0.62 : 0.72), dash = -hh * (hst ? 0.36 : 0.42);
+  const wl = hw * (hst ? 0.9 : 0.86), wb = hw * (hst ? 0.97 : 0.9), r = hh * 0.12;
+  /* the frame: everything outside the windscreen */
+  const fr = new THREE.Shape(); fr.moveTo(-hw * 2, -hh * 2); fr.lineTo(hw * 2, -hh * 2); fr.lineTo(hw * 2, hh * 2); fr.lineTo(-hw * 2, hh * 2); fr.closePath();
+  const ws = new THREE.Path(); ws.moveTo(-wb + r, dash); ws.lineTo(wb - r, dash); ws.quadraticCurveTo(wb, dash, wb - r * 0.3, dash + r); ws.lineTo(wl, top - r); ws.quadraticCurveTo(wl - r * 0.2, top, wl - r, top);
+  ws.lineTo(-wl + r, top); ws.quadraticCurveTo(-wl + r * 0.2, top, -wl, top - r); ws.lineTo(-wb + r * 0.3, dash + r); ws.quadraticCurveTo(-wb, dash, -wb + r, dash); fr.holes.push(ws);
+  const frame = new THREE.Mesh(new THREE.ShapeGeometry(fr, 8), cabMat(hst ? "#3b4149" : "#4a5058")); frame.position.z = -CAB_D; frame.renderOrder = 60; cab.add(frame);
+  /* rubber seal round the glass, a sun visor, the centre post of a two-pane windscreen */
+  const wp = ws.getPoints(8), ring = new THREE.Shape(wp.map(p => p.clone().multiplyScalar(1.02))); ring.holes.push(new THREE.Path(wp));
+  const seal = new THREE.Mesh(new THREE.ShapeGeometry(ring, 8), cabMat("#15171a", 0.02)); seal.position.z = -CAB_D * 0.999; seal.renderOrder = 61; cab.add(seal);
+  const vis = new THREE.Mesh(new THREE.PlaneGeometry(hw * 0.46, hh * 0.16), cabMat("#1f2a33", 0.02)); vis.material.transparent = true; vis.material.opacity = 0.72;
+  vis.position.set(hw * 0.2, top - hh * 0.07, -CAB_D * 0.98); vis.rotation.x = -0.35; vis.renderOrder = 61; cab.add(vis);
+  if (kind === "pass" || kind === "cargo") { const post = new THREE.Mesh(new THREE.PlaneGeometry(hw * 0.045, top - dash), cabMat("#4a5058")); post.position.set(-hw * 0.18, (top + dash) / 2, -CAB_D * 0.999); post.renderOrder = 61; cab.add(post); }
+  /* the desk: a dark top with a lighter front edge, the instrument panel set into it in front of the driver */
+  const dk = new THREE.Shape(); dk.moveTo(-hw * 1.5, dash - hh * 0.02); dk.quadraticCurveTo(0, dash + hh * 0.05, hw * 1.5, dash - hh * 0.02); dk.lineTo(hw * 1.5, -hh * 1.5); dk.lineTo(-hw * 1.5, -hh * 1.5); dk.closePath();
+  const dm = new THREE.Mesh(new THREE.ShapeGeometry(dk, 12), cabMat("#2a2f35", 0.06)); dm.position.z = -CAB_D * 0.97; dm.renderOrder = 61; cab.add(dm);
+  const edge = new THREE.Mesh(new THREE.PlaneGeometry(hw * 3, hh * 0.018), cabMat("#6a717a", 0.08)); edge.position.set(0, dash + hh * 0.008, -CAB_D * 0.965); edge.renderOrder = 61; cab.add(edge);
+  const pw = Math.min(hw * 1.05, hh * 2.6); cabPanel.scale.set(pw, pw, 1); cabPanel.position.set(0, dash - hh * 0.06 - pw * 110 / 1280, -CAB_D * 0.95); cabPanel.rotation.x = -0.18; cab.add(cabPanel);
+}
+function drawPanel(c, t) {          // the same instruments as the desk's SVG, painted for the 3D panel (canvas units: 640 x 110, drawn at 2x)
   const code = t.eff, V = Math.round(t.v * 3.6), lim = Math.round(Math.min(t.vlim || t.ty.vmax, t.allow * 3.6)), vmax = t.ty.vmax > 200 ? 400 : t.ty.vmax > 120 ? 200 : 140;
-  const lamp = (x, on, fill, lbl) => `<circle cx="${x}" cy="46" r="15" fill="${on ? fill : "#1a1d21"}" stroke="#3a3f46" stroke-width="2"${on ? ` filter="url(#dg)"` : ""}/>` + (lbl ? `<text x="${x}" y="78" class="dl">${lbl}</text>` : "");
-  const kj = code === "КЖ", blink = Math.floor(performance.now() / 400) % 2;
-  const lamps = lamp(30, code === "З", "#30d158", SIM.disp("З")) + lamp(68, code === "Ж", "#ffd60a", SIM.disp("Ж")) +
-    `<g>${kj ? `<path d="M91 46 a15 15 0 0 1 30 0z" fill="#ffd60a" filter="url(#dg)"/><path d="M91 46 a15 15 0 0 0 30 0z" fill="#ff453a" filter="url(#dg)"/>` : `<circle cx="106" cy="46" r="15" fill="#1a1d21"/>`}<circle cx="106" cy="46" r="15" fill="none" stroke="#3a3f46" stroke-width="2"/><text x="106" y="78" class="dl">${SIM.disp("КЖ")}</text></g>` +
-    lamp(144, false, "#ff453a", t_("v3.dRed")) + lamp(182, code === "Б", "#f2f2f2", SIM.disp("Б"));
+  c.setTransform(2, 0, 0, 2, 0, 0);
+  const g = c.createLinearGradient(0, 0, 0, 110); g.addColorStop(0, "#2a2f35"); g.addColorStop(1, "#15181c"); c.fillStyle = g; c.fillRect(0, 0, 640, 110);
+  const rr = (x, y, w, h, r, fill, stroke) => { c.beginPath(); c.roundRect(x, y, w, h, r); if (fill) { c.fillStyle = fill; c.fill(); } if (stroke) { c.strokeStyle = stroke; c.lineWidth = 1.5; c.stroke(); } };
+  const txt = (s, x, y, size, col, w = 600) => { c.font = `${w} ${size}px "IBM Plex Sans Condensed", "Arial Narrow", sans-serif`; c.fillStyle = col; c.textAlign = "center"; c.fillText(s, x, y); };
+  rr(1, 1, 638, 108, 10, null, "#3a3f46");
+  rr(8, 20, 198, 66, 10, "#0c0e10", "#3a3f46"); txt(t_("v3.dSig"), 107, 14, 10.5, "#9aa3ad");
+  const glow = (x, col) => { c.save(); c.shadowColor = col; c.shadowBlur = 14; c.beginPath(); c.arc(x, 46, 15, 0, 6.2832); c.fillStyle = col; c.fill(); c.restore(); };
+  const lamp = (x, on, col, lbl) => { if (on) glow(x, col); else { c.beginPath(); c.arc(x, 46, 15, 0, 6.2832); c.fillStyle = "#1a1d21"; c.fill(); } c.beginPath(); c.arc(x, 46, 15, 0, 6.2832); c.strokeStyle = "#3a3f46"; c.lineWidth = 2; c.stroke(); txt(lbl, x, 78, 10.5, "#9aa3ad"); };
+  lamp(30, code === "З", "#30d158", SIM.disp("З")); lamp(68, code === "Ж", "#ffd60a", SIM.disp("Ж"));
+  if (code === "КЖ") { c.save(); c.shadowColor = "#ff8a3a"; c.shadowBlur = 14; c.beginPath(); c.arc(106, 46, 15, Math.PI, 0); c.fillStyle = "#ffd60a"; c.fill(); c.beginPath(); c.arc(106, 46, 15, 0, Math.PI); c.fillStyle = "#ff453a"; c.fill(); c.restore(); }
+  else { c.beginPath(); c.arc(106, 46, 15, 0, 6.2832); c.fillStyle = "#1a1d21"; c.fill(); }
+  c.beginPath(); c.arc(106, 46, 15, 0, 6.2832); c.strokeStyle = "#3a3f46"; c.stroke(); txt(SIM.disp("КЖ"), 106, 78, 10.5, "#9aa3ad");
+  lamp(144, false, "#ff453a", t_("v3.dRed")); lamp(182, code === "Б", "#f2f2f2", SIM.disp("Б"));
+  /* speedometer */
   const ang = v => Math.PI * (1 - Math.min(1, v / vmax)), P = (v, r) => [330 + r * Math.cos(ang(v)), 86 - r * Math.sin(ang(v))];
-  let ticks = ""; for (let v = 0; v <= vmax; v += vmax / 10) { const [a, b] = P(v, 58), [c, d] = P(v, 66); ticks += `<line x1="${a.toFixed(1)}" y1="${b.toFixed(1)}" x2="${c.toFixed(1)}" y2="${d.toFixed(1)}" stroke="#9aa3ad" stroke-width="1.5"/>`; }
-  for (const v of [0, vmax / 2, vmax]) { const [a, b] = P(v, 46); ticks += `<text x="${a.toFixed(1)}" y="${(b + 4).toFixed(1)}" class="dl">${v}</text>`; }
-  const [nx, ny] = P(V, 56), [lx, ly] = P(lim, 70), [lx2, ly2] = P(lim, 56);
-  const cd = (x, lbl, c) => `<text x="${x}" y="30" class="dl">${lbl}</text><rect x="${x - 26}" y="38" width="52" height="24" rx="4" fill="${c ? SIM.CODES[c][0] : "#1a1d21"}" stroke="#3a3f46"/>` + (c === "КЖ" ? `<rect x="${x - 26}" y="50" width="52" height="12" rx="0" fill="${SIM.CODES[c][1]}"/>` : "") + `<text x="${x}" y="55" class="dc">${c ? SIM.disp(c) : "—"}</text>`;
+  c.beginPath(); c.arc(330, 86, 66, Math.PI, 0); c.strokeStyle = "#3a3f46"; c.lineWidth = 2; c.stroke();
+  c.strokeStyle = "#9aa3ad"; c.lineWidth = 1.5; for (let v = 0; v <= vmax + 0.1; v += vmax / 10) { const [a, b] = P(v, 58), [d, e] = P(v, 66); c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke(); }
+  for (const v of [0, vmax / 2, vmax]) { const [a, b] = P(v, 46); txt(String(v), a, b + 4, 10.5, "#9aa3ad"); }
+  { const [a, b] = P(lim, 70), [d, e] = P(lim, 56); c.strokeStyle = "#ff453a"; c.lineWidth = 4; c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke(); }
+  { const [a, b] = P(V, 56); c.strokeStyle = "#f2f2f2"; c.lineWidth = 3; c.lineCap = "round"; c.beginPath(); c.moveTo(330, 86); c.lineTo(a, b); c.stroke(); c.lineCap = "butt"; c.beginPath(); c.arc(330, 86, 5, 0, 6.2832); c.fillStyle = "#f2f2f2"; c.fill(); }
+  txt(V + " " + t_("v3.kmh"), 330, 106, 13, "#f2f2f2", 700); txt(t_("v3.dLim") + " " + lim, 330, 14, 10.5, "#9aa3ad");
+  /* the two codes and whether they match */
+  const cd = (x, lbl, cc) => { txt(lbl, x, 30, 10.5, "#9aa3ad"); rr(x - 26, 38, 52, 24, 4, cc ? SIM.CODES[cc][0] : "#1a1d21", "#3a3f46"); if (cc === "КЖ") { c.fillStyle = SIM.CODES[cc][1]; c.fillRect(x - 26, 50, 52, 12); } txt(cc ? SIM.disp(cc) : "—", x, 55, 13, cc ? "#0b0f14" : "#9aa3ad", 700); };
+  cd(468, t_("v3.dRail"), t.rail); cd(560, t_("v3.dRadio"), t.radio);
   const cmp = t.rail && t.radio ? (t.rail === t.radio ? ["#30d158", t_("v3.dOk")] : ["#ff453a", t_("v3.dMis")]) : ["#ffd60a", t_("v3.dOne")];
-  return `<svg viewBox="0 0 640 110" role="img" aria-label="${t_("v3.desk")}"><defs><filter id="dg" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>` +
-    `<linearGradient id="dp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2f35"/><stop offset="1" stop-color="#15181c"/></linearGradient></defs>` +
-    `<rect x="0" y="0" width="640" height="110" rx="10" fill="url(#dp)" stroke="#3a3f46"/>` +
-    `<rect x="8" y="20" width="198" height="66" rx="10" fill="#0c0e10" stroke="#3a3f46"/><text x="107" y="14" class="dl">${t_("v3.dSig")}</text>` + lamps +
-    `<path d="M${P(0, 66).join(" ")} A66 66 0 0 1 ${P(vmax, 66).join(" ")}" fill="none" stroke="#3a3f46" stroke-width="2"/>` + ticks +
-    `<line x1="${lx.toFixed(1)}" y1="${ly.toFixed(1)}" x2="${lx2.toFixed(1)}" y2="${ly2.toFixed(1)}" stroke="#ff453a" stroke-width="4"/>` +
-    `<line x1="330" y1="86" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="#f2f2f2" stroke-width="3" stroke-linecap="round"/><circle cx="330" cy="86" r="5" fill="#f2f2f2"/>` +
-    `<text x="330" y="106" class="dv">${V} ${t_("v3.kmh")}</text><text x="330" y="14" class="dl">${t_("v3.dLim")} ${lim}</text>` +
-    cd(468, t_("v3.dRail"), t.rail) + cd(560, t_("v3.dRadio"), t.radio) +
-    `<text x="514" y="90" class="dm" fill="${cmp[0]}">${cmp[1]}</text></svg>`;
+  txt(cmp[1], 514, 90, 12, cmp[0], 700);
 }
 function placeDesk(now) {
-  const t = lastShot === "cab" ? shotTrain() : null;
-  if (!t) { if (!desk.hidden) desk.hidden = true; return; }
-  desk.hidden = false; if (now - deskT < 120) return; deskT = now; desk.innerHTML = deskSVG(t);
+  const t = lastShot === "cab" && shot !== "free" ? shotTrain() : null;
+  if (!desk.hidden) desk.hidden = true;
+  if (!t) { cab.visible = false; return; }
+  layoutCab(t.type === "speed" ? "speed" : t.type === "sub" ? "sub" : t.type === "pass" ? "pass" : "cargo"); cab.visible = true;
+  if (now - deskT < 150) return; deskT = now; drawPanel(cabCtx, t); cab.userData.tx.needsUpdate = true;
 }
 
 async function build() {
