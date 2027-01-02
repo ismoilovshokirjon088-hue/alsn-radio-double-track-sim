@@ -30,6 +30,46 @@
    "r": 0.44,
    "top": 3.35
   },
+  "hsr_head": {
+   "len": 26.0,
+   "bog": [
+    -9.5,
+    8.6
+   ],
+   "ax": [
+    -1.3,
+    1.3
+   ],
+   "r": 0.43,
+   "top": 3.9
+  },
+  "hsr_car": {
+   "len": 23.9,
+   "bog": [
+    -9.2,
+    9.2
+   ],
+   "ax": [
+    -1.3,
+    1.3
+   ],
+   "r": 0.43,
+   "panto": [
+    [
+     -5.0,
+     3.95
+    ]
+   ],
+   "top": 3.9
+  },
+  "int_hsr_head": {
+   "len": 26.0,
+   "floor": 1.25
+  },
+  "int_hsr_car": {
+   "len": 23.9,
+   "floor": 1.25
+  },
   "ozy": {
    "len": 22.73,
    "bog": [
@@ -162,6 +202,9 @@
   "tr_emu_end",
   "tr_front_f",
   "tr_front_y",
+  "tr_hsr_car",
+  "tr_hsr_head",
+  "tr_hsr_tip",
   "tr_loco_f",
   "tr_loco_y",
   "tr_pcoach",

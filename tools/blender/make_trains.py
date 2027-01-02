@@ -138,7 +138,7 @@ def loft(name, xs, secs, L, mats, tip=None, caps=(True, True)):
     return ob
 
 
-def box(name, sx, sy, sz, loc, m, bevel=0.0, rot=None):
+def box(name, sx, sy, sz, loc, m, bevel=0.0, rot=None, seg=2):
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
     bmesh.ops.scale(bm, vec=(sx, sy, sz), verts=bm.verts)
@@ -154,7 +154,7 @@ def box(name, sx, sy, sz, loc, m, bevel=0.0, rot=None):
     if bevel:
         md = ob.modifiers.new("b", "BEVEL")
         md.width = bevel
-        md.segments = 2
+        md.segments = seg
     return ob
 
 
@@ -223,13 +223,13 @@ def talgo_sec(e, w, h, z0):
 
 
 def vy_of(ring, z):
-    best, bd = 0, 1e9
+    """the v (arc fraction round the section) where the +Y side of the section reaches height z, interpolated"""
     N = len(ring) - 1
-    for j in range(N // 2 + 1):
-        d = abs(ring[j][1] - z) + (9 if ring[j][0] < 0 else 0)
-        if d < bd:
-            bd, best = d, j
-    return best / N
+    for j in range(N // 2):
+        z0, z1 = ring[j][1], ring[j + 1][1]
+        if (z0 - z) * (z1 - z) <= 0 and z1 != z0:
+            return (j + (z - z0) / (z1 - z0)) / N
+    return 0.25
 
 
 def both(P, u0, u1, v0, v1, **k):
@@ -242,6 +242,7 @@ def both_glass(P, u0, u1, v0, v1, **k):
     P.glass(u0, u1, 1 - v1, 1 - v0, **k)
 
 
+FONT_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 FLAG = [(0.62, 1, (0, 153, 181)), (0.56, 0.62, (206, 17, 38)), (0.44, 0.56, (255, 255, 255)), (0.38, 0.44, (206, 17, 38)), (0, 0.38, (30, 181, 58))]
 SKY = (63, 154, 216)
 WHITE = (240, 242, 243)
@@ -336,6 +337,124 @@ def talgo_coach():
     # the bellows gangway at the front end, and a low skirt over the single axle at the rear
     parts.append(box("tc_gw", 0.5, 2.2, 2.3, (a + 0.05, 0, z0 + 1.45), M_RUBBER(), 0.08))
     return join("talgo_coach", parts)
+
+
+# ---------------------------------------------------------------- Hyundai Rotem high-speed EMU "Jaloliddin Manguberdi"
+# 7 cars, 175 m, 250 km/h, derived from the KTX-Eum. Width and height are not published in the sources found:
+# 3.10 m wide and a 3.9 m roof are assumed (the 1520 mm loading gauge allows them).
+HNOSE, HTIP = 9.5, 1.25
+HSR_W, HSR_H, HSR_Z0 = 3.1, 3.4, 0.5
+TEAL, GREEN, RED = (24, 161, 166), (58, 161, 74), (206, 17, 38)
+PEARL = (236, 239, 240)
+HSR_WIN_HEAD = [(-11.6 + k * 1.95, -11.6 + k * 1.95 + 1.25) for k in range(8)]            # saloon windows of the end car (metres from its centre)
+HSR_WIN_CAR = [(-10.4 + k * 1.95, -10.4 + k * 1.95 + 1.25) for k in range(11)]
+
+
+def hsr_sec(e, w, h, z0):
+    e = max(0.0, min(1.0, e))
+    f = min(1.0, (1 - e) ** 1.4 * (1 + 1.4 * e))                 # one smooth dome from the roof down to the snout
+    hw = w / 2 * (1 - 0.5 * e ** 2.2) * (1 - 0.35 * sstep(0.86, 1, e))
+    bot = 0.15 - 0.45 * min(1, e / 0.25) + 0.36 * sstep(0.88, 1, e)
+    return [(y, z + z0) for (y, z) in superring(hw, bot, HTIP + (h - HTIP) * f, 2.8 - 0.8 * e, 8 - 5 * e)]
+
+
+def hsr_livery(name, L, head, wins):
+    ring = hsr_sec(0, HSR_W, HSR_H, HSR_Z0)
+    vz = lambda z: vy_of(ring, HSR_Z0 + z)
+    P = Painter(2048, 1024, PEARL, rough=0.24, metal=0.3, seed=21)
+    a = L / 2
+    U = lambda x: (x + a) / L
+    nose0, nU = ((L - HNOSE) / L, HNOSE / L) if head else (2, 0)
+    eU = lambda e: nose0 + e * nU
+    vSk, vW0, vW1, vRoof = vz(0.3), vz(1.6), vz(2.42), vz(HSR_H - 0.42)
+    both(P, 0, 1, 0, vSk, col=(58, 62, 68), rough=0.7)
+    both(P, 0, 1, 0.47, 0.5, col=(206, 210, 213), rough=0.5)
+    # the teal line low along the body, rising from the snout on the end car
+    for m in (0, 1):
+        pts_a, pts_b = [], []
+        for i in range(161):
+            u = i / 160
+            lift = -0.055 * sstep(nose0 - 0.02, nose0 + nU * 0.85, u) if head else 0
+            va, vb = vz(0.52) + lift, vz(0.62) + lift
+            pts_a.append((P.X(u), P.Y(1 - va if m else va)))
+            pts_b.append((P.X(u), P.Y(1 - vb if m else vb)))
+        P.d["c"].polygon(pts_a + pts_b[::-1], fill=TEAL)
+        # a thin teal line along the roof edge
+        P.d["c"].rectangle(P.box(0, 1, 1 - vRoof - 0.006 if m else vRoof, 1 - vRoof if m else vRoof + 0.006), fill=TEAL)
+    for x0, x1 in wins:
+        both_glass(P, U(x0), U(x1), vW0, vW1, rad=14)
+    doors = [-a + 0.55, a - 1.6] if not head else [-a + 0.55, a - HNOSE - 1.6]
+    for x in doors:
+        for vv0, vv1 in ((vSk + 0.005, vz(2.55)), (1 - vz(2.55), 1 - vSk - 0.005)):
+            P.seam(U(x), U(x + 1.0), vv0, vv1, w=4)
+        both_glass(P, U(x + 0.25), U(x + 0.75), vz(1.75), vz(2.4), rad=8)
+    if head:
+        # the big raked windscreen, framed by a teal line
+        P.d["c"].rounded_rectangle(P.box(eU(0.2) - 0.004, eU(0.53) + 0.004, 0.355, 0.645), radius=70, fill=TEAL)
+        P.glass(eU(0.2), eU(0.53), 0.365, 0.635, rad=64, lit=False)
+        # the cab side window, with a green band and a thin red line under it
+        both_glass(P, nose0 - 0.015, nose0 + 0.05, vz(1.7), vz(2.45), rad=20)
+        both(P, nose0 - 0.1, nose0 + 0.06, vz(1.45), vz(1.55), col=GREEN)
+        both(P, nose0 - 0.1, nose0 + 0.06, vz(1.57), vz(1.6), col=RED)
+        side_text(P, "Jaloliddin Manguberdi", U(a - HNOSE - 5.5), vz(1.3), 36, TEAL)
+    P.grime(0.04, 0.2)
+    P.save(TEX + name)
+
+
+def side_text(P, s, u, v, size, col):
+    """a name on both sides of a lofted car, so that it reads left to right from either side: on the +Y half of the
+    texture (v < 0.5) it is mirrored, on the -Y half turned upside down"""
+    from PIL import Image, ImageDraw, ImageFont
+    f = ImageFont.truetype(FONT_B, size)
+    w, h = int(f.getlength(s)) + 8, size + 12
+    im = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(im).text((4, 2), s, font=f, fill=255)
+    for img, vv in ((im.transpose(Image.FLIP_LEFT_RIGHT), v), (im.transpose(Image.FLIP_TOP_BOTTOM), 1 - v)):
+        x, y = int(P.X(u) - w / 2), int(P.Y(vv) - h / 2)
+        P.c.paste(Image.new("RGB", (w, h), col), (x, y), img)
+    P.d["c"] = ImageDraw.Draw(P.c)
+
+
+def hsr_tip_tex():
+    T = Painter(256, 256, PEARL, rough=0.25, metal=0.3)
+    T.rect(0, 1, 0, 0.16, col=(58, 62, 68))
+    for x0, x1 in ((0.04, 0.3), (0.7, 0.96)):
+        T.d["c"].rounded_rectangle(T.box(x0, x1, 0.5, 0.6), radius=12, fill=(30, 34, 38))
+        T.d["c"].rounded_rectangle(T.box(x0 + 0.02, x1 - 0.02, 0.52, 0.58), radius=10, fill=(240, 242, 236))
+        T.d["e"].rounded_rectangle(T.box(x0 + 0.02, x1 - 0.02, 0.52, 0.58), radius=10, fill=255)
+    T.save(TEX + "tr_hsr_tip")
+
+
+def hsr_head():
+    L, w, h, z0 = 26.0, HSR_W, HSR_H, HSR_Z0
+    a = L / 2
+    xs = [-a, -a + 0.4] + [a - HNOSE + HNOSE * (1 - (1 - i / 44) ** 1.25) for i in range(45)]
+    secs = [hsr_sec((x - (a - HNOSE)) / HNOSE if x > a - HNOSE else 0, w, h, z0) for x in xs]
+    secs[0] = [(y * 0.95, z) for y, z in secs[0]]
+    body = loft("hsr_head", xs, secs, L, [mat("tr_hsr_head", tex=TEX + "tr_hsr_head"), mat("tr_hsr_tip", tex=TEX + "tr_hsr_tip")], tip=0.3)
+    hsr_livery("tr_hsr_head", L, True, HSR_WIN_HEAD)
+    hsr_tip_tex()
+    parts = [body]
+    for xc in (-9.5, 8.6):
+        parts += bogie(f"hh_b{xc}", xc, [-1.3, 1.3], 2.6)
+    parts.append(box("hh_uf", 10.0, 2.3, 0.45, (-1.5, 0, z0 + 0.05), M_DARK(), 0.04))
+    parts.append(box("hh_gw", 0.4, 1.4, 2.2, (-a - 0.15, 0, z0 + 1.4), M_RUBBER(), 0.05))
+    return join("hsr_head", parts)
+
+
+def hsr_car():
+    L, w, h, z0 = 23.9, HSR_W, HSR_H, HSR_Z0
+    a = L / 2
+    xs = [-a, -a + 0.35, a - 0.35, a]
+    secs = [hsr_sec(0, w * s, h - t, z0) for s, t in ((0.95, 0.04), (1, 0), (1, 0), (0.95, 0.04))]
+    body = loft("hsr_car", xs, secs, L, [mat("tr_hsr_car", tex=TEX + "tr_hsr_car"), mat("tr_coach_end", tex=TEX + "tr_coach_end")])
+    hsr_livery("tr_hsr_car", L, False, HSR_WIN_CAR)
+    parts = [body]
+    for xc in (-9.2, 9.2):
+        parts += bogie(f"hc_b{xc}", xc, [-1.3, 1.3], 2.6)
+    parts.append(box("hc_uf", L - 7.0, 2.3, 0.45, (0, 0, z0 + 0.05), M_DARK(), 0.04))
+    parts.append(box("hc_gw", 0.4, 1.4, 2.2, (a + 0.15, 0, z0 + 1.4), M_RUBBER(), 0.05))
+    return join("hsr_car", parts)
 
 
 # ---------------------------------------------------------------- electric locomotives
@@ -647,9 +766,9 @@ M_FRAME = lambda: mat("int_frame", (0.3, 0.31, 0.33), 0.4, 0.6)
 
 def seat(pref, x, y, facing, m, wid=0.46, zf=0.0):
     f = facing
-    return [box(pref + "c", 0.48, wid, 0.13, (x, y, zf + 0.44), m, 0.04),
-            box(pref + "b", 0.1, wid, 0.72, (x - f * 0.24, y, zf + 0.84), m, 0.04, rot=("Y", -f * 0.2)),
-            box(pref + "h", 0.12, wid * 0.7, 0.18, (x - f * 0.31, y, zf + 1.28), m, 0.04, rot=("Y", -f * 0.2)),
+    return [box(pref + "c", 0.48, wid, 0.13, (x, y, zf + 0.44), m, 0.04, seg=1),
+            box(pref + "b", 0.1, wid, 0.72, (x - f * 0.24, y, zf + 0.84), m, 0.04, rot=("Y", -f * 0.2), seg=1),
+            box(pref + "h", 0.12, wid * 0.7, 0.18, (x - f * 0.31, y, zf + 1.28), m, 0.04, rot=("Y", -f * 0.2), seg=1),
             box(pref + "l", 0.36, 0.05, 0.42, (x, y + (wid / 2 + 0.03) * (1 if y > 0 else -1), zf + 0.22), M_FRAME())]
 
 
@@ -747,17 +866,35 @@ def interiors():
     out.append(saloon("int_emu", 25.6, 3.12, 1.35, 3.8, wins, (1.1 + 1.15, 1.1 + 2.05), 2.0, mat("int_seat_e", (0.36, 0.22, 0.12), 0.7), 1.9, [-1.2, -0.75, 0.6, 1.1]))
     out.append(loco_interior("int_ozy", 22.73, 2.9, 1.55, 3.9, [-1, 1], 2.6, (22.73 * 0.4, 22.73 * 0.445), (0.9 + 0.6 * 3.25, 0.9 + 0.8 * 3.25)))
     out.append(loco_interior("int_talgo_head", 20.0, 2.7, 1.1, 3.55, [1], 7.2, (20.0 * (0.575 - 0.5 - 0.02), 20.0 * (0.575 - 0.5 + 0.04)), (0.55 + 1.55, 0.55 + 2.23)))
+    # Hyundai Rotem EMU: economy 2 + 2 seats; the end car has the cab in its nose and a saloon behind
+    fl, wz = 1.25, (HSR_Z0 + 1.6, HSR_Z0 + 2.42)
+    L = 23.9
+    out.append(saloon("int_hsr_car", L, 2.9, fl, 3.5, [((x0 + L / 2) / L, (x1 + L / 2) / L) for x0, x1 in HSR_WIN_CAR], wz, 1.5, mat("int_seat_h", (0.1, 0.2, 0.3), 0.85), 1.0, [-1.05, -0.58, 0.58, 1.05]))
+    L, ls = 26.0, 16.0
+    sal = saloon("int_hsr_sal", ls, 2.9, fl, 3.5, [((x0 + 4.9 + ls / 2) / ls, (x1 + 4.9 + ls / 2) / ls) for x0, x1 in HSR_WIN_HEAD if x1 < 2.9], wz, 1.3, mat("int_seat_h"), 1.0, [-1.05, -0.58, 0.58, 1.05])
+    for v in sal.data.vertices:
+        v.co.x -= 4.9
+    a = L / 2
+    cab = [box("ihc_fl", 6.0, 2.6, 0.05, (a - 6.0, 0, fl - 0.025), M_FLOOR()),
+           box("ihc_dk", 0.9, 2.3, 0.9, (a - 5.2, 0, fl + 0.45), mat("int_desk", (0.16, 0.17, 0.18), 0.6, 0.2), 0.05),
+           box("ihc_dp", 0.6, 2.0, 0.06, (a - 4.95, 0, fl + 0.95), mat("int_desk"), 0.02, rot=("Y", 0.4))]
+    cab += seat("ihc_s", a - 6.4, 0.55, 1, mat("int_cabseat", (0.12, 0.12, 0.13), 0.8), 0.5, fl)
+    cab += end_wall("ihc_w", a - 8.0, 1.45, fl, 3.3, door=0.7)
+    out.append(join("int_hsr_head", [sal] + cab))
     return out
 
 
 # ---------------------------------------------------------------- build all and export
 end_texture()
-models = [talgo_head(), talgo_coach(), ozy(), vl80(), pass_coach(), emu_car(), boxcar(), tank(), gondola()] + interiors()
+models = [talgo_head(), talgo_coach(), hsr_head(), hsr_car(), ozy(), vl80(), pass_coach(), emu_car(), boxcar(), tank(), gondola()] + interiors()
 for ob in models:
     ob.data.materials.update()
 META = {
     "talgo_head": dict(len=20.0, bog=[-6.4, 6.4], ax=[-1.35, 1.35], r=0.5, panto=[[-3.0, 4.12]], top=4.0),
     "talgo_coach": dict(len=13.14, bog=[-6.0], ax=[0], r=0.44, top=3.35),
+    "hsr_head": dict(len=26.0, bog=[-9.5, 8.6], ax=[-1.3, 1.3], r=0.43, top=3.9),
+    "hsr_car": dict(len=23.9, bog=[-9.2, 9.2], ax=[-1.3, 1.3], r=0.43, panto=[[-5.0, 3.95]], top=3.9),
+    "int_hsr_head": dict(len=26.0, floor=1.25), "int_hsr_car": dict(len=23.9, floor=1.25),
     "ozy": dict(len=22.73, bog=[-7.0, 7.0], ax=[-1.9, 0, 1.9], r=0.625, panto=[[-5.5, 4.15]], top=4.15),
     "vl80": dict(len=16.42, bog=[-4.2, 4.2], ax=[-1.5, 1.5], r=0.625, panto=[[4.6, 4.3]], top=4.3),
     "pcoach": dict(len=24.3, bog=[-9.55, 9.55], ax=[-1.25, 1.25], r=0.475, top=4.45),

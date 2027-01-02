@@ -843,7 +843,7 @@ function placeKmLabels(fx) {
    the distance run; electric locomotives, the high-speed head car and every other suburban car carry a pantograph. */
 const BASE = RAIL_TOP + 0.95;
 const KIND = {
-  speed: { w: 2.94, h: 3.0, y: -0.6 }, speedEnd: { w: 2.96, h: 3.45, y: -0.4 }, pass: { w: 3.25, h: 4.05, r: 0.8 }, sub: { w: 3.3, h: 4.0, r: 0.7 },
+  speed: { w: 2.94, h: 3.0, y: -0.6 }, speedEnd: { w: 2.96, h: 3.45, y: -0.4 }, hsr: { w: 3.1, h: 3.0, y: -0.45 }, hsrEnd: { w: 3.1, h: 3.45, y: -0.45 }, pass: { w: 3.25, h: 4.05, r: 0.8 }, sub: { w: 3.3, h: 4.0, r: 0.7 },
   locoP: { w: 3.1, h: 3.3, r: 0.45 }, locoF: { w: 3.16, h: 3.3, r: 0.45 }, box: { w: 3.15, h: 3.6, r: 0.25 }, gond: { w: 3.2, h: 2.1 }, tank: { w: 3.0, h: 3.0 }
 };
 function bodyGeo(len, w, h, r) {
@@ -1133,7 +1133,7 @@ function capTex(kind) {         // the end walls: a cab front with its windscree
 /* the train models made in Blender (tools/blender/make_trains.py): geo/trains.glb holds the geometry, UVs and the
    material names of each model, geo/trains.json its bogies, wheel size and pantographs; the liveries are tex/tr_*.
    A small GLB reader is enough here: one mesh per model, one primitive per material. */
-const MODEL_OF = { speedEnd: "talgo_head", speed: "talgo_coach", locoP: "ozy", locoF: "vl80", pass: "pcoach", sub: "emu", box: "box", tank: "tank", gond: "gond" };
+const MODEL_OF = { hsrEnd: "hsr_head", hsr: "hsr_car", speedEnd: "talgo_head", speed: "talgo_coach", locoP: "ozy", locoF: "vl80", pass: "pcoach", sub: "emu", box: "box", tank: "tank", gond: "gond" };
 let TRM = null;
 async function loadTrainModels() {
   try {
@@ -1188,8 +1188,8 @@ function trainMat(name, gm) {
 let wheels, bogies, pantos, gangs, headL, tailL, coilBox, coilLed, roofKit, couplers; const CODEC = new THREE.Color();
 function buildTrains() {
   for (const k in KIND) {
-    const K = KIND[k], len = { speed: 13.14, speedEnd: 20.0, pass: 24.3, sub: 25.6, locoP: 22.73, locoF: 16.42, box: 13.9, gond: 13.9, tank: 13.9 }[k];
-    const loco = k === "locoP" || k === "locoF", hst = k === "speed" || k === "speedEnd";
+    const K = KIND[k], len = { hsr: 23.9, hsrEnd: 26.0, speed: 13.14, speedEnd: 20.0, pass: 24.3, sub: 25.6, locoP: 22.73, locoF: 16.42, box: 13.9, gond: 13.9, tank: 13.9 }[k];
+    const loco = k === "locoP" || k === "locoF", hst = k === "speed" || k === "speedEnd" || k === "hsr" || k === "hsrEnd";
     if (TRM && TRM.models[MODEL_OF[k]]) { const md = TRM.models[MODEL_OF[k]], ms = md.mats.map((nm, i) => trainMat(nm, md.gm[i])), m = new THREE.InstancedMesh(md.geo, ms, 220); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m);
       trainMesh[k] = { m, len: md.meta.len, K, side: ms[0], uids: [], md: md.meta, glb: true }; bodies.push(trainMesh[k]); continue; }
     const geo = hst ? hstGeo(len, K.w, K.h, k === "speedEnd", K.y) : k === "gond" ? gondGeo(len, K.w, K.h) : k === "tank" ? tankGeo(len, K.w) : loco ? locoGeo(len, K.w, K.h, k === "locoP" ? "y" : "f") : bodyGeo(len, K.w, K.h, K.r);
@@ -1225,7 +1225,7 @@ function zAt(t, km) {
   const f = (d - h) / SIM.THR, s = Math.sign(km - st.k);
   return [zs + (zm - zs) * f, Math.atan2((zm - zs) * s, SIM.THR * KM)];
 }
-const kindOf = (t, i) => t.type === "speed" ? (i === 0 || i === t.ty.cars - 1 ? "speedEnd" : "speed") : t.type === "sub" ? "sub" : t.type === "pass" ? (i === 0 ? "locoP" : "pass") : i <= 1 ? "locoF" : ["box", "box", "tank", "gond"][Math.floor(rnd(t.uid * 31 + i) * 4)];
+const kindOf = (t, i) => t.type === "hsr" ? (i === 0 || i === t.ty.cars - 1 ? "hsrEnd" : "hsr") : t.type === "speed" ? (i === 0 || i === t.ty.cars - 1 ? "speedEnd" : "speed") : t.type === "sub" ? "sub" : t.type === "pass" ? (i === 0 ? "locoP" : "pass") : i <= 1 ? "locoF" : ["box", "box", "tank", "gond"][Math.floor(rnd(t.uid * 31 + i) * 4)];
 const QW = new THREE.Quaternion(), QZ = new THREE.Quaternion(), ZAX = new THREE.Vector3(0, 0, 1);
 function placeTrains(fk) {
   for (const b of bodies) { b.m.count = 0; b.uids = []; }
@@ -1238,7 +1238,7 @@ function placeTrains(fk) {
     const T = t.ty, cl = T.len / T.cars / KM, spin = (t.s * KM / 0.475) % (Math.PI * 2);
     QZ.setFromAxisAngle(ZAX, -spin * t.dir);
     /* cars one after another by their own lengths, with a 1 m coupling gap, from the head of the train backwards */
-    let acc = 0, cx0 = null; const talgo = t.type === "speed", gap = talgo ? 0.1 : 1.0;      // Talgo coaches are articulated, almost touching
+    let acc = 0, cx0 = null; const talgo = t.type === "speed", gap = talgo ? 0.1 : t.type === "hsr" ? 0.5 : 1.0;      // Talgo coaches are articulated, almost touching
     for (let i = 0; i < T.cars; i++) {
       const k = kindOf(t, i), B = trainMesh[k], at = acc + B.len / 2, km = t.s - t.dir * at / KM;
       if (i > 0 && !talgo && nc < 900) { const xg = t.s * KM - t.dir * (acc - 0.5), [zg] = zAt(t, xg / KM); put(couplers, nc++, xg, RAIL_TOP + 0.98, zg, Q); }
@@ -1247,19 +1247,19 @@ function placeTrains(fk) {
       if (km < -0.05 || km > SIM.LEN + 0.05) continue;
       const [z, yaw] = zAt(t, km), x = km * KM, cs = Math.cos(yaw), sn = Math.sin(yaw);
       if (B.m.count >= 220) continue;
-      Q.setFromAxisAngle(YAX, yaw + (t.dir < 0 ? Math.PI : 0) + (k === "locoF" && i === 1 || k === "speedEnd" && i > 0 ? Math.PI : 0));     // the second section of a freight locomotive faces back
+      Q.setFromAxisAngle(YAX, yaw + (t.dir < 0 ? Math.PI : 0) + (k === "locoF" && i === 1 || (k === "speedEnd" || k === "hsrEnd") && i > 0 ? Math.PI : 0));     // the second section of a freight locomotive faces back
       if (walk && walk.uid === t.uid && Math.abs(i - walk.ci) <= 2) {        // walking inside: this car's interior instead of its shell
         const im = intMesh[INT_OF[k]]; if (im && im.count < 8) { put(im, im.count++, x, RAIL_TOP, z, Q); }
-        if (Math.abs(i - walk.ci) <= 1 && B.glb) { const md = B.md, ws = md.r / 0.475, flip = (k === "speedEnd" && i > 0) ? -1 : 1;
+        if (Math.abs(i - walk.ci) <= 1 && B.glb) { const md = B.md, ws = md.r / 0.475, flip = ((k === "speedEnd" || k === "hsrEnd") && i > 0) ? -1 : 1;
           for (const bc0 of md.bog) { const bc = bc0 * flip * t.dir; for (const a0 of md.ax) for (const g of [-G2, G2]) if (nw < 6000) { const d = bc + a0 * t.dir; QW.copy(Q).multiply(QZ); put(wheels, nw++, x + d * cs + g * sn, RAIL_TOP + md.r, z - d * sn + g * cs, QW, ws, ws, 1); } }
           continue; }
       }
       put(B.m, B.m.count, x, B.glb ? RAIL_TOP : k === "tank" || k === "gond" ? RAIL_TOP + 0.95 : BASE, z, Q); B.uids.push(t.uid); B.m.count++;
       if (B.glb) {       // the Blender model carries its bogie frames, roof gear and gangways; the wheels turn, so they stay separate
-        const md = B.md, ws = md.r / 0.475, flip = (k === "locoF" && i === 1 || k === "speedEnd" && i > 0) ? -1 : 1;
+        const md = B.md, ws = md.r / 0.475, flip = (k === "locoF" && i === 1 || (k === "speedEnd" || k === "hsrEnd") && i > 0) ? -1 : 1;
         for (const bc0 of md.bog) { const bc = bc0 * flip * t.dir; for (const a0 of md.ax) for (const g of [-G2, G2]) if (nw < 6000) {
           const d = bc + a0 * t.dir; QW.copy(Q).multiply(QZ); put(wheels, nw++, x + d * cs + g * sn, RAIL_TOP + md.r, z - d * sn + g * cs, QW, ws, ws, 1); } }
-        for (const [px, pz] of md.panto || []) if (np < 300 && (k !== "sub" || i % 2 === 1)) { const d = px * flip * t.dir; put(pantos, np++, x + d * cs, RAIL_TOP + pz, z - d * sn, Q); }
+        for (const [px, pz] of md.panto || []) if (np < 300 && (k !== "hsr" || i === 1 || i === T.cars - 2)) { const d = px * flip * t.dir; put(pantos, np++, x + d * cs, RAIL_TOP + pz, z - d * sn, Q); }
         if (k === "sub" && i % 2 === 1 && np < 300) put(pantos, np++, x, RAIL_TOP + md.top, z, Q);
         if (i < T.cars - 1 && k === "sub" && ng < 600) { const gl = B.len / 2 + gap / 2, gx = x - t.dir * gl * cs; put(gangs, ng++, gx, RAIL_TOP + 2.55, z + t.dir * gl * sn, Q); }
         continue;
@@ -1281,15 +1281,15 @@ function placeTrains(fk) {
     const [zf] = zAt(t, t.s), xf = t.s * KM;
     /* the receiving coils ahead of the leading wheelset (1.0 m behind the nose tip of the high-speed train, 1.4 m behind the front of the others) */
     if (nq < 398) {
-      const xq = xf - t.dir * (t.type === "speed" ? 1.0 : 1.4), [zq] = zAt(t, xq / KM), c = t.rail ? SIM.CODES[t.rail] : null;
+      const xq = xf - t.dir * (t.type === "speed" || t.type === "hsr" ? 1.0 : 1.4), [zq] = zAt(t, xq / KM), c = t.rail ? SIM.CODES[t.rail] : null;
       const ph = (performance.now() / 1000) % 1.6, np2 = { "З": 3, "Ж": 2, "КЖ": 1 }[t.rail] || 0;
       const lit = !c ? false : t.rail === "КЖ" ? ph < 0.75 : Math.floor(ph / 0.32) < np2 && ph % 0.32 < 0.2;
       const col = c ? (t.rail === "КЖ" && Math.floor(performance.now() / 400) % 2 ? c[1] : c[0]) : "#3a3f46";
       for (const g of [-G2, G2]) { put(coilBox, nq, xq, RAIL_TOP + 0.18, zq + g, Q.identity()); put(coilLed, nq, xq, RAIL_TOP + 0.4, zq + g, Q.identity()); coilLed.setColorAt(nq++, CODEC.set(col).multiplyScalar(lit ? 1.6 : 0.18)); }
     }
     /* head and tail lamps: on the Talgo snout, low on its front; on the locomotives, in the lamp cluster under the windscreens */
-    const hs = t.type === "speed", glb = !!trainMesh.locoP.glb;
-    const [lx, ly, lz] = glb ? (hs ? [0.2, 1.19, 0.55] : t.type === "pass" ? [0.02, 2.25, 0.53] : t.type === "sub" ? [0.02, 1.9, 1.0] : [0.02, 2.05, 0.99]) : [hs ? -0.2 : 0.02, hs ? 0.9 : t.type === "pass" ? 2.29 : 2.05, hs ? 0.5 : 0.55];
+    const hs = t.type === "speed" || t.type === "hsr", glb = !!trainMesh.locoP.glb;
+    const [lx, ly, lz] = glb ? (t.type === "hsr" ? [0.05, 1.33, 0.52] : hs ? [0.2, 1.19, 0.55] : t.type === "pass" ? [0.02, 2.25, 0.53] : t.type === "sub" ? [0.02, 1.9, 1.0] : [0.02, 2.05, 0.99]) : [hs ? -0.2 : 0.02, hs ? 0.9 : t.type === "pass" ? 2.29 : 2.05, hs ? 0.5 : 0.55];
     for (const g of [-lz, lz]) if (nh < 120) put(headL, nh++, xf + t.dir * lx, RAIL_TOP + ly, zf + g, Q.identity());
     const xe = t.s * KM - t.dir * (acc - gap), xt = xe - t.dir * (hs ? lx : 0.02), [zt] = zAt(t, xt / KM), [ty, tz] = hs ? [ly, lz] : t.type === "sub" ? [1.9, 1.0] : [1.85, 1.1];
     for (const g of [-tz, tz]) if (nt < 120) put(tailL, nt++, xt, RAIL_TOP + ty, zt + g, Q.identity());
@@ -1714,7 +1714,7 @@ function placeShot(now) {
   const xf = t.s * KM, d = t.dir, [z] = zAt(t, t.s), cut = k !== lastShot; lastShot = k;
   const gy = (x, zz) => { const P = W(x, 0, zz); return groundA(P.x + ORG.x, P.z + ORG.z) - frameA(x).y; };     // ground below a point, relative to the formation
   if (k === "cab") {         // the driver's seat: right-hand side of the leading cab, at eye height
-    const [bx, by] = t.type === "speed" ? [6.2, 1.75] : t.type === "sub" ? [1.7, 2.1] : [1.8, 2.3];
+    const [bx, by] = t.type === "hsr" ? [6.3, 1.9] : t.type === "speed" ? [6.2, 1.75] : t.type === "sub" ? [1.7, 2.1] : [1.8, 2.3];
     W(xf - d * bx, BASE + by, z + d * 0.55, CP); W(xf + d * 200, BASE + by - 1.2, z + d * 0.55, CL);
   }
   else if (k === "chase") { W(xf - d * 70, BASE + 13, z + 16, CP); W(xf + d * 25, BASE + 1.5, z, CL); }
@@ -2131,7 +2131,7 @@ function drawPanel(c, t) {          // the same instruments as the desk's SVG, p
    eye height above each car's floor and moves with the train; the cars round it show their interiors (seats, racks,
    lights, windows) in place of their shells. W/S or the arrow keys walk, A/D or a drag turn the head, Esc leaves.
    A real train has no passage from the locomotive into the coaches; here it is left open so the whole train can be walked. */
-const INT_OF = { locoP: "int_ozy", pass: "int_pcoach", speedEnd: "int_talgo_head", speed: "int_talgo", sub: "int_emu" };
+const INT_OF = { hsrEnd: "int_hsr_head", hsr: "int_hsr_car", locoP: "int_ozy", pass: "int_pcoach", speedEnd: "int_talgo_head", speed: "int_talgo", sub: "int_emu" };
 const intMesh = {}; let walk = null, walkBox = null, walkLamp = null; const walkKeys = new Set();
 function buildInteriors() {
   if (!TRM) return;
@@ -2139,15 +2139,15 @@ function buildInteriors() {
     const m = new THREE.InstancedMesh(md.geo, md.mats.map((n, i) => trainMat(n, md.gm[i])), 8); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.userData.floor = md.meta.floor; scene.add(m); intMesh[nm] = m; }
 }
 function walkCars(t) {         // the cars of a train: kind, front and back (metres from the head), as placeTrains lays them out
-  const out = [], gap = t.type === "speed" ? 0.1 : 1.0; let acc = 0;
+  const out = [], gap = t.type === "speed" ? 0.1 : t.type === "hsr" ? 0.5 : 1.0; let acc = 0;
   for (let i = 0; i < t.ty.cars; i++) { const k = kindOf(t, i), L = trainMesh[k].len; out.push({ k, a: acc, b: acc + L }); acc += L + gap; }
   return out;
 }
 function walkStart() {
   if (!Object.keys(intMesh).length) return false;
-  let t = shotTrain(); const ok = x => x && (x.type === "pass" || x.type === "speed" || x.type === "sub");
+  let t = shotTrain(); const ok = x => x && (x.type === "pass" || x.type === "speed" || x.type === "hsr" || x.type === "sub");
   if (!ok(t)) { const fk = focusKm(); t = SIM.S.trains.filter(ok).sort((a, b) => Math.abs(a.s - fk) - Math.abs(b.s - fk))[0]; if (!t) return false; SIM.select("tr:" + t.uid); SIM.setFollow(t.uid); }
-  const cab = t.type === "speed" ? 6.2 : t.type === "sub" ? 1.7 : 1.8;
+  const cab = t.type === "hsr" ? 6.3 : t.type === "speed" ? 6.2 : t.type === "sub" ? 1.7 : 1.8;
   walk = { uid: t.uid, d: cab, look: 0, pitch: -0.08, ci: 0, y: null, last: performance.now() };
   camera.near = 0.05; camera.updateProjectionMatrix();
   if (!walkBox) {
@@ -2176,11 +2176,11 @@ function placeWalk(now) {
   const cars = walkCars(t), total = cars[cars.length - 1].b, v = (walkKeys.has("shift") ? 3.2 : 1.4) * dt;
   if (walkKeys.has("a")) walk.look += 1.6 * dt; if (walkKeys.has("d")) walk.look -= 1.6 * dt;
   const mv = (walkKeys.has("w") ? 1 : 0) - (walkKeys.has("s") ? 1 : 0), fwd = Math.cos(walk.look);
-  const dmin = t.type === "speed" ? 5.2 : 1.1;
+  const dmin = t.type === "speed" || t.type === "hsr" ? 5.2 : 1.1;
   walk.d = Math.max(dmin, Math.min(total - 1.0, walk.d - mv * v * Math.sign(fwd || 1) * Math.max(0.35, Math.abs(fwd))));
   let ci = cars.findIndex(c => walk.d < c.b + 0.5); if (ci < 0) ci = cars.length - 1; walk.ci = ci;
   const c = cars[ci], im = intMesh[INT_OF[c.k]], fl = im ? im.userData.floor : 1.3;
-  const cabZone = ci === 0 && walk.d < (t.type === "speed" ? 7.2 : 2.6), lat = cabZone ? 0.55 : 0;
+  const cabZone = ci === 0 && walk.d < (t.type === "speed" ? 7.2 : t.type === "hsr" ? 7.9 : 2.6), lat = cabZone ? 0.55 : 0;
   const ty = RAIL_TOP + fl + (cabZone ? 1.5 : 1.62); walk.y = walk.y == null ? ty : walk.y + (ty - walk.y) * Math.min(1, dt * 6);
   const km = t.s - t.dir * walk.d / KM, [z] = zAt(t, km), x = km * KM, d = t.dir;
   W(x, walk.y, z + d * lat, CP);
@@ -2201,7 +2201,7 @@ function placeDesk(now) {
   const t = lastShot === "cab" && shot !== "free" && shot !== "cctv" ? shotTrain() : null;
   if (!desk.hidden) desk.hidden = true;
   if (!t) { cab.visible = false; return; }
-  layoutCab(t.type === "speed" ? "speed" : t.type === "sub" ? "sub" : t.type === "pass" ? "pass" : "cargo"); cab.visible = true;
+  layoutCab(t.type === "speed" || t.type === "hsr" ? "speed" : t.type === "sub" ? "sub" : t.type === "pass" ? "pass" : "cargo"); cab.visible = true;
   if (now - deskT < 150) return; deskT = now; drawPanel(cabCtx, t); cab.userData.tx.needsUpdate = true;
 }
 

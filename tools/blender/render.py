@@ -116,6 +116,11 @@ if shot in ("talgo", "all"):
     shots.append(("talgo_34", (16, -9.5, 2.4), (-6, 0, 1.8)))
     shots.append(("talgo_side", (-14, -17, 2.0), (-14, 0, 1.8)))
     shots.append(("talgo_front", (22, -3.5, 1.4), (6, 0, 1.6)))
+elif shot == "hsr":
+    train([("hsr_head", 26.0, False)] + [("hsr_car", 23.9, False)] * 2, 0.5)
+    shots.append(("hsr_34", (18, -10, 2.2), (-4, 0, 1.9)))
+    shots.append(("hsr_side", (-20, -24, 2.0), (-20, 0, 1.9)))
+    shots.append(("hsr_front", (24, -4, 1.3), (6, 0, 1.6)))
 elif shot == "ozy":
     train([("ozy", 22.73, False), ("pcoach", 24.3, False), ("pcoach", 24.3, False)])
     shots.append(("ozy_34", (17, -10, 2.6), (-4, 0, 2.2)))
