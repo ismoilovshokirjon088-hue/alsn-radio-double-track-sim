@@ -1786,15 +1786,28 @@ function placeCodes(fk, now) {
 /* ---------- passengers: people waiting on the platforms, and getting off and on a stopped train through its doors ----------
    Everyone moves in simulation time, so at ×1 they walk at a normal pace (1.2–1.5 m/s) and the boarding fits in the stop. */
 const PPL_N = 700, COAT = ["#1d2430", "#2c2f36", "#3b3f47", "#4a3a2e", "#5b2a2f", "#2f3d2c", "#6b6255", "#24344f", "#7a6a52", "#3a2f45", "#8a8d92", "#5a4636"],
-  TROU = ["#1b1e24", "#2a2d33", "#23283a", "#3a3430", "#2e3138"], SKIN = ["#c99a76", "#b5835f", "#d8ab86", "#a8754f", "#e0b896"];
+  TROU = ["#1b1e24", "#2a2d33", "#23283a", "#3a3430", "#2e3138"], HAIR = ["#15110e", "#1f1812", "#2b2118", "#3b2d22", "#6e6a66", "#1a1a1a", "#4a3a2c"], SKIN = ["#c99a76", "#b5835f", "#d8ab86", "#a8754f", "#e0b896"];
 let ppl = null;
+/* the seats of each saloon as the Blender script lays them out: length, floor, vestibule, seat pitch, seat rows across; hsrEnd's saloon sits 4.9 m back */
+const SEAT_N = 420, SEATS = { int_pcoach: [24.3, 1.3, 1.6, 1.05, [-1.08, -0.6, 0.6, 1.08]], int_talgo: [13.14, 0.8, 1.2, 1.0, [-0.98, -0.5, 0.5, 0.98]],
+  int_emu: [25.6, 1.35, 2.0, 1.9, [-1.2, -0.75, 0.6, 1.1]], int_hsr_car: [23.9, 1.25, 1.5, 1.0, [-1.05, -0.58, 0.58, 1.05]], int_hsr_head: [16.0, 1.25, 1.3, 1.0, [-1.05, -0.58, 0.58, 1.05], -4.9] };
+const SEATXY = {};
+function seatsOf(nm) {
+  if (SEATXY[nm]) return SEATXY[nm]; const S = SEATS[nm]; if (!S) return (SEATXY[nm] = []);
+  const [L, zf, vest, pitch, cols, off = 0] = S, a = L / 2, n = Math.floor((L - 2 * vest - 0.6) / pitch), out = [];
+  let x = -a + vest + 0.55;
+  for (let r = 0; r < n; r++) { const f = x < 0 ? 1 : -1; for (const y of cols) out.push([x + 0.3 + off, y, f, zf]); x += pitch; }
+  return (SEATXY[nm] = out);
+}
 function buildPeople() {
   const mk = (g, n) => { const m = new THREE.InstancedMesh(g, mat("#ffffff", { roughness: 0.85 }), n); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); m.castShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); return m; };
   const torso = new THREE.CylinderGeometry(0.17, 0.2, 0.68, 10); torso.translate(0, 1.2, 0); torso.scale(1, 1, 0.72);
   const head = new THREE.SphereGeometry(0.105, 12, 10); head.translate(0, 1.66, 0);
   const leg = new THREE.CylinderGeometry(0.075, 0.058, 0.88, 8); leg.translate(0, -0.44, 0);
-  const arm = new THREE.CylinderGeometry(0.052, 0.042, 0.62, 6); arm.translate(0, -0.31, 0);
-  ppl = { torso: mk(torso, PPL_N), head: mk(head, PPL_N), leg: mk(leg, PPL_N * 2), arm: mk(arm, PPL_N * 2), crowds: new Map() };
+  const arm = new THREE.CylinderGeometry(0.048, 0.04, 0.6, 6); arm.translate(0, -0.3, 0);
+  const hair = new THREE.SphereGeometry(0.113, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55); hair.translate(0, 1.672, -0.004);
+  ppl = { torso: mk(torso, PPL_N), head: mk(head, PPL_N), leg: mk(leg, PPL_N * 2), arm: mk(arm, PPL_N * 2), crowds: new Map(),
+    sT: mk(torso, SEAT_N), sH: mk(head, SEAT_N), sL: mk(leg, SEAT_N * 4), sA: mk(arm, SEAT_N * 2), hair: mk(hair, PPL_N), sHr: mk(hair, SEAT_N) };
 }
 const PM = new THREE.Matrix4(), PM2 = new THREE.Matrix4(), PQ = new THREE.Quaternion(), PV = new THREE.Vector3(), PS = new THREE.Vector3(1, 1, 1), PAX = new THREE.Vector3(0, 0, 1), PYX = new THREE.Vector3(0, 1, 0);
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -1830,6 +1843,46 @@ function crowdFor(t, L, P, clock) {
   }
   c = { list, P, dir: t.dir, zt: 0 }; ppl.crowds.set(key, c); return c;
 }
+/* walking through a train: people in a share of the seats of the cars round you; who sits where changes at every stop */
+const SQ = new THREE.Quaternion(), SM = new THREE.Matrix4(), SL = new THREE.Matrix4(), SR = new THREE.Matrix4(), SV = new THREE.Vector3(), SS = new THREE.Vector3();
+function placeSeated() {
+  let n = 0;
+  const t = walk && SIM.S.trains.find(x => x.uid === walk.uid);
+  if (t) {
+    const gap = t.type === "speed" ? 0.1 : t.type === "hsr" ? 0.5 : 1.0, share = t.type === "sub" ? 0.35 : t.type === "pass" ? 0.55 : 0.7; let acc = 0;
+    for (let i = 0; i < t.ty.cars && n < SEAT_N; i++) {
+      const k = kindOf(t, i), B = trainMesh[k], at = acc + B.len / 2; acc += B.len + gap;
+      if (Math.abs(i - walk.ci) > 2) continue;
+      const seats = seatsOf(INT_OF[k]); if (!seats.length) continue;
+      const km = t.s - t.dir * at / KM, [z, yaw] = zAt(t, km);
+      SQ.setFromAxisAngle(YAX, yaw + (t.dir < 0 ? Math.PI : 0) + ((k === "speedEnd" || k === "hsrEnd") && i > 0 ? Math.PI : 0));
+      SV.set(km * KM, RAIL_TOP, z); SS.set(1, 1, 1); SM.compose(SV, SQ, SS);
+      const R = rng(hashS(t.uid + ":" + i + ":" + t.lastStop));
+      for (const [sx, sy, f, zf] of seats) {
+        if (R() > share || n >= SEAT_N) continue;
+        const col = [R(), R(), R()], lean = 0.06 + R() * 0.1, turn = (R() - 0.5) * 0.5, armF = 0.25 + R() * 0.2;
+        /* the person in the car's frame: hips on the cushion, facing the way the seat faces */
+        SQ.setFromAxisAngle(YAX, (f > 0 ? 0 : Math.PI)); SV.set(sx - f * 0.04, zf - 0.33, -sy); SL.compose(SV, SQ, SS);
+        const P = SM.clone().multiply(SL);
+        SR.makeRotationZ(-lean); const Pt = P.clone().multiply(SR);
+        ppl.sT.setMatrixAt(n, wM(Pt)); CODEC.set(COAT[Math.floor(col[0] * COAT.length)]); ppl.sT.setColorAt(n, CODEC);
+        SR.makeRotationY(turn); const Ph = Pt.clone().multiply(SR); ppl.sH.setMatrixAt(n, wM(Ph)); CODEC.set(SKIN[Math.floor(col[1] * SKIN.length)]); ppl.sH.setColorAt(n, CODEC);
+        ppl.sHr.setMatrixAt(n, wM(Ph)); CODEC.set(HAIR[Math.floor(((col[1] * 7.31) % 1) * HAIR.length)]); ppl.sHr.setColorAt(n, CODEC);
+        for (const [j, side] of [[0, -1], [1, 1]]) {
+          SR.makeRotationZ(Math.PI / 2); SR.scale(SV.set(1, 0.52, 1)); SR.setPosition(0, 0.88, side * 0.1);          // thigh, forward along the cushion
+          ppl.sL.setMatrixAt(4 * n + 2 * j, wM(P.clone().multiply(SR)));
+          SR.makeScale(1, 0.56, 1); SR.setPosition(0.45, 0.88, side * 0.1);                                           // shin, down to the floor
+          ppl.sL.setMatrixAt(4 * n + 2 * j + 1, wM(P.clone().multiply(SR)));
+          CODEC.set(TROU[Math.floor(col[2] * TROU.length)]); ppl.sL.setColorAt(4 * n + 2 * j, CODEC); ppl.sL.setColorAt(4 * n + 2 * j + 1, CODEC);
+          SR.makeRotationZ(armF); SR.setPosition(0.02, 1.48, side * 0.17); ppl.sA.setMatrixAt(2 * n + j, wM(Pt.clone().multiply(SR)));
+          CODEC.set(COAT[Math.floor(col[0] * COAT.length)]); ppl.sA.setColorAt(2 * n + j, CODEC);
+        }
+        n++;
+      }
+    }
+  }
+  for (const [m, q] of [[ppl.sT, 1], [ppl.sH, 1], [ppl.sHr, 1], [ppl.sL, 4], [ppl.sA, 2]]) { m.count = n * q; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+}
 function placePeople(fk, now) {
   if (!ppl) return;
   const S = SIM.S, clock = S.clock, near = [];
@@ -1838,7 +1891,7 @@ function placePeople(fk, now) {
     if (n >= PPL_N) return;
     const yaw = Math.atan2(-fz, fx), sw = walk * 0.42 * Math.sin(ph), bob = walk * 0.025 * Math.abs(Math.cos(ph));
     PQ.setFromAxisAngle(PYX, yaw); PV.set(x, y + bob, z); PM.compose(PV, PQ, PS);
-    ppl.torso.setMatrixAt(n, wM(PM)); ppl.head.setMatrixAt(n, wM(PM));
+    ppl.torso.setMatrixAt(n, wM(PM)); ppl.head.setMatrixAt(n, wM(PM)); ppl.hair.setMatrixAt(n, wM(PM)); CODEC.set(HAIR[Math.floor(((col[1] * 7.31) % 1) * HAIR.length)]); ppl.hair.setColorAt(n, CODEC);
     CODEC.set(COAT[Math.floor(col[0] * COAT.length)]); ppl.torso.setColorAt(n, CODEC);
     CODEC.set(SKIN[Math.floor(col[1] * SKIN.length)]); ppl.head.setColorAt(n, CODEC);
     for (const [j, side] of [[0, -1], [1, 1]]) {
@@ -1890,7 +1943,8 @@ function placePeople(fk, now) {
     }
   }
   for (const k of ppl.crowds.keys()) if (!live.has(k)) ppl.crowds.delete(k);
-  for (const m of [ppl.torso, ppl.head]) { m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+  placeSeated();
+  for (const m of [ppl.torso, ppl.head, ppl.hair]) { m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
   for (const m of [ppl.leg, ppl.arm]) { m.count = 2 * n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
 }
 /* ---------- extras: faults shown where they are, weather, night lighting, sound ---------- */
@@ -2193,7 +2247,7 @@ function placeCctv(now) {
 /* the cab seen from the driver's seat: windscreen frame, pillars, roof edge and the desk, held in front of the camera
    and drawn over the scene; on the desk the ALSN locomotive signal (the lamp of the code the train runs on), the
    speedometer with the permitted speed, and the two codes compared (from the rails, by radio) */
-let desk = null, deskT = 0, cab = null, cabPanel = null, cabCtx = null, cabKind = "", cabAspect = 0;
+let desk = null, deskT = 0, cab = null, cabPanel = null, cabCtx = null, cabKind = "", cabAspect = 0, radioPanel = null, radioCtx = null, ctrlPanel = null, ctrlCtx = null;
 const CAB_D = 0.5, CAB_H = CAB_D * Math.tan(19 * Math.PI / 180);       // half the view's height at the frame's distance (fov 38)
 function buildDesk() {
   desk = document.createElement("div"); desk.className = "desk3d"; desk.hidden = true; host.appendChild(desk);
@@ -2202,7 +2256,13 @@ function buildDesk() {
   const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
   cabPanel = new THREE.Mesh(new THREE.PlaneGeometry(1, 220 / 1280), new THREE.MeshBasicMaterial({ map: tx, depthTest: false, depthWrite: false, transparent: true, toneMapped: false }));
   cabPanel.renderOrder = 62; cab.userData.tx = tx;
+  /* beside it: the train radio on the right, the brake gauges, driver's brake valve, controller and vigilance button on the left */
+  const side = () => { const c2 = document.createElement("canvas"); c2.width = 640; c2.height = 340; const t2 = panelTex(c2);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 340 / 640), new THREE.MeshBasicMaterial({ map: t2, depthTest: false, depthWrite: false, transparent: true, toneMapped: false })); m.renderOrder = 62; return [m, c2.getContext("2d")]; };
+  [radioPanel, radioCtx] = side(); [ctrlPanel, ctrlCtx] = side();
 }
+function panelTex(cv) { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+function refreshTex(m, ctx) { m.material.map.needsUpdate = true; }
 function cabMat(c, e = 0.09) { return new THREE.MeshStandardMaterial({ color: c, roughness: 0.75, metalness: 0.15, emissive: new THREE.Color(c), emissiveIntensity: e, depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide }); }
 function layoutCab(kind) {        // rebuilt when the view's shape or the kind of cab changes
   const A = camera.aspect, hw = CAB_H * A, hh = CAB_H;
@@ -2225,7 +2285,68 @@ function layoutCab(kind) {        // rebuilt when the view's shape or the kind o
   const dk = new THREE.Shape(); dk.moveTo(-hw * 1.5, dash - hh * 0.02); dk.quadraticCurveTo(0, dash + hh * 0.05, hw * 1.5, dash - hh * 0.02); dk.lineTo(hw * 1.5, -hh * 1.5); dk.lineTo(-hw * 1.5, -hh * 1.5); dk.closePath();
   const dm = new THREE.Mesh(new THREE.ShapeGeometry(dk, 12), cabMat("#2a2f35", 0.06)); dm.position.z = -CAB_D * 0.97; dm.renderOrder = 61; cab.add(dm);
   const edge = new THREE.Mesh(new THREE.PlaneGeometry(hw * 3, hh * 0.018), cabMat("#6a717a", 0.08)); edge.position.set(0, dash + hh * 0.008, -CAB_D * 0.965); edge.renderOrder = 61; cab.add(edge);
-  const pw = Math.min(hw * 1.05, hh * 2.6); cabPanel.scale.set(pw, pw, 1); cabPanel.position.set(0, dash - hh * 0.06 - pw * 110 / 1280, -CAB_D * 0.95); cabPanel.rotation.x = -0.18; cab.add(cabPanel);
+  const pw = Math.min(hw * 0.92, hh * 2.4); cabPanel.scale.set(pw, pw, 1); cabPanel.position.set(0, dash - hh * 0.06 - pw * 110 / 1280, -CAB_D * 0.95); cabPanel.rotation.x = -0.18; cab.add(cabPanel);
+  const sw = Math.min((hw - pw / 2) * 0.86, pw * 0.4), sy = dash - hh * 0.04 - sw * 170 / 640;
+  ctrlPanel.scale.set(sw, sw, 1); ctrlPanel.position.set(-(pw / 2 + sw / 2 + hw * 0.01), sy, -CAB_D * 0.95); ctrlPanel.rotation.set(-0.2, 0.18, 0); cab.add(ctrlPanel);
+  radioPanel.scale.set(sw, sw, 1); radioPanel.position.set(pw / 2 + sw / 2 + hw * 0.01, sy, -CAB_D * 0.95); radioPanel.rotation.set(-0.2, -0.18, 0); cab.add(radioPanel);
+}
+/* the train radio: LCD with the data link (system, base station, frequencies) and the DMR voice channel, link lamps, keys, the handset */
+function drawRadio(c, t, now) {
+  c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, 320, 170);
+  const rr = (x, y, w, h, r, fill, stroke) => { c.beginPath(); c.roundRect(x, y, w, h, r); if (fill) { c.fillStyle = fill; c.fill(); } if (stroke) { c.strokeStyle = stroke; c.lineWidth = 1.2; c.stroke(); } };
+  const txt = (s, x, y, size, col, al = "left", w = 600) => { c.font = `${w} ${size}px "IBM Plex Sans Condensed", "Arial Narrow", sans-serif`; c.fillStyle = col; c.textAlign = al; c.fillText(s, x, y); };
+  const g = c.createLinearGradient(0, 0, 0, 170); g.addColorStop(0, "#3a3f46"); g.addColorStop(1, "#22262b"); rr(2, 2, 316, 166, 10, null, null); c.fillStyle = g; c.fill(); rr(2, 2, 316, 166, 10, null, "#555c65");
+  txt(t_("v3.rTitle"), 14, 17, 10, "#c4cbd4", "left", 700);
+  /* handset in its cradle on the left, with a coiled cord */
+  rr(12, 28, 44, 118, 12, "#15171a", "#4a5058"); rr(20, 34, 28, 22, 8, "#2a2e33"); rr(20, 116, 28, 24, 8, "#2a2e33"); c.fillStyle = "#1c1f23"; c.fillRect(27, 56, 14, 60);
+  rr(24, 80, 20, 14, 3, "#8e2a2a"); txt("PTT", 34, 90, 7.5, "#f2f2f2", "center", 700);
+  c.strokeStyle = "#15171a"; c.lineWidth = 2; c.beginPath(); for (let i = 0; i <= 24; i++) { const y = 146 + i * 0.8, x = 34 + Math.sin(i * 1.3) * 4; i ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke();
+  /* LCD */
+  rr(66, 24, 240, 78, 6, "#0c1410", "#4a5058"); const lcd = c.createLinearGradient(0, 28, 0, 98); lcd.addColorStop(0, "#1d3a28"); lcd.addColorStop(1, "#13281b"); rr(70, 28, 232, 70, 4, null, null); c.fillStyle = lcd; c.fill();
+  const L = SIM.freqText ? SIM.freqText(t) : [];
+  L.slice(0, 3).forEach((s, i) => { let f = 10.5; c.font = `600 ${f}px "IBM Plex Mono", monospace`; while (c.measureText(s).width > 222 && f > 7) { f -= 0.5; c.font = `600 ${f}px "IBM Plex Mono", monospace`; } c.fillStyle = "#8df5b0"; c.textAlign = "left"; c.fillText(s, 76, 44 + i * 20); });
+  /* link lamps: data link and DMR voice */
+  const lampR = (x, on, lbl, col) => { c.save(); if (on) { c.shadowColor = col; c.shadowBlur = 10; } c.beginPath(); c.arc(x, 116, 6, 0, 6.2832); c.fillStyle = on ? col : "#1a1d21"; c.fill(); c.restore(); c.beginPath(); c.arc(x, 116, 6, 0, 6.2832); c.strokeStyle = "#4a5058"; c.stroke(); txt(lbl, x + 11, 120, 9, "#c4cbd4"); };
+  const dataOk = !!t.radio && !t.radioFail, dmrOk = SIM.dmrFor ? !!SIM.dmrFor(t) : !t.dmrFail;
+  lampR(76, dataOk, t_("v3.rData"), "#30d158"); lampR(190, dmrOk, t_("v3.rVoice"), "#30d158");
+  if (!dataOk || !dmrOk) { const bl = Math.floor(now / 500) % 2; if (bl) lampR(!dataOk ? 76 : 190, true, !dataOk ? t_("v3.rData") : t_("v3.rVoice"), "#ff453a"); }
+  /* keys */
+  const keys = ["1", "2", "3", "4", "5", "6", "ДСП", "ЭЦ", "SOS"];
+  keys.forEach((k, i) => { const x = 72 + i * 26, isS = k === "SOS"; rr(x, 132, 22, 18, 3, isS ? "#7a1f1f" : "#2a2e33", "#555c65"); txt(k, x + 11, 145, k.length > 2 ? 7 : 9, "#e6ebf5", "center", 700); });
+}
+/* the driver's left: brake pipe, main reservoir and brake cylinder gauges, driver's brake valve (No. 395) and controller positions, the vigilance button */
+function drawCtrl(c, t, now) {
+  c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, 320, 170);
+  const rr = (x, y, w, h, r, fill, stroke) => { c.beginPath(); c.roundRect(x, y, w, h, r); if (fill) { c.fillStyle = fill; c.fill(); } if (stroke) { c.strokeStyle = stroke; c.lineWidth = 1.2; c.stroke(); } };
+  const txt = (s, x, y, size, col, al = "center", w = 600) => { c.font = `${w} ${size}px "IBM Plex Sans Condensed", "Arial Narrow", sans-serif`; c.fillStyle = col; c.textAlign = al; c.fillText(s, x, y); };
+  const g = c.createLinearGradient(0, 0, 0, 170); g.addColorStop(0, "#2e3339"); g.addColorStop(1, "#1a1d21"); rr(2, 2, 316, 166, 10, null, null); c.fillStyle = g; c.fill(); rr(2, 2, 316, 166, 10, null, "#4a5058");
+  const a = t._acc || 0, brake = a < -0.12 && t.v > 0.3, hard = a < -0.6, drive = a > 0.03;
+  const tm = brake ? (hard ? 3.6 : 4.5) : 5.0, tc = brake ? (hard ? 3.8 : 1.6) : t.v < 0.2 ? 2.5 : 0, gr = 8.8;
+  const gauge = (cx, cy, r, v, max, lbl, red) => {
+    c.beginPath(); c.arc(cx, cy, r, 0, 6.2832); c.fillStyle = "#f1efe8"; c.fill(); c.strokeStyle = "#111"; c.lineWidth = 2; c.stroke();
+    const A = x => Math.PI * 0.75 + (x / max) * Math.PI * 1.5;
+    c.strokeStyle = "#222"; c.lineWidth = 1; for (let i = 0; i <= max; i++) { const an = A(i); c.beginPath(); c.moveTo(cx + Math.cos(an) * r * 0.78, cy + Math.sin(an) * r * 0.78); c.lineTo(cx + Math.cos(an) * r * 0.92, cy + Math.sin(an) * r * 0.92); c.stroke(); }
+    for (let i = 0; i <= max; i += 2) { const an = A(i); txt(String(i), cx + Math.cos(an) * r * 0.6, cy + Math.sin(an) * r * 0.6 + 3, 7, "#222"); }
+    const an = A(v); c.strokeStyle = red ? "#c0392b" : "#111"; c.lineWidth = 2; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(an) * r * 0.85, cy + Math.sin(an) * r * 0.85); c.stroke();
+    c.beginPath(); c.arc(cx, cy, 3, 0, 6.2832); c.fillStyle = "#111"; c.fill(); txt(lbl, cx, cy + r * 0.45, 8, "#333", "center", 700);
+  };
+  gauge(42, 46, 32, tm, 10, "ТМ", true); gauge(114, 46, 32, gr, 10, "ГР", false); gauge(186, 46, 32, tc, 10, "ТЦ", true);
+  txt(t_("v3.cBar"), 114, 92, 8, "#9aa3ad");
+  /* driver's brake valve: handle over its positions I–VI */
+  const pos = brake ? (hard ? 5 : 4) : 2, PX = i => 18 + (i - 1) * 22;
+  txt(t_("v3.c395"), 74, 108, 8.5, "#c4cbd4", "center", 700);
+  ["I", "II", "III", "IV", "V", "VI"].forEach((n, i) => { rr(PX(i + 1) - 9, 114, 18, 14, 3, i + 1 === pos ? "#ffd60a" : "#23272c", "#4a5058"); txt(n, PX(i + 1), 124.5, 8, i + 1 === pos ? "#111" : "#c4cbd4", "center", 700); });
+  /* controller: traction notches 0–16 */
+  const notch = drive ? Math.min(16, Math.round(2 + a * 40)) : 0;
+  txt(t_("v3.cKM") + " " + notch, 74, 146, 8.5, "#c4cbd4", "center", 700);
+  rr(14, 151, 120, 8, 4, "#23272c", "#4a5058"); rr(14, 151, 120 * notch / 16, 8, 4, drive ? "#30d158" : "#23272c");
+  /* vigilance button: flashes when the cab signal shows yellow or red-yellow, as the driver must confirm it */
+  const vig = t.eff === "Ж" || t.eff === "КЖ", on = vig && Math.floor(now / 450) % 2 === 0;
+  c.save(); if (on) { c.shadowColor = "#ffd60a"; c.shadowBlur = 16; } c.beginPath(); c.arc(262, 46, 24, 0, 6.2832); c.fillStyle = on ? "#ffd60a" : "#6b5a17"; c.fill(); c.restore();
+  c.beginPath(); c.arc(262, 46, 24, 0, 6.2832); c.strokeStyle = "#111"; c.lineWidth = 2; c.stroke(); txt("РБ", 262, 50, 12, "#111", "center", 700);
+  txt(t_("v3.cRB"), 262, 84, 8, "#c4cbd4");
+  rr(238, 104, 48, 24, 5, "#2a2e33", "#4a5058"); txt(t_("v3.cHorn"), 262, 120, 8.5, "#e6ebf5", "center", 700);
+  rr(238, 136, 48, 22, 5, "#2a2e33", "#4a5058"); txt(t_("v3.cSand"), 262, 151, 8.5, "#e6ebf5", "center", 700);
 }
 function drawPanel(c, t) {          // the same instruments as the desk's SVG, painted for the 3D panel (canvas units: 640 x 110, drawn at 2x)
   const code = t.eff, V = Math.round(t.v * 3.6), lim = Math.round(Math.min(t.vlim || t.ty.vmax, t.allow * 3.6)), vmax = t.ty.vmax > 200 ? 400 : t.ty.vmax > 120 ? 200 : 140;
@@ -2345,7 +2466,9 @@ function placeDesk(now) {
   if (!desk.hidden) desk.hidden = true;
   if (!t) { cab.visible = false; return; }
   layoutCab(t.type === "speed" || t.type === "hsr" ? "speed" : t.type === "sub" ? "sub" : t.type === "pass" ? "pass" : "cargo"); cab.visible = true;
-  if (now - deskT < 150) return; deskT = now; drawPanel(cabCtx, t); cab.userData.tx.needsUpdate = true;
+  if (now - deskT < 150) return; const dts = (now - deskT) / 1000; deskT = now; drawPanel(cabCtx, t); cab.userData.tx.needsUpdate = true;
+  const acc = t._pv == null ? 0 : (t.v - t._pv) / Math.max(0.05, dts * (SIM.S.k || 1)); t._pv = t.v; t._acc = (t._acc || 0) * 0.7 + acc * 0.3;
+  drawRadio(radioCtx, t, now); refreshTex(radioPanel, radioCtx); drawCtrl(ctrlCtx, t, now); refreshTex(ctrlPanel, ctrlCtx);
 }
 
 async function build() {
@@ -2432,4 +2555,4 @@ export async function show(v) {
 export const ready = () => built;
 export { cctv };
 export function focus(uid) { SIM.select("tr:" + uid); SIM.setFollow(uid); setShot("chase"); }
-export const debug = { pplPos: k => { const m = new THREE.Matrix4(), v = new THREE.Vector3(), o = []; for (let i = 0; i < Math.min(k, ppl.torso.count); i++) { ppl.torso.getMatrixAt(i, m); v.setFromMatrixPosition(m); o.push(v.toArray().map(a => +a.toFixed(1))); } return o; }, pplN: () => ppl ? ppl.torso.count : -1, pplAt: () => { if (!ppl) return null; for (const c of ppl.crowds.values()) if (c.list.length) return { x: c.list[c.list.length >> 1].x, z: c.P.edge, s: c.P.s, n: c.list.length }; return null; }, walkTo(d, look = 0, pitch = -0.08) { if (walk) Object.assign(walk, { d, look, pitch }); }, setQ: k => { qSet = k; QL = k === "auto" ? qAuto() : QK.indexOf(k) - 1; applyQ(); labelEnvBar(); }, q: () => ({ set: qSet, QL, slow: Math.round(qSlow) }), setShot: k => setShot(k), setWeather: k => { WEA.kind = k; labelEnvBar(); }, get camera() { return camera; }, get controls() { return controls; }, W, focusKm, get chunks() { return CHUNKS; }, get tiles() { return TILES; } };
+export const debug = { pplPos: k => { const m = new THREE.Matrix4(), v = new THREE.Vector3(), o = []; for (let i = 0; i < Math.min(k, ppl.torso.count); i++) { ppl.torso.getMatrixAt(i, m); v.setFromMatrixPosition(m); o.push(v.toArray().map(a => +a.toFixed(1))); } return o; }, pplN: () => ppl ? ppl.torso.count : -1, pplAt: () => { if (!ppl) return null; for (const c of ppl.crowds.values()) if (c.list.length) return { x: c.list[c.list.length >> 1].x, z: c.P.edge, s: c.P.s, n: c.list.length }; return null; }, walkTo(d, look = 0, pitch = -0.08) { if (walk) Object.assign(walk, { d, look, pitch }); }, get walk() { return walk; }, setQ: k => { qSet = k; QL = k === "auto" ? qAuto() : QK.indexOf(k) - 1; applyQ(); labelEnvBar(); }, q: () => ({ set: qSet, QL, slow: Math.round(qSlow) }), setShot: k => setShot(k), setWeather: k => { WEA.kind = k; labelEnvBar(); }, get camera() { return camera; }, get controls() { return controls; }, W, focusKm, get chunks() { return CHUNKS; }, get tiles() { return TILES; } };
