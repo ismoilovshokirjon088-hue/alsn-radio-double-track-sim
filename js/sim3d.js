@@ -1138,7 +1138,15 @@ let TRM = null;
 async function loadTrainModels() {
   try {
     const get = u => globalThis.LOADGEO ? globalThis.LOADGEO(u) : fetch(GEO.base + u).then(r => { if (!r.ok) throw new Error(u + " " + r.status); return u.endsWith(".json") ? r.json() : r.arrayBuffer(); });
-    const [meta, buf] = await Promise.all([get("trains.json"), get("trains.glb")]);
+    const [meta, buf, cmeta, cbuf] = await Promise.all([get("trains.json"), get("trains.glb"), get("cars.json").catch(() => null), get("cars.glb").catch(() => null)]);
+    const out = readGLB(buf, meta.models);
+    TRM = { models: out, textured: new Set(meta.textured) };
+    if (cbuf && cmeta) { const c = readGLB(cbuf, {}); VEHM = Object.keys(cmeta).map(k => ({ name: k, body: c[k + "_body"], trim: c[k + "_trim"], meta: cmeta[k] })).filter(v => v.body && v.trim); }
+  } catch (e) { console.warn("3D train models", e); TRM = null; }
+}
+let VEHM = null;
+function readGLB(buf, metas) {
+  {
     const dv = new DataView(buf), jl = dv.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl))), bin = 20 + jl + 8;
     const acc = i => { const a = J.accessors[i], v = J.bufferViews[a.bufferView], n = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type], off = bin + (v.byteOffset || 0) + (a.byteOffset || 0);
       const T = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array, 5121: Uint8Array }[a.componentType]; return new T(buf.slice(off, off + a.count * n * T.BYTES_PER_ELEMENT)); };
@@ -1157,10 +1165,10 @@ async function loadTrainModels() {
       geos.forEach((q, k) => { P.push(q.attributes.position.array); N.push(q.attributes.normal.array); U.push(q.attributes.uv.array); const ix = q.index.array; for (let i = 0; i < ix.length; i++) I[io + i] = ix[i] + vo; g.addGroup(io, ix.length, k); io += ix.length; vo += q.attributes.position.count; });
       const cat = (L, sz) => { const a = new Float32Array(L.reduce((m, x) => m + x.length, 0)); let o = 0; for (const x of L) { a.set(x, o); o += x.length; } return new THREE.BufferAttribute(a, sz); };
       g.setAttribute("position", cat(P, 3)); g.setAttribute("normal", cat(N, 3)); g.setAttribute("uv", cat(U, 2)); g.setIndex(new THREE.BufferAttribute(I, 1));
-      out[node.name] = { geo: g, mats: names, gm: names.map(nm => J.materials.find(m => m.name === nm)), meta: meta.models[node.name] };
+      out[node.name] = { geo: g, mats: names, gm: names.map(nm => J.materials.find(m => m.name === nm)), meta: metas[node.name] };
     }
-    TRM = { models: out, textured: new Set(meta.textured) };
-  } catch (e) { console.warn("3D train models", e); TRM = null; }
+    return out;
+  }
 }
 const TRMAT = {};
 function trainMat(name, gm) {
@@ -1504,6 +1512,18 @@ function buildCrossings() {
   const pg = new THREE.CylinderGeometry(0.08, 0.1, 6, 8); pg.translate(0, 3, 0); camPole = new THREE.InstancedMesh(pg, M.steel, 60);
   const hg = new THREE.BoxGeometry(0.22, 0.22, 0.5); hg.translate(0, 6.1, 0.3); camHead = new THREE.InstancedMesh(hg, mat("#e9ecef", { roughness: 0.4 }), 60);
   for (const m of [carBody, carGlass, carWheel, camPole, camHead]) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); }
+  /* the vehicles made in Blender (geo/cars.glb): a sedan, a microvan and a small truck; the paint takes each car's colour,
+     the trim (glass, lamps, bumpers) keeps its own. Turned so that the front faces -z, as the road traffic expects. */
+  if (VEHM && TRM) {
+    const paint = mat("#ffffff", { roughness: 0.28, metalness: 0.5 });
+    for (const v of VEHM) {
+      for (const g of [v.body.geo, v.trim.geo]) if (!g.userData.turned) { g.rotateY(Math.PI / 2); g.userData.turned = true; }
+      const mk = (g, m, n, col) => { const im = new THREE.InstancedMesh(g, m, n); if (col) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.count = 0; scene.add(im); return im; };
+      v.xb = mk(v.body.geo, paint, 80, true); v.xt = mk(v.trim.geo, v.trim.mats.map((nm, i) => trainMat(nm, v.trim.gm[i])), 80);
+      v.rb = mk(v.body.geo, paint, RC_N, true); v.rt = mk(v.trim.geo, v.trim.mats.map((nm, i) => trainMat(nm, v.trim.gm[i])), RC_N);
+    }
+    carWheel.count = 0;
+  }
   /* traffic on the main roads near the focus: the same car, its own instances */
   rcBody = new THREE.InstancedMesh(cg, carBody.material, RC_N); rcBody.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(RC_N * 3), 3);
   rcGlass = new THREE.InstancedMesh(gg, carGlass.material, RC_N); rcWheel = new THREE.InstancedMesh(wg, carWheel.material, RC_N * 4);
@@ -1513,6 +1533,7 @@ const RC_N = 260; let rcBody, rcGlass, rcWheel;
 const RCM = new THREE.Matrix4(), RCW = new THREE.Matrix4(), RCQ = new THREE.Quaternion(), RCV = new THREE.Vector3(), RCS = new THREE.Vector3(1, 1, 1), RCE = new THREE.Euler();
 function placeRoadCars(fw, now) {
   if (!rcBody) return;
+  const veh = VEHM && VEHM[0].rb; if (veh) for (const v of VEHM) v.rb.count = v.rt.count = 0;
   const ts = now / 1000, RR = [700, 1100, 1500][QL]; let n = 0, nw = 0;
   for (const [, t] of TILES) {
     if (!t.grp || !t.lanes) continue;
@@ -1533,6 +1554,12 @@ function placeRoadCars(fw, now) {
           if (Math.abs(x - fw.x) > RR || Math.abs(z - fw.z) > RR) continue;
           const y = C[a * 4 + 1] + (C[b * 4 + 1] - C[a * 4 + 1]) * q - 0.02;
           RCQ.setFromEuler(RCE.set(0, Math.atan2(-dx, -dz), 0)); RCV.set(x - ORG.x, y, z - ORG.z); RCM.compose(RCV, RCQ, RCS);
+          if (veh) {
+            const kk = Math.floor(h * 1000) % 20, v = VEHM[kk < 14 ? 0 : kk < 17 ? 1 : 2] || VEHM[0], j = v.rb.count, m = v.meta, ws = m.r / 0.32;
+            v.rb.setMatrixAt(j, RCM); v.rt.setMatrixAt(j, RCM); v.rb.setColorAt(j, CARC[Math.floor(h * 97) % CARC.length]); v.rb.count++; v.rt.count++;
+            for (const wx of [-m.track / 2, m.track / 2]) for (const wz of [-m.wb / 2, m.wb / 2]) { RCW.compose(RCV.set(wx, m.r, wz), RCQ.identity(), RCS.set(ws, ws, ws)); rcWheel.setMatrixAt(nw++, RCW.premultiply(RCM)); }
+            RCS.set(1, 1, 1); RCQ.setFromEuler(RCE.set(0, Math.atan2(-dx, -dz), 0)); n++; continue;
+          }
           rcBody.setMatrixAt(n, RCM); rcGlass.setMatrixAt(n, RCM); rcBody.setColorAt(n, CARC[Math.floor(h * 97) % CARC.length]);
           for (const [wx, wz] of [[-0.8, 1.45], [0.8, 1.45], [-0.8, -1.4], [0.8, -1.4]]) { RCW.makeTranslation(wx, 0.32, wz); rcWheel.setMatrixAt(nw++, RCW.premultiply(RCM)); }
           n++;
@@ -1540,14 +1567,24 @@ function placeRoadCars(fw, now) {
       }
     }
   }
-  rcBody.count = rcGlass.count = n; rcWheel.count = nw;
+  rcBody.count = rcGlass.count = veh ? 0 : n; rcWheel.count = nw;
+  if (veh) for (const v of VEHM) for (const im of [v.rb, v.rt]) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
   for (const m of [rcBody, rcGlass, rcWheel]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
 }
 const CARC = ["#f2f2ef", "#f2f2ef", "#c9ccd0", "#8e949a", "#1c1f24", "#2d3f5c", "#7a1f22", "#f2f2ef"].map(c => new THREE.Color(c));
 function placeCrossings(fk, now) {
   const S = SIM.S, blink = Math.floor(now / 500) % 2;
   let nc = 0, nw = 0;
-  const car = (x, z, dirZ, col) => {
+  if (VEHM && VEHM[0].xb) for (const v of VEHM) v.xb.count = v.xt.count = 0;
+  const car = (x, z, dirZ, col, kind) => {
+    if (VEHM && VEHM[0].xb) {          // a Blender vehicle: a sedan mostly, now and then a microvan or a small truck
+      const v = VEHM[kind % 10 < 7 ? 0 : kind % 10 < 9 ? 1 : 2] || VEHM[0], n = v.xb.count; if (n >= 80 || nw >= 630) return;
+      Q.setFromAxisAngle(YAX, dirZ > 0 ? Math.PI : 0); V3.set(x, 0, z); M4.compose(V3, Q, SC); const CM = wM(M4).clone();
+      v.xb.setMatrixAt(n, CM); v.xt.setMatrixAt(n, CM); v.xb.setColorAt(n, col); v.xb.count++; v.xt.count++;
+      const m = v.meta, ws = m.r / 0.32;
+      for (const wx of [-m.track / 2, m.track / 2]) for (const wz of [-m.wb / 2, m.wb / 2]) { RCW.compose(RCV.set(wx, m.r, wz), RCQ.identity(), RCS.set(ws, ws, ws)); carWheel.setMatrixAt(nw++, RCW.premultiply(CM)); }
+      RCS.set(1, 1, 1); return;
+    }
     if (nc >= 160) return;
     Q.setFromAxisAngle(YAX, dirZ > 0 ? 0 : Math.PI); V3.set(x, 0, z); M4.compose(V3, Q, SC);
     carBody.setMatrixAt(nc, wM(M4)); carGlass.setMatrixAt(nc, wM(M4)); carBody.setColorAt(nc, col);
@@ -1568,15 +1605,16 @@ function placeCrossings(fk, now) {
     B.bsig.forEach(l => l.material.color.set(S.xObst.has(x.id) ? "#ff3b30" : "#1a2333"));
     /* cars: the queue at each stop line, the ones crossing, and a car stalled on a track */
     const zo = Math.max(outerZ(x.km, -1), outerZ(x.km, 1)), stop = zo + 10;
-    for (let n = 0; n < Math.min(6, x.q[0]); n++) car(B.x - 1.75, -(stop + 3 + n * 6.5), 1, CARC[(n + x.id) % 8]);
-    for (let n = 0; n < Math.min(6, x.q[1]); n++) car(B.x + 1.75, stop + 3 + n * 6.5, -1, CARC[(n + x.id + 3) % 8]);
+    for (let n = 0; n < Math.min(6, x.q[0]); n++) car(B.x - 1.75, -(stop + 3 + n * 6.5), 1, CARC[(n + x.id) % 8], n * 7 + x.id * 3);
+    for (let n = 0; n < Math.min(6, x.q[1]); n++) car(B.x + 1.75, stop + 3 + n * 6.5, -1, CARC[(n + x.id + 3) % 8], n * 5 + x.id * 7 + 1);
     for (const c of x.cars) {
       const p = Math.min(1, (S.rt - c.t0) / SIM.CAR_T), d = c.side === 0 ? 1 : -1;
       const z = c.stuck ? TRZ[c.side === 0 ? 1 : 2] : d * (-stop + p * (2 * stop + 6));
-      car(B.x + (c.side === 0 ? -1.75 : 1.75), z, d, c.stuck ? CARC[6] : CARC[(Math.round(c.t0) + x.id) % 8]);
+      car(B.x + (c.side === 0 ? -1.75 : 1.75), z, d, c.stuck ? CARC[6] : CARC[(Math.round(c.t0) + x.id) % 8], c.stuck ? 0 : Math.round(c.t0) * 3 + x.id);
     }
   }
   carBody.count = carGlass.count = nc; carWheel.count = nw;
+  if (VEHM && VEHM[0].xb) for (const v of VEHM) for (const im of [v.xb, v.xt]) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
   /* CCTV cameras on poles, near the focus */
   let np = 0; const T = SIM.T;
   for (const c of T.cam) {

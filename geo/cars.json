@@ -1,0 +1,21 @@
+{
+ "sedan": {
+  "len": 4.48,
+  "wb": 2.62,
+  "r": 0.31,
+  "track": 1.46
+ },
+ "van": {
+  "len": 3.5,
+  "wb": 1.84,
+  "r": 0.27,
+  "track": 1.2
+ },
+ "truck": {
+  "len": 6.0,
+  "wb": 3.4,
+  "r": 0.4,
+  "track": 1.7,
+  "wheels_rear_dual": true
+ }
+}
