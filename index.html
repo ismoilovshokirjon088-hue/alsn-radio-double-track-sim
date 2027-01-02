@@ -19,6 +19,7 @@ header{border-bottom:1px solid var(--edge);background:#0d1628}
 .hd{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;max-width:1500px;margin:0 auto;padding:10px 18px}
 .brand h1{font:600 clamp(19px,2.4vw,26px)/1.15 "IBM Plex Sans Condensed",sans-serif;margin:0;letter-spacing:.01em}
 .brand p{margin:2px 0 0;color:var(--mute);font-size:14px;max-width:80ch}
+.secsel{background:var(--pane2,#141c2e);color:inherit;border:1px solid #2a3550;border-radius:6px;font:inherit;font-size:13px;padding:2px 6px;max-width:32ch}
 .clock{font:600 30px/1 "IBM Plex Sans Condensed",sans-serif;font-variant-numeric:tabular-nums;color:var(--acc)}
 .langs{display:flex;border:1px solid var(--edge);border-radius:6px;overflow:hidden}
 .langs button{font:600 14px "IBM Plex Sans",sans-serif;min-height:40px;min-width:46px;padding:0 10px;border:0;background:transparent;color:var(--ink);cursor:pointer}
@@ -409,6 +410,30 @@ const BJ = [0], BST = [];
 })();
 const NB = BJ.length - 1, bS = b => BJ[b], bE = b => BJ[b + 1], bMid = b => (BJ[b] + BJ[b + 1]) / 2;
 const stBlock = Object.fromEntries(BST.map((v, b) => [v, b]).filter(x => x[0] != null));
+/* single-track stretches (sections of the network where OpenStreetMap shows one track). Both directions use the same
+   blocks; as on a single line with automatic block and a reversible direction, a train enters the stretch between two
+   stations only when no train of the other direction is in it or has it set, and waits for the meet in a siding of the
+   station before it. A train is let onto the stretch only if the station at its far end can take it (its main track is
+   free and the stretch beyond is open, or a siding there is free), so two trains never face each other. */
+const SGL = SEC && Array.isArray(SEC.single) ? SEC.single : [];
+const MEETST = ST.map((st, i) => [st, i]).filter(([st]) => !st.op).map(([, i]) => i);
+const GATES = [];
+for (let q = 0; q < MEETST.length - 1; q++) {
+  const ia = MEETST[q], ib = MEETST[q + 1], A = ST[ia], B = ST[ib];
+  if (!SGL.some(([x, y]) => x < B.k - 1e-6 && y > A.k + 1e-6)) continue;
+  const b0 = stBlock[ia] + 1, b1 = stBlock[ib] - 1; if (b1 < b0) continue;
+  GATES.push({ j: GATES.length, a: ia, b: ib, b0, b1, occ: 0, res: null, open: { 1: true, "-1": true } });
+}
+const gateOfBlock = new Int16Array(NB).fill(-1); GATES.forEach(g => { for (let b = g.b0; b <= g.b1; b++) gateOfBlock[b] = g.j; });
+const singleSt = new Set(MEETST.filter(i => { const ga = GATES.some(g => g.b === i), gb = GATES.some(g => g.a === i); return (ga || i === 0) && (gb || i === ST.length - 1) && (ga || gb); }));
+const sglBlock = b => b >= 0 && b < NB && (gateOfBlock[b] >= 0 || (BST[b] != null && singleSt.has(BST[b])));
+const sglRanges = (() => { const r = []; for (let b = 0; b < NB; b++) if (sglBlock(b)) { if (r.length && Math.abs(r[r.length - 1][1] - bS(b)) < 1e-6) r[r.length - 1][1] = bE(b); else r.push([bS(b), bE(b)]); } return r; })();
+function blockDir(b) {          // the direction set on a single-track block (0: none)
+  const gd = g => g.res ? g.res.dir : g.occ;
+  if (gateOfBlock[b] >= 0) return gd(GATES[gateOfBlock[b]]);
+  if (BST[b] != null) for (const g of GATES) if ((g.a === BST[b] || g.b === BST[b]) && gd(g)) return gd(g);
+  return 0;
+}
 /* level crossings on the stretches, equipped as the Инструкция по сигнализации describes for a guarded crossing with
    automatic crossing signalling: crossing lights (two red flashing, white flashing while open), automatic barriers,
    УЗП barrier plates, barrier signals for each track 50 m before the crossing (dark, red on closure) and "С" whistle
@@ -614,7 +639,7 @@ function occ() {
     if (onSiding(t)) continue;
     const lo = Math.max(0, Math.min(t.s, tailOf(t))), hi = Math.min(LEN - 1e-6, Math.max(t.s, tailOf(t)));
     if (hi < 0 || lo > LEN || hi < lo) continue;
-    for (let b = blockAt(lo); b <= blockAt(hi); b++) o[t.tr].set(b, t);
+    for (let b = blockAt(lo); b <= blockAt(hi); b++) { o[t.tr].set(b, t); if (GATES.length && sglBlock(b)) o[3 - t.tr].set(b, t); }
   }
   OCC = o;
 }
@@ -625,6 +650,7 @@ const onSiding = t => !!t.sid && inYardAll(t);
 function pickSiding(t, i) {
   const st = ST[i]; if (st.op) return null;
   const opts = t.tr === 1 ? [["3", 1], ["5", 3]] : [["4", 2], ["6", 4]];
+  if (singleSt.has(i)) opts.push(...(t.tr === 1 ? [["4", 2], ["6", 4]] : [["3", 1], ["5", 3]]));
   for (const [n, need] of opts) if (st.y >= need && !S.sid[i + ":" + n]) return n;
   return null;
 }
@@ -634,7 +660,11 @@ const xBlk = b => S.xObst.size > 0 && XG.some(x => x.b === b && S.xObst.has(x.id
 const occX = (tr, b) => occBy(tr, b) || (b >= 0 && b < NB && xBlk(b));
 /* a signal at the far end of block b that the station dispatcher has closed: the exit signal of a station block, or the
    entry signal of the next station */
+const lane1 = t => t.tr === 1 || (GATES.length > 0 && sglBlock(blockAt(Math.max(0, Math.min(LEN - 1e-6, t.s)))) && !(t.sid && Math.abs(t.s - ST[t.sidSt].k) <= yardHalf(ST[t.sidSt])));   // drawn on track I (a single-track stretch has only that)
+function gateAhead(tr, i) { const d = dirOf(tr); return GATES.find(g => (d > 0 ? g.a : g.b) === i); }
+function gateShut(tr, i) { const g = gateAhead(tr, i), d = dirOf(tr); return !!g && !(g.res ? g.res.dir === d : g.open[d]); }
 function closedAt(tr, b) {
+  if (GATES.length && BST[b] != null && gateShut(tr, BST[b])) return true;
   if (!S.closed.size) return false;
   const d = dirOf(tr);
   if (BST[b] != null && S.closed.has("x" + tr + ":" + BST[b])) return true;
@@ -646,6 +676,7 @@ function aspect(sg) {
   if (S.closed.has(sg.key)) return "К";
   if (sg.sid) { const t = S.sid[sg.st + ":" + sg.sid]; if (!t || t.dwell > 0 || t.hold) return "К"; }
   if (sg.kind === "exit") { const t = occBy(sg.tr, stBlock[sg.st]); if (t && t.dwell > 0) return "К"; }
+  if (sg.kind === "exit" && GATES.length && gateShut(sg.tr, sg.st)) return "К";
   if (occX(sg.tr, sg.b)) return "К";
   if (sg.kind === "entry") {
     const ap = occBy(sg.tr, sg.b - d); if (ap && ap.sid && ap.sidSt === sg.st) return "ЖЖ";     // route to a siding: two yellow
@@ -665,6 +696,7 @@ function stretchOf(s) { let a = ST[0], b = ST[ST.length - 1]; for (let i = 0; i 
 const stopPoint = (t, i) => Math.max(0.02, Math.min(LEN - 0.02, ST[i].k + t.dir * (ST[i].op ? 0.08 : t.ty.len / 2000)));
 function stopsAt(t, i) {
   if (t.type === "sub" && i > SUB_END) return false;
+  if (t.meetAt === i) return true;
   if (i === t.from) return false;
   if (i === t.to) return t.type === "sub";      // long-distance trains run on beyond the section
   return t.ty.stops(ST[i]);
@@ -686,7 +718,8 @@ function spawn(type, tr) {
   if (d > 0) head = from === 0 ? L + 0.05 : ST[from].k + L / 2;
   else head = from === ST.length - 1 ? LEN - L - 0.05 : ST[from].k - L / 2;
   const lo = Math.min(head, head - d * L) - 2.2, hi = Math.max(head, head - d * L) + 2.2;
-  for (const t of S.trains) if (t.tr === tr) { const a = Math.min(t.s, tailOf(t)), b = Math.max(t.s, tailOf(t)); if (b > lo && a < hi) return false; }
+  for (const t of S.trains) if (t.tr === tr || (GATES.length && singleSt.has(from))) { const a = Math.min(t.s, tailOf(t)), b = Math.max(t.s, tailOf(t)); if (b > lo && a < hi) return false; }
+  if (GATES.length) { const g = GATES.find(q => (d > 0 ? q.a : q.b) === from); if (g && !g.open[d] && !(g.res && g.res.dir === d)) return false; }
   const n = S.numc[tr]++, no = "UZT " + String((2 * n + (tr === 2 ? 0 : 1)) % 1000).padStart(3, "0");
   const t = { uid: ++UID, no, type, ty, tr, dir: d, s: head, v: 0, served: new Set([from]), from, to,
     dwell: type === "pass" || type === "sub" ? 30 : 0, bs: null, rail: "З", radio: null, eff: "З", mis: false, blk: null, allow: 0, tgt: null, done: false, lastStop: from, hold: false, radioFail: false, alsnFail: false, sid: null, sidSt: null, vlim: 0 };
@@ -697,7 +730,7 @@ function spawn(type, tr) {
 function schedule() {
   for (const type in TYPES) for (const tr of [1, 2]) {
     const key = type + tr;
-    if (S.clock >= S.next[key]) S.next[key] = spawn(type, tr) ? S.clock + TYPES[type].hw * 60 * S.dens * (0.8 + 0.4 * Math.random()) : S.clock + 60;
+    if (S.clock >= S.next[key]) S.next[key] = spawn(type, tr) ? S.clock + TYPES[type].hw * 60 * S.dens * (GATES.length ? 2 : 1) * (0.8 + 0.4 * Math.random()) : S.clock + 60;
   }
 }
 /* what the RBC knows ahead of the train: free track up to the first block that is occupied or has no working KPTSh */
@@ -730,6 +763,7 @@ function moveTrain(t, dt) {
   if (t.sid && t.dwell <= 0 && !inYardAll(t) && t.sidSt !== (ns && ns.i)) { delete S.sid[t.sidSt + ":" + t.sid]; t.sid = null; t.sidSt = null; }
   if (t.sid && t.dwell <= 0 && inYardAll(t) && S.closed.has("s" + t.tr + ":" + t.sidSt + "-" + t.sid)) { t.v = 0; t.allow = 0; t.tgt = [0, 0]; return; }
   if (t.dwell > 0) { t.v = 0; t.allow = 0; t.tgt = null; if (!t.hold) t.dwell -= dt; if (t.dwell <= 0 && t.lastStop === t.to) t.done = true; return; }
+  if (t.meetAt != null && t.lastStop === t.meetAt && t.served.has(t.meetAt)) { t.v = 0; t.allow = 0; t.tgt = [0, 0]; t.wait = (t.wait || 0) + dt; return; }   // waiting for the meet
   // speed limit: the section's limit and the train's design speed; without the radio channel ALSN alone allows 160 km/h
   let vlim = Math.min(ty.vmax, S.lim[perOf(t.s)]);
   if (t.prsLim) { if (t.prsTo == null || (t.s - ST[t.prsTo].k) * t.dir > 0) { t.prsLim = null; t.prsTo = null; } else vlim = Math.min(vlim, t.prsLim); }
@@ -778,6 +812,7 @@ function step(dt) {
       return true;
     });
     occ();
+    gateStep();
     sensorEvents();
     xingStep();
     const sec = Math.floor(S.clock); if (sec !== S.hSec) { S.hSec = sec; for (const t of S.trains) { (t.hist || (t.hist = [])).push([t.rail, t.radio, t.mis ? 1 : 0]); if (t.hist.length > HIST_N) t.hist.shift(); } }
@@ -785,6 +820,47 @@ function step(dt) {
   S.rt += dt; for (const x of XG) roadStep(x);
   let on = 0; for (const s of T.sen) if (senRoute(s)) on++;
   S.msgs += on * dt * S.k / 60; S.senOn = on;
+}
+function gateStep() {
+  if (!GATES.length) return;
+  const span = t => { const lo = Math.max(0, Math.min(t.s, tailOf(t))), hi = Math.min(LEN - 1e-6, Math.max(t.s, tailOf(t))); return [blockAt(lo), blockAt(hi)]; };
+  for (const g of GATES) g.occ = 0;
+  for (const t of S.trains) { if (onSiding(t)) continue; const [bl, bh] = span(t); for (const g of GATES) if (bh >= g.b0 && bl <= g.b1) g.occ = t.dir; }
+  for (const g of GATES) if (g.res) {
+    for (const u of [...g.res.uids]) { const t = S.trains.find(x => x.uid === u); if (!t) { g.res.uids.delete(u); continue; } const [bl, bh] = span(t); if (t.dir > 0 ? bl > g.b1 : bh < g.b0) g.res.uids.delete(u); }
+    if (!g.res.uids.size) g.res = null;
+  }
+  const free = (g, d) => (g.occ === 0 || g.occ === d) && (!g.res || g.res.dir === d);
+  /* the stretches a train of direction d must have set to enter g: none if the station at the far end can take it (it
+     has two main tracks, or a siding free for the train to wait in); otherwise the next stretch too, set through the
+     station, and so on. null: the train may not enter now. The main track of a station with one main track stays free
+     for the train it meets. */
+  const gateBeyond = (F, d) => GATES.find(q => (d > 0 ? q.a : q.b) === F);
+  const chain = (g, d, depth = 0) => {
+    const F = d > 0 ? g.b : g.a; if (!singleSt.has(F) || F === 0 || F === ST.length - 1) return [];
+    if (S.trains.some(x => x.meetAt === F && !onSiding(x) && stAt(x.s) === F)) return null;
+    const gb = gateBeyond(F, d); if (!gb) return [];
+    const thru = gb.res && gb.res.dir === d ? gb.res.uids : new Set();
+    const used = ["3", "4", "5", "6"].slice(0, ST[F].y).filter(n => S.sid[F + ":" + n]).length;
+    const coming = g.res && g.res.dir === d ? [...g.res.uids].filter(u => !thru.has(u)).length : 0;
+    if (ST[F].y - used - coming > 0) return [];
+    if (depth > 6 || !free(gb, d)) return null;
+    const sub = chain(gb, d, depth + 1); return sub ? [gb, ...sub] : null;
+  };
+  for (const g of GATES) for (const d of [1, -1]) { g.ch = g.ch || {}; g.ch[d] = free(g, d) ? chain(g, d) : null; g.open[d] = !!g.ch[d]; }
+  const reserve = (g, d, u) => { if (!g.res) g.res = { dir: d, uids: new Set() }; g.res.uids.add(u); };
+  for (const t of S.trains) {
+    const hb = blockAt(Math.max(0, Math.min(LEN - 1e-6, t.s)));
+    let g = null, best = 5;
+    for (const q of GATES) {
+      if (q.res && q.res.uids.has(t.uid)) continue;
+      const dist = t.dir > 0 ? (hb < q.b0 ? bS(q.b0) - t.s : -1) : (hb > q.b1 ? t.s - bE(q.b1) : -1);
+      if (dist >= 0 && dist < best) { best = dist; g = q; }
+    }
+    if (!g) { if (t.meetAt != null && !GATES.some(q => (t.dir > 0 ? q.a : q.b) === t.meetAt && !(q.res && q.res.uids.has(t.uid)))) t.meetAt = null; continue; }
+    if (g.open[t.dir]) { reserve(g, t.dir, t.uid); for (const q of g.ch[t.dir]) reserve(q, t.dir, t.uid); if (t.meetAt != null) { log("log.meetGo", { t: t.no, s: ST[t.meetAt] }); t.meetAt = null; } }
+    else if (t.meetAt == null) { t.meetAt = t.dir > 0 ? g.a : g.b; log("log.meet", { t: t.no, s: ST[t.meetAt] }); }
+  }
 }
 /* crossing: notification when a train enters the notification section (40 s at the limit), lights flash, barriers come
    down after 8 s, УЗП rise after 14 s; it opens when no train is in the notification sections or on the crossing */
@@ -970,10 +1046,11 @@ function renderStatic() {
   for (const tr of [1, 2]) {
     const y = tr === 1 ? Y.trI : Y.trII;
     sv("text", { x: X(Math.max(0, rk0)) + 6, y: y + (tr === 1 ? -6 : 14), class: "num", style: "fill:#93a0b8" }, g, trName(tr));
+    if (tr === 2 && GATES.length) for (const gt of GATES) if (vis(bS(gt.b0), bE(gt.b1))) sv("text", { x: (X(Math.max(rk0, bS(gt.b0))) + X(Math.min(rk1, bE(gt.b1)))) / 2, y: y + 4, "text-anchor": "middle", class: "num", style: "fill:#93a0b8" }, g, t_("s.single"));
     for (let b = blockAt(Math.max(0, rk0)); b <= blockAt(Math.min(LEN, rk1)); b++) {
       const a = X(bS(b)), e = X(bE(b)), gb = sv("g", { "data-o": "blk:" + tr + ":" + b }, g);
       const o = sv("line", { x1: a, y1: y, x2: e, y2: y, stroke: "#ff453a", "stroke-width": 8, opacity: 0, filter: "url(#glow)" }, gb);
-      const rail = sv("line", { x1: a, y1: y, x2: e, y2: y, stroke: "#c9d1df", "stroke-width": 3 }, gb);
+      const sg1 = tr === 2 && GATES.length && sglBlock(b), rail = sv("line", { x1: a, y1: y, x2: e, y2: y, stroke: "#c9d1df", "stroke-width": sg1 ? 1 : 3, opacity: sg1 ? 0.15 : 1, "stroke-dasharray": sg1 ? "4 6" : null }, gb);
       sv("line", { x1: a, y1: y - 5, x2: a, y2: y + 5, stroke: "#c9d1df", "stroke-width": 1.5 }, gb);
       sv("rect", { x: a, y: y - 10, width: e - a, height: 20, fill: "transparent" }, gb);
       refs.blk[tr + ":" + b] = { o, rail };
@@ -1057,7 +1134,7 @@ function syncTrains() {
     const body = sv("rect", { y: -5, height: 10, rx: 3, fill: t.ty.color, stroke: "#0a1120", "stroke-width": 1 }, gt);
     const loco = sv("rect", { y: -6, height: 12, rx: 3, fill: "#f2f5fa", stroke: "#0a1120", "stroke-width": 1 }, gt);
     const ant = sv("circle", { r: 2.2, fill: "#ffb347" }, gt);
-    const lab = sv("text", { y: t.tr === 1 ? -11 : 21, "text-anchor": "middle", class: "num" }, gt, t.no);
+    const lab = sv("text", { y: lane1(t) ? -11 : 21, "text-anchor": "middle", class: "num" }, gt, t.no);
     const lamp = sv("circle", { r: 4, stroke: "#0a1120", "stroke-width": 1 }, gt);
     const hit = sv("rect", { y: -14, height: 40, fill: "transparent" }, gt);
     TG.set(t.uid, { g: gt, body, loco, ant, lab, lamp, hit });
@@ -1114,12 +1191,12 @@ function drawDynamic(now) {
     const G = TG.get(t.uid), xh = XC(t.s), xt = XC(tailOf(t));
     if (Math.max(xh, xt) < -40 || Math.min(xh, xt) > W + 40) { G.g.setAttribute("display", "none"); continue; }
     G.g.removeAttribute("display");
-    const yard = t.sid && Math.abs(t.s - ST[t.sidSt].k) <= yardHalf(ST[t.sidSt]), y = yard ? SIDY[t.sid] : t.tr === 1 ? Y.trI : Y.trII, len = Math.max(28, Math.abs(xh - xt)), x0 = t.dir > 0 ? xh - len : xh, lw = Math.min(14, len * 0.25), on = SEL === "tr:" + t.uid;
+    const yard = t.sid && Math.abs(t.s - ST[t.sidSt].k) <= yardHalf(ST[t.sidSt]), y = yard ? SIDY[t.sid] : lane1(t) ? Y.trI : Y.trII, len = Math.max(28, Math.abs(xh - xt)), x0 = t.dir > 0 ? xh - len : xh, lw = Math.min(14, len * 0.25), on = SEL === "tr:" + t.uid;
     G.g.setAttribute("transform", `translate(0,${y})`);
     G.body.setAttribute("x", x0); G.body.setAttribute("width", len);
     G.loco.setAttribute("x", t.dir > 0 ? xh - lw : xh); G.loco.setAttribute("width", lw);
     G.ant.setAttribute("cx", xh - t.dir * lw / 2); G.ant.setAttribute("cy", -8);
-    G.lamp.setAttribute("cx", xh - t.dir * (lw + 4)); G.lamp.setAttribute("cy", t.tr === 1 ? -15 : 17);
+    G.lamp.setAttribute("cx", xh - t.dir * (lw + 4)); G.lamp.setAttribute("cy", lane1(t) ? -15 : 17);
     G.lab.setAttribute("x", xh - t.dir * (lw + 36));
     G.body.setAttribute("fill", t.hold ? "#ff453a" : t.ty.color);
     const [c1, c2] = CODES[t.eff]; G.lamp.setAttribute("fill", c1); G.lamp.setAttribute("stroke", c1 === c2 ? "#0a1120" : c2);
@@ -1130,7 +1207,7 @@ function drawDynamic(now) {
   const gl = $("gL"); gl.textContent = "";
   for (const t of S.trains) {
     const x = XC(t.s); if (x < -200 || x > W + 200) continue;
-    const y = (t.tr === 1 ? Y.trI : Y.trII) - 8;
+    const y = (lane1(t) ? Y.trI : Y.trII) - 8;
     for (const c of cands(t).slice(0, 2)) {
       const [bx, by] = bsXY(c.b), serving = c.b.i === t.bs;
       sv("line", { x1: x, y1: y, x2: bx, y2: by, stroke: serving && !nodeOk(c.b.i) ? "#ffd60a" : "#ffb347", "stroke-width": serving ? 1.8 : 1, "stroke-dasharray": serving ? "7 5" : "2 6", opacity: serving ? 0.85 : 0.45 }, gl);
@@ -1166,7 +1243,7 @@ function radioPulses(now) {
   for (const t of S.trains) {
     if (t.bs === null) continue;
     const x = XC(t.s); if (x < 0 || x > W) continue;
-    const B = T.bs[t.bs], y = (t.tr === 1 ? Y.trI : Y.trII) - 8, by = B.top ? Y.bsTtop + 4 : Y.bsBtop + 4;
+    const B = T.bs[t.bs], y = (lane1(t) ? Y.trI : Y.trII) - 8, by = B.top ? Y.bsTtop + 4 : Y.bsBtop + 4;
     PKT.push({ pts: [[t.s, y], [B.km, by]], t0: now, col: "#ffb347", dur: 500 });
     if (nodeOk(B.i)) PKT.push({ pts: [[B.km, by], [t.s, y]], t0: now + 650, col: "#30d158", dur: 500 });
   }
@@ -1191,13 +1268,13 @@ function drawHighlight() {
   const [kind, a, b] = SEL.split(":");
   if (kind === "tr") {
     const t = S.trains.find(x => x.uid === +a); if (!t) return;
-    const x = XC(t.s), y = t.tr === 1 ? Y.trI : Y.trII;
+    const x = XC(t.s), y = lane1(t) ? Y.trI : Y.trII;
     if (t.bs !== null) { const B = T.bs[t.bs], [bx, by] = bsXY(B); sv("line", { x1: x, y1: y - 8, x2: bx, y2: by, stroke: "#49d6ff", "stroke-width": 4, opacity: 0.4 }, g); ring(g, bx, by + 20, 24); if (ROUTE.path[t.bs]) hlEdges(g, ROUTE.path[t.bs]); }
     const s = T.senBy[t.tr + ":" + blockAt(t.s)]; ring(g, XC(s.km), (s.tr === 1 ? Y.cabI : Y.cabII) + 6, 12);
     const r = senRoute(s); if (r) hlEdges(g, r.edges);
   } else if (kind === "bs") {
     const B = T.bs[+a], [bx, by] = bsXY(B); ring(g, bx, by + 20, 26); if (ROUTE.path[B.i]) hlEdges(g, ROUTE.path[B.i]);
-    for (const t of S.trains) if (t.bs === B.i) sv("line", { x1: XC(t.s), y1: (t.tr === 1 ? Y.trI : Y.trII) - 8, x2: bx, y2: by, stroke: "#49d6ff", "stroke-width": 4, opacity: 0.4 }, g);
+    for (const t of S.trains) if (t.bs === B.i) sv("line", { x1: XC(t.s), y1: (lane1(t) ? Y.trI : Y.trII) - 8, x2: bx, y2: by, stroke: "#49d6ff", "stroke-width": 4, opacity: 0.4 }, g);
   } else if (kind === "sen") {
     const s = T.senBy[a + ":" + b]; ring(g, XC(s.km), (s.tr === 1 ? Y.cabI : Y.cabII) + 6, 13);
     const r = senRoute(s); if (r) { hlEdges(g, r.edges); ring(g, XC(r.via.km), r.cable === "A" ? Y.cA : Y.cB, 10); }
@@ -2527,7 +2604,7 @@ if (SHORT) { V.w = 12; V.k0 = ST[RBC_ST].k - 6.5; } else { V.k0 = ST[RBC_ST].k -
 buildOverview(); viewChanged();
 requestAnimationFrame(frame);
 /* 3D view (js/sim3d.js): loaded on the first press of the 3D button; it reads the model through this bridge */
-window.SIM = { hms, freqText, dmrFor, camState: n => { const c = T.cam[n]; return S.camOff.has(c.n) ? "off" : camRoute(c) ? "ok" : "nolink"; }, camPlace: n => { const c = T.cam[n]; return c.kind === "xg" ? xName(XG[c.ref]) : stName(ST[c.ref]); }, get S() { return S; }, ST, LEN, TYPES, THR, tailOf, yardHalf, stName, get V() { return V; }, viewChanged, get follow() { return follow; }, setFollow(u) { follow = u; }, select, openCab, get SEL() { return SEL; },
+window.SIM = { hms, freqText, dmrFor, step, blockAt, sglBlock, onSiding, GATES, sglRanges, blockDir, camState: n => { const c = T.cam[n]; return S.camOff.has(c.n) ? "off" : camRoute(c) ? "ok" : "nolink"; }, camPlace: n => { const c = T.cam[n]; return c.kind === "xg" ? xName(XG[c.ref]) : stName(ST[c.ref]); }, get S() { return S; }, ST, LEN, TYPES, THR, tailOf, yardHalf, stName, get V() { return V; }, viewChanged, get follow() { return follow; }, setFollow(u) { follow = u; }, select, openCab, get SEL() { return SEL; },
   get T() { return T; }, aspect, ASP, senState, senRoute, senLit: s => OCC[s.tr].has(s.b), nodeOk, disp, SIDZ: null, openObj: id => openObj(id),
   XG, xState, XWARN_S, XLOWER_S, CAR_T, camRoute, BJ, NB, railCode, CODES };
 let V3D = null;

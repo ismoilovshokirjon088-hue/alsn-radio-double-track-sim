@@ -211,12 +211,13 @@ function placeSleepers(fx) {
 const LAY = { tracks: [], diags: [], st: [], bridges: [] };
 function layout() {
   const L = SIM.LEN * KM;
-  LAY.tracks.push([0, L, TRZ[1]], [0, L, TRZ[2]]);
+  LAY.tracks.push([0, L, TRZ[1]]);
+  { let x = 0; for (const [a, b] of [...SGLR()].sort((p, q) => p[0] - q[0])) { if (a * KM > x) LAY.tracks.push([x, a * KM, TRZ[2]]); x = Math.max(x, b * KM); } if (x < L) LAY.tracks.push([x, L, TRZ[2]]); }
   SIM.ST.forEach((st, i) => {
     const k = st.k * KM, h = SIM.yardHalf(st) * KM, th = SIM.THR * KM;
     const sid = [["3", 1], ["4", 2], ["5", 3], ["6", 4]].filter(([, need]) => !st.op && st.y >= need).map(([n]) => n);
     for (const n of sid) {
-      const z = SIDZ[n], zm = TRZ[z < 0 ? 1 : 2];
+      const z = SIDZ[n], zm = z < 0 || sglAt(st.k) ? TRZ[1] : TRZ[2];
       LAY.tracks.push([Math.max(0, k - h), Math.min(L, k + h), z]);
       if (k - h - th > 0) LAY.diags.push([k - h - th, zm, k - h, z]);
       if (k + h + th < L) LAY.diags.push([k + h, z, k + h + th, zm]);
@@ -227,6 +228,12 @@ function layout() {
   TRACKS.push(...LAY.tracks);
 }
 const onBridge = x => LAY.bridges.some(([a, b]) => x > a - 2 && x < b + 2);
+/* single-track stretches of a network section (SIM.sglRanges, km): one main track there, the one at TRZ[1]; trains of
+   track II move over to it through the station throat (ramp of 150 m) */
+const SGLR = () => SIM.sglRanges || [];
+const sglAt = km => SGLR().some(([a, b]) => km >= a && km <= b);
+function sglW(km) { let w = 0; for (const [a, b] of SGLR()) w = Math.max(w, Math.min(1, Math.max(0, Math.min(km - a, b - km) / 0.15 + 0.5))); return w; }
+const trz = (tr, km) => tr === 1 ? TRZ[1] : TRZ[2] + (TRZ[1] - TRZ[2]) * sglW(km);
 /* half width of the formation on one side: the outermost track, the platform, the station square */
 function formHalf(km, side) {
   let w = outerZ(km, side) + 3.6;
@@ -392,7 +399,7 @@ function buildMasts() {
   wires = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: "#3a3f46" })); wires.frustumCulled = false; scene.add(wires);
 }
 function outerZ(km, side) {         // z of the outermost track on one side at a km, for masts and labels
-  let z = 2.05;
+  let z = side > 0 && sglAt(km) ? -2.05 : 2.05;
   for (const st of SIM.ST) {
     if (st.op || Math.abs(km - st.k) > SIM.yardHalf(st) + SIM.THR) continue;
     if (side < 0) { if (st.y >= 3) z = 12.65; else if (st.y >= 1) z = Math.max(z, 7.35); }
@@ -405,8 +412,9 @@ const pw = (P, x, y, z) => { W(x, y, z, VW); P.push(VW.x, VW.y, VW.z); };
 function placeMasts(fx) {
   const x0 = Math.floor(fx / MAST_STEP) * MAST_STEP - (MAST_N / 2) * MAST_STEP;
   for (let i = 0; i < MAST_N; i++) {
-    const x = x0 + i * MAST_STEP, ok = x >= 0 && x <= SIM.LEN * KM, km = x / KM;
+    const x0k = x0 + i * MAST_STEP, km = x0k / KM, x = x0k;
     for (const [im, s] of [[mastsL, -1], [mastsR, 1]]) {
+      const ok = x >= 0 && x <= SIM.LEN * KM && !(s > 0 && sglAt(km));      // a single-track stretch has masts on one side only
       const zo = outerZ(km, s), z = s * (zo + 3.1), reach = zo + 3.1 - 2.05 + 0.6;
       V3.set(x, ok ? 0 : -60, z); M4.compose(V3, Q.identity(), SC); im.setMatrixAt(i, wM(M4));
       for (const [y, q] of [[MW + 0.3, 0], [CW + 0.4, 1]]) {      // two cantilever tubes reaching over the main track
@@ -698,10 +706,17 @@ function buildTile(t) {
   for (const [cls, pts] of f.pl || []) { const L = []; let tall = 0; for (let i = 0; i < pts.length; i += 2) { L.push(pts[i] / 10 + ox, pts[i + 1] / 10 + oz); if (pk.get(pts[i] + ":" + pts[i + 1]) === "T") tall++; } pw.lines.push({ L, tall: tall * 2 >= L.length / 2 }); }
   t.trees = tr; t.pw = pw; return grp;
 }
+/* a section's tiles are gzip-compressed JSON (.jz), unpacked here (a server that sends them already unpacked also works) */
+async function jzTile(u) {
+  let b = globalThis.LOADGEO ? await globalThis.LOADGEO(u) : await (await fetch(GEO.base + u)).arrayBuffer();
+  const v = new Uint8Array(b);
+  if (v[0] === 0x1f && v[1] === 0x8b) b = await new Response(new Blob([v]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  return JSON.parse(new TextDecoder().decode(b));
+}
 async function loadTile(k) {
   const t = TILES.get(k); if (t.loading || t.h) return; t.loading = true;
   try {
-    const d = globalThis.LOADGEO ? await globalThis.LOADGEO(GEO.rp + "t/" + k + ".json") : await (await fetch(GEO.base + GEO.rp + "t/" + k + ".json")).json();
+    const d = GEO.meta.tz ? await jzTile(GEO.rp + "t/" + k + ".jz") : globalThis.LOADGEO ? await globalThis.LOADGEO(GEO.rp + "t/" + k + ".json") : await (await fetch(GEO.base + GEO.rp + "t/" + k + ".json")).json();
     const b = atob(d.h), a = new Int16Array(TN * TN); for (let i = 0; i < a.length; i++) a[i] = (b.charCodeAt(i * 2) | (b.charCodeAt(i * 2 + 1) << 8)) << 16 >> 16;
     Object.assign(t, { x: d.x, z: d.z, f: d.f, h: a });
   } catch (e) { console.warn("3D tile", k, e); t.failed = true; }
@@ -1218,7 +1233,7 @@ function buildTrains() {
 }
 /* lateral position of a point of a train: on its siding inside the yard, moving across the throat, else on its track */
 function zAt(t, km) {
-  const zm = TRZ[t.tr];
+  const zm = trz(t.tr, km);
   if (!t.sid || t.sidSt == null) return [zm, 0];
   const st = SIM.ST[t.sidSt], h = SIM.yardHalf(st), d = Math.abs(km - st.k), zs = SIDZ[t.sid];
   if (d <= h) return [zs, 0];
@@ -1755,18 +1770,19 @@ function placeCodes(fk, now) {
   const seg = (x0, x1, tr, col) => {        // one dash on both rail heads, cut into short pieces so that it follows curves and grades
     C.set(col);
     for (let a = x0; a < x1 - 0.05; a += STEP) { const b = Math.min(x1, a + STEP);
-      for (const g of [-G2, G2]) { if (n >= CODE_N) return; V3.set(a, RAIL_TOP + 0.012, TRZ[tr] + g); SC.set(b - a + 0.02, 1, 1); M4.compose(V3, Q.identity(), SC); codeStrip.setMatrixAt(n, wM(M4)); codeStrip.setColorAt(n++, C); } }
+      for (const g of [-G2, G2]) { if (n >= CODE_N) return; V3.set(a, RAIL_TOP + 0.012, trz(tr, a / KM) + g); SC.set(b - a + 0.02, 1, 1); M4.compose(V3, Q.identity(), SC); codeStrip.setMatrixAt(n, wM(M4)); codeStrip.setColorAt(n++, C); } }
   };
   for (const tr of [1, 2]) {
-    const d = tr === 2 ? 1 : -1, on = SIM.S.trains.filter(q => q.tr === tr);
+    const d = tr === 2 ? 1 : -1, on = SIM.S.trains.filter(q => q.tr === tr), all = SIM.S.trains;
     for (let b = 0; b < SIM.NB; b++) {
       const a0 = BJ[b] * KM, e0 = BJ[b + 1] * KM; if (e0 < (fk - 3) * KM || a0 > (fk + 3) * KM) continue;
+      const one = SIM.sglBlock && SIM.sglBlock(b); if (one && SIM.blockDir(b) !== d) continue;     // single track: the code of the direction set
       const code = SIM.railCode(tr, b), c = SIM.CODES[code], np = PULSE[code] || 0, lo = Math.max(a0, (fk - 3) * KM), hi = Math.min(e0, (fk + 3) * KM);
       if (!c || !np) continue;
       const feed = d > 0 ? e0 : a0, blen = e0 - a0;
       /* the code current runs from the feed end only as far as the first wheelset of a train in the block: the wheels shunt it, so there is none under or behind the train */
       let uMax = blen;
-      for (const q of on) { const h = q.s * KM, tl = SIM.tailOf(q) * KM, uh = d * (feed - h), ut = d * (feed - tl), u0 = Math.min(uh, ut), u1 = Math.max(uh, ut);
+      for (const q of one ? all : on) { const h = q.s * KM, tl = SIM.tailOf(q) * KM, uh = d * (feed - h), ut = d * (feed - tl), u0 = Math.min(uh, ut), u1 = Math.max(uh, ut);
         if (u1 < 0 || u0 > blen) continue; uMax = Math.min(uMax, Math.max(0, u0)); }
       if (uMax < 0.5) continue;
       const span = VIS * CYC * slow, pl = code === "КЖ" ? 0.55 * span : 0.16 * span, gap = 0.08 * span;

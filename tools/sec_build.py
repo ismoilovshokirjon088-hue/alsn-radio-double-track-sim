@@ -54,8 +54,10 @@ hd = np.arctan2(np.gradient(Z), np.gradient(X)); NX, NZ = -np.sin(hd), np.cos(hd
 def ntracks(i, w):
     t = sg.LineString([(X[i] - NX[i] * w, Z[i] - NZ[i] * w), (X[i] + NX[i] * w, Z[i] + NZ[i] * w)])
     p = t.intersection(RAILS); return len(getattr(p, "geoms", [p])) if not p.is_empty else 0
-samp = [ntracks(i, 14) for i in range(50, len(X) - 50, 20)]
+SI = list(range(50, len(X) - 50, 20)); samp = [ntracks(i, 14) for i in SI]
 TRACKS = int(np.median(samp)) if samp else 1
+def single_share(ka, kb):     # share of transects between two chainages (km) that cross one track only
+    v = [n == 1 for i, n in zip(SI, samp) if ka * 100 <= i <= kb * 100]; return float(np.mean(v)) if v else 0.0
 print("main tracks (median of", len(samp), "transects ±14 m):", TRACKS, "share single", round(np.mean(np.array(samp) == 1), 2))
 # ---------- stations ----------
 TR = dict(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюяўқғҳ", ["a","b","v","g","d","e","yo","zh","z","i","y","k","l","m","n","o","p","r","s","t","u","f","kh","ts","ch","sh","shch","","y","","e","yu","ya","u","k","g","kh"]))
@@ -66,6 +68,8 @@ def lat_ru(s):
         o += t.capitalize() if c != lc and t else t
     return o
 EN = {"Джизак": "Jizzakh", "Ташкент-Пассажирский": "Tashkent-Passazhirsky", "Бухара-1": "Bukhara-1", "Карши": "Karshi", "Термез": "Termez", "Коканд": "Kokand", "Андижан-1": "Andijan-1", "Ургенч": "Urgench", "Хива": "Khiva", "Навои": "Navoi"}
+UZ = dict(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюяўқғҳ", ["a","b","v","g","d","e","yo","j","z","i","y","k","l","m","n","o","p","r","s","t","u","f","x","s","ch","sh","sh","","i","","e","yu","ya","oʻ","q","gʻ","h"]))
+def uzl(t): return "".join((UZ.get(c.lower(), c).capitalize() if c != c.lower() else UZ.get(c, c)) for c in t)
 sts = []
 for s in json.load(open(NET + "/stations_uz.json")):
     e, n = FW.transform(s["lon"], s["lat"]); pt = sg.Point(e, n)
@@ -75,17 +79,24 @@ for s in json.load(open(NET + "/stations_uz.json")):
     if m: rec = {"ru": "Разъезд № " + m.group(1), "uz": m.group(1) + "-razyezd", "en": "Passing loop " + m.group(1)}
     elif ru in EN: rec = {"ru": ru, "uz": s["uz"] or nm, "en": EN[ru]}
     else: rec = {"ru": ru, "uz": s["uz"] or (nm if re.match(r"[A-Za-zʻʼ'‘’ -]+$", nm) else lat_ru(ru)), "en": lat_ru(ru) if re.search("[а-яА-Я]", ru) else nm}
+    if re.search("[а-яА-ЯёЁ]", rec["uz"]): rec["uz"] = uzl(rec["uz"])
     rec.update(k=round(k, 2), cls=s["cls"], off=round(LINE.distance(pt)))
     if any(abs(o["k"] - rec["k"]) < 1.0 and o["ru"] == rec["ru"] for o in sts): continue
     sts.append(rec)
 sts.sort(key=lambda r: r["k"])
 if sts and sts[0]["k"] < 0.6: sts[0]["k"] = 0
 if sts and LENM / 1000 - sts[-1]["k"] < 0.6: sts[-1]["k"] = round(LENM / 1000, 2)
+# single-track stretches: between neighbouring stations (halts included) where most transects cross one track
+SGL = []
+for a, b in zip(sts, sts[1:]):
+    if single_share(a["k"] + 0.4, b["k"] - 0.4) > 0.5: SGL.append([a["k"], b["k"]])
 ST = []
 for j, r in enumerate(sts):
     i = int(min(len(X) - 1, r["k"] * 100))
     yard = max(ntracks(max(0, min(len(X) - 1, i + o)), 60) for o in (-20, -10, 0, 10, 20))
-    y = int(max(0, min(4, yard - TRACKS))); halt = r["cls"] == "railway_halt" or y == 0
+    near_single = sum(1 for a, b in SGL if abs(a - r["k"]) < 1e-6 or abs(b - r["k"]) < 1e-6)
+    nside = (1 if j > 0 else 0) + (1 if j < len(sts) - 1 else 0); mains = 1 if nside and near_single == nside else 2
+    y = int(max(0, min(4, yard - mains))); halt = r["cls"] == "railway_halt" or y == 0
     st = {"k": r["k"], "ru": r["ru"], "uz": r["uz"], "en": r["en"], "esr": "—", "y": y}
     if halt: st["op"] = True
     if j in (0, len(sts) - 1) or y >= 3: st["big"] = True
@@ -225,8 +236,10 @@ geo = B.column("geometry").to_pylist(); hh = B.column("height").to_pylist(); fl_
 for i in idx:
     h = hh[i] or ((fl_[i] or 0) * 3.1 + 1.0 if fl_[i] else 0)
     place("bd", cl[i] or "", shapely.from_wkb(geo[i]), "near", 0.4, round(h, 1))
-for k, t in T.items(): json.dump(t, open(f"{OUT}/t/{k[0]}_{k[1]}.json", "w"), separators=(",", ":"))
-print("tiles written", round(sum(os.path.getsize(f"{OUT}/t/{k[0]}_{k[1]}.json") for k in T) / 1e6, 1), "MB")
+import gzip      # tiles gzip-compressed, served as plain bytes (.jz) and unpacked in the browser
+for k, t in T.items(): open(f"{OUT}/t/{k[0]}_{k[1]}.jz", "wb").write(gzip.compress(json.dumps(t, separators=(",", ":")).encode(), 9, mtime=0))
+for f in glob.glob(OUT + "/t/*.json"): os.remove(f)
+print("tiles written", round(sum(os.path.getsize(f"{OUT}/t/{k[0]}_{k[1]}.jz") for k in T) / 1e6, 1), "MB")
 # far terrain from Terrarium z8 on a 640 m grid, 75 km around the line
 Z8 = 8
 def tx_(lo_): return (lo_ + 180) / 360 * 2 ** Z8
@@ -246,7 +259,7 @@ np.round(HF).astype("<i2").tofile(OUT + "/far.bin")
 R.astype("<f4").tofile(OUT + "/route.bin")
 meta = {"key": KEY, "proj": PROJ, "origin": O, "step": 10, "n": len(R), "len_km": round(LENM / 1000, 3), "bridges": spans,
         "stations": [[s["ru"], s["k"], s["k"]] for s in ST], "hmin": float(H.min()), "hmax": float(H.max()), "tile": TS,
-        "tiles": sorted([list(k) for k in T]), "far": {"x0": float(gx[0]), "z0": float(gz[0]), "step": FS, "nx": len(gx), "nz": len(gz)},
+        "tiles": sorted([list(k) for k in T]), "tz": 1, "far": {"x0": float(gx[0]), "z0": float(gz[0]), "step": FS, "nx": len(gx), "nz": len(gz)},
         "attribution": "© OpenStreetMap contributors (ODbL), via Overture Maps 2026-12-16; route: OpenRailRouting (GraphHopper) over the OSM rails; terrain: Copernicus DEM GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; far terrain: Mapzen/Tilezen terrain tiles (SRTM, GMTED2010)"}
 json.dump(meta, open(OUT + "/meta.json", "w"), ensure_ascii=False, separators=(",", ":"))
 # level crossings for the simulator: public roads only (not service roads or field tracks), not under a rail bridge,
@@ -256,7 +269,7 @@ for km, c, nm in xs:
     if c not in "mtpseur" or any(a - 0.03 <= km <= b + 0.03 for a, b in spans): continue
     if XG and km - XG[-1][0] < 0.08: continue
     XG.append([km, c, nm])
-sec = {"key": KEY, "name": {k: CFG[k] for k in ("ru", "uz", "en")}, "len": round(LENM / 1000, 2), "tracks": TRACKS, "st": ST,
+sec = {"key": KEY, "name": {k: CFG[k] for k in ("ru", "uz", "en")}, "len": round(LENM / 1000, 2), "tracks": TRACKS, "single": SGL, "st": ST,
        "xg": XG, "types": CFG.get("types"), "grade": round(float(grade.max()), 1)}
 open(OUT + "/section.js", "w").write("/* generated by tools/sec_build.py: OSM data via Overture Maps (ODbL), OpenRailRouting, Copernicus GLO-30 */\nwindow.SEC = " + json.dumps(sec, ensure_ascii=False) + ";\n")
-print("done", KEY, sec["len"], "km,", len(ST), "stations,", len(xs), "crossings, tracks", TRACKS)
+print("done", KEY, sec["len"], "km,", len(ST), "stations,", len(XG), "crossings, tracks", TRACKS, "single stretches", len(SGL), "km", round(sum(b - a for a, b in SGL), 1))
