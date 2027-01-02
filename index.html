@@ -240,7 +240,7 @@ ol.prs li.spk b::after{content:"";display:inline-block;width:7px;height:7px;marg
 <body>
 <header>
 <div class="hd">
-  <div class="brand"><h1 data-i18n="s.title">Участок Ташкент — Джизак: АЛСН + радиоканал</h1><p><a href="index.html?view=short" id="viewLink" data-i18n="s.scheme">Короткая схема</a></p></div>
+  <div class="brand"><h1 data-i18n="s.title">Участок Ташкент — Джизак: АЛСН + радиоканал</h1><p><a href="index.html?view=short" id="viewLink" data-i18n="s.scheme">Короткая схема</a> · <a href="network.html" data-i18n="s.net">Сеть Узбекистана</a></p></div>
   <div class="grp"><span class="clock" id="clock">08:00:00</span>
   <div class="langs" role="group" aria-label="Язык / Til / Language"><button data-lang="ru">Ру</button><button data-lang="uz">O'z</button><button data-lang="en">En</button></div></div>
 </div>
@@ -316,9 +316,9 @@ ol.prs li.spk b::after{content:"";display:inline-block;width:7px;height:7px;marg
 </div>
 </main>
 <dialog id="dlg" aria-labelledby="dlgT"><div class="dlgh"><h2 id="dlgT"></h2><button class="b" id="dlgX" data-i18n-attr="aria-label:s.close;title:s.close">✕</button></div><div id="dlgB"></div></dialog>
-<script src="js/i18n.js?v=20270102f"></script>
-<script src="js/i18n-sim.js?v=20270102f"></script>
-<script src="js/rescode.js?v=20270102f"></script>
+<script src="js/i18n.js?v=20270102g"></script>
+<script src="js/i18n-sim.js?v=20270102g"></script>
+<script src="js/rescode.js?v=20270102g"></script>
 <script>
 {
 "use strict";
@@ -2518,7 +2518,7 @@ let V3D = null;
 (() => {
   const pre = () => {
     if (V3D || !window.WebGL2RenderingContext || (navigator.connection && navigator.connection.saveData)) return;
-    import("./js/sim3d.js?v=20270102f").catch(() => { /* fetched again on the button */ });
+    import("./js/sim3d.js?v=20270102g").catch(() => { /* fetched again on the button */ });
     for (const f of ["meta.json", "route.bin", "far.bin"]) fetch("geo/" + f).catch(() => { /* fetched again on the button */ });
   };
   const idle = () => (window.requestIdleCallback ? requestIdleCallback(pre, { timeout: 8000 }) : setTimeout(pre, 3000));
@@ -2541,7 +2541,7 @@ $("v3b").addEventListener("click", async () => {
     let gl = null; try { gl = document.createElement("canvas").getContext("webgl2"); } catch (e) { /* no WebGL */ }
     if (!gl) { $("det3h").textContent = t_("v3.noGl"); return; }
     $("det3h").textContent = t_("v3.load");
-    try { V3D = await import("./js/sim3d.js?v=20270102f"); } catch (e) { $("det3h").textContent = t_("v3.noNet") + " (" + (e && e.message || e) + ")"; return; }
+    try { V3D = await import("./js/sim3d.js?v=20270102g"); } catch (e) { $("det3h").textContent = t_("v3.noNet") + " (" + (e && e.message || e) + ")"; return; }
   }
   if (V3D) try { await V3D.show(on); } catch (e) { $("det3h").textContent = t_("v3.fail") + " (" + (e && e.message || e) + ")"; }
   if (!on) viewChanged();

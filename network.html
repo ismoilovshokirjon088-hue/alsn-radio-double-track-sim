@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>O'zbekiston temir yo'l tarmog'i</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%230b1726%22/%3E%3Cpath d=%22M4 12h24M4 20h24%22 stroke=%22%23cfd8e3%22 stroke-width=%222%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--pane:#111b2e;--pane2:#16233b;--edge:#24324d;--ink:#e6ebf5;--mute:#93a0b8;--acc:#49d6ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+a{color:var(--acc)}
+header{border-bottom:1px solid var(--edge);background:#0d1628}
+.hd{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;max-width:1600px;margin:0 auto;padding:10px 18px}
+.brand h1{font:600 clamp(19px,2.4vw,26px)/1.15 "IBM Plex Sans Condensed",sans-serif;margin:0}
+.brand p{margin:2px 0 0;color:var(--mute);font-size:14px}
+.clock{font:600 30px/1 "IBM Plex Sans Condensed",sans-serif;font-variant-numeric:tabular-nums;color:var(--acc)}
+.langs{display:flex;border:1px solid var(--edge);border-radius:6px;overflow:hidden}
+.langs button{font:600 14px "IBM Plex Sans",sans-serif;min-height:40px;min-width:46px;padding:0 10px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.langs button[aria-pressed=true]{background:var(--acc);color:#04121c}
+main{max-width:1600px;margin:0 auto;padding:12px 18px 30px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px}
+@media(max-width:980px){main{grid-template-columns:1fr}}
+.pane{background:var(--pane);border:1px solid var(--edge);border-radius:8px}
+.phead{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid var(--edge)}
+h2{font:600 15px/1.2 "IBM Plex Sans Condensed",sans-serif;margin:0;color:var(--mute)}
+#mapWrap{position:relative;height:min(74vh,760px);min-height:420px}
+#map{display:block;width:100%;height:100%;cursor:grab;touch-action:none;border-radius:0 0 8px 8px}
+#map.drag{cursor:grabbing}
+#tip{position:absolute;pointer-events:none;background:rgba(11,18,32,.92);border:1px solid var(--edge);border-radius:6px;padding:5px 8px;font:13px "IBM Plex Sans Condensed",sans-serif;white-space:nowrap;display:none;z-index:2}
+.tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.tools button,.seg button{font:600 13px "IBM Plex Sans Condensed",sans-serif;background:var(--pane2);color:var(--ink);border:1px solid var(--edge);border-radius:5px;padding:4px 10px;cursor:pointer;min-height:32px}
+.seg{display:flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:5px 0 0 5px}.seg button:last-child{border-radius:0 5px 5px 0}
+.seg button[aria-pressed=true],.tools button[aria-pressed=true]{background:var(--acc);color:#04121c;border-color:var(--acc)}
+.side{display:flex;flex-direction:column;gap:12px}
+.list{list-style:none;margin:0;padding:6px 0;max-height:none}
+.list li{display:flex;align-items:center;gap:10px;padding:5px 12px;font-size:14px;cursor:pointer}
+.list li:hover,.list li[aria-selected=true]{background:var(--pane2)}
+.sw{width:22px;height:5px;border-radius:3px;flex:none}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;border:1.5px solid #0b1220;box-shadow:0 0 0 1px #4a5870}
+.km{margin-left:auto;color:var(--mute);font-variant-numeric:tabular-nums;font-size:13px}
+#info{padding:10px 12px;font-size:14px;min-height:64px}
+#info .k{color:var(--mute)}
+.note{color:var(--mute);font-size:12.5px;padding:8px 12px;margin:0;line-height:1.45}
+</style>
+</head>
+<body>
+<header><div class="hd">
+  <div class="brand"><h1 data-i18n="n.title">O'zbekiston temir yo'l tarmog'i</h1><p><a href="index.html" data-i18n="n.toSim">Toshkent — Jizzax uchastkasi: batafsil simulyatsiya</a></p></div>
+  <div class="tools"><div class="clock" id="clock">00:00</div>
+  <div class="langs" role="group" aria-label="Язык / Til / Language"><button data-lang="ru">Ру</button><button data-lang="uz">O'z</button><button data-lang="en">En</button></div></div>
+</div></header>
+<main>
+  <section class="pane">
+    <div class="phead"><h2 data-i18n="n.map">Tarmoq xaritasi</h2>
+      <div class="tools">
+        <button id="play" type="button" data-i18n="n.pause">Pauza</button>
+        <div class="seg" id="kSeg" role="group" data-i18n-attr="aria-label:n.accel"><button data-k="60">×60</button><button data-k="300">×300</button><button data-k="1200">×1200</button></div>
+        <button id="names" type="button" aria-pressed="false" data-i18n="n.names">Stansiya nomlari</button>
+        <button id="fit" type="button" data-i18n="n.fit">Butun tarmoq</button>
+      </div></div>
+    <div id="mapWrap"><canvas id="map" data-i18n-attr="aria-label:n.mapAria" role="img"></canvas><div id="tip"></div></div>
+  </section>
+  <div class="side">
+    <section class="pane"><div class="phead"><h2 data-i18n="n.rju">Temir yo'l uzellari</h2></div><ul class="list" id="rjuList"></ul></section>
+    <section class="pane"><div class="phead"><h2 data-i18n="n.routes">Yo'nalishlar</h2><span class="km" id="nTr"></span></div><ul class="list" id="rtList"></ul></section>
+    <section class="pane"><div class="phead"><h2 data-i18n="n.sel">Tanlangan</h2></div><div id="info"></div></section>
+    <section class="pane"><p class="note" id="note"></p></section>
+  </div>
+</main>
+<script src="js/i18n.js?v=20270102g"></script>
+<script>
+I18N.extend({
+  uz: { "n.title": "O'zbekiston temir yo'l tarmog'i", "n.toSim": "Toshkent — Jizzax uchastkasi: batafsil simulyatsiya", "n.map": "Tarmoq xaritasi", "n.pause": "Pauza", "n.play": "Davom", "n.accel": "Vaqtni tezlashtirish",
+    "n.names": "Stansiya nomlari", "n.fit": "Butun tarmoq", "n.mapAria": "O'zbekiston temir yo'llari xaritasi: uzellar, stansiyalar va poyezdlar", "n.rju": "Temir yo'l uzellari (RJU)", "n.routes": "Yo'nalishlar", "n.sel": "Tanlangan",
+    "n.trains": "{n} poyezd", "n.st": "{n} stansiya", "n.none": "Xaritada stansiya, poyezd yoki yo'nalishni bosing.", "n.km": "{k} km",
+    "r.0": "Toshkent", "r.1": "Buxoro", "r.2": "Qo'ng'irot", "r.3": "Qo'qon", "r.4": "Qarshi", "r.5": "Termiz",
+    "c.hs": "tezyurar", "c.pass": "yo'lovchi", "c.sub": "shahar atrofi", "c.freight": "yuk", "i.route": "Yo'nalish", "i.at": "Joyi", "i.next": "Keyingi stansiya", "i.v": "Tezlik (namunaviy)", "i.rju": "Uzel", "i.kind": "Turi", "i.stn": "stansiya", "i.halt": "to'xtash punkti",
+    "i.len": "Uzunligi (OpenRailRouting)", "i.open": "Batafsil simulyatsiyani ochish", "i.via": "Orqali", "i.dir": "tomon",
+    "note": "Relslar va stansiyalar: © OpenStreetMap hissadorlari (ODbL), Overture Maps orqali. Yo'nalishlar uzunligi OpenRailRouting bilan shu relslar bo'yicha hisoblangan. Uzellar chegarasi viloyatlar bo'yicha taxminiy. Poyezdlar harakati namunaviy: haqiqiy jadval emas. Tojikiston va Turkmaniston hududidan o'tadigan qismlar kiritilmagan." },
+  ru: { "n.title": "Железнодорожная сеть Узбекистана", "n.toSim": "Участок Ташкент — Джизак: подробная симуляция", "n.map": "Карта сети", "n.pause": "Пауза", "n.play": "Пуск", "n.accel": "Ускорение времени",
+    "n.names": "Названия станций", "n.fit": "Вся сеть", "n.mapAria": "Карта железных дорог Узбекистана: РЖУ, станции и поезда", "n.rju": "Региональные железнодорожные узлы (РЖУ)", "n.routes": "Направления", "n.sel": "Выбрано",
+    "n.trains": "поездов: {n}", "n.st": "станций: {n}", "n.none": "Щёлкните по станции, поезду или направлению на карте.", "n.km": "{k} км",
+    "r.0": "Ташкентский", "r.1": "Бухарский", "r.2": "Кунградский", "r.3": "Кокандский", "r.4": "Каршинский", "r.5": "Термезский",
+    "c.hs": "скоростной", "c.pass": "пассажирский", "c.sub": "пригородный", "c.freight": "грузовой", "i.route": "Направление", "i.at": "Где", "i.next": "Следующая станция", "i.v": "Скорость (условно)", "i.rju": "РЖУ", "i.kind": "Тип", "i.stn": "станция", "i.halt": "остановочный пункт",
+    "i.len": "Длина (OpenRailRouting)", "i.open": "Открыть подробную симуляцию", "i.via": "Через", "i.dir": "на",
+    "note": "Пути и станции: © участники OpenStreetMap (ODbL), через Overture Maps. Длины направлений рассчитаны OpenRailRouting по этим путям. Границы РЖУ приближённо по областям. Движение поездов условное, не реальное расписание. Участки через Таджикистан и Туркменистан не включены." },
+  en: { "n.title": "Uzbekistan railway network", "n.toSim": "Tashkent — Jizzakh section: detailed simulation", "n.map": "Network map", "n.pause": "Pause", "n.play": "Run", "n.accel": "Time speed-up",
+    "n.names": "Station names", "n.fit": "Whole network", "n.mapAria": "Map of Uzbekistan's railways: divisions, stations and trains", "n.rju": "Regional railway divisions", "n.routes": "Routes", "n.sel": "Selected",
+    "n.trains": "{n} trains", "n.st": "{n} stations", "n.none": "Click a station, a train or a route on the map.", "n.km": "{k} km",
+    "r.0": "Tashkent", "r.1": "Bukhara", "r.2": "Kungrad", "r.3": "Kokand", "r.4": "Karshi", "r.5": "Termez",
+    "c.hs": "high-speed", "c.pass": "passenger", "c.sub": "suburban", "c.freight": "freight", "i.route": "Route", "i.at": "Where", "i.next": "Next station", "i.v": "Speed (illustrative)", "i.rju": "Division", "i.kind": "Kind", "i.stn": "station", "i.halt": "halt",
+    "i.len": "Length (OpenRailRouting)", "i.open": "Open the detailed simulation", "i.via": "Via", "i.dir": "towards",
+    "note": "Tracks and stations: © OpenStreetMap contributors (ODbL), via Overture Maps. Route lengths computed with OpenRailRouting on these tracks. Division boundaries follow the regions, approximately. Train movement is illustrative, not the real timetable. Sections through Tajikistan and Turkmenistan are not included." }
+});
+const t_ = (k, v) => I18N.t(k, v);
+/* division colours as on the division map */
+const RJU_C = ["#2f5bff", "#ff8a1f", "#a23cc9", "#ff4fd8", "#27b38a", "#8b93e6"];
+const PL = { T: ["Toshkent", "Ташкент", "Tashkent"], Jizzax: ["Jizzax", "Джизак", "Jizzakh"], Samarqand: ["Samarqand", "Самарканд", "Samarkand"], Navoiy: ["Navoiy", "Навои", "Navoi"], Buxoro: ["Buxoro", "Бухара", "Bukhara"],
+  Qarshi: ["Qarshi", "Карши", "Karshi"], Miskin: ["Miskin", "Мискин", "Miskin"], Urganch: ["Urganch", "Ургенч", "Urgench"], Xiva: ["Xiva", "Хива", "Khiva"], Angren: ["Angren", "Ангрен", "Angren"], Pop: ["Pop", "Пап", "Pap"],
+  Namangan: ["Namangan", "Наманган", "Namangan"], Andijon: ["Andijon", "Андижан", "Andijan"], Boysun: ["Boysun", "Байсун", "Baysun"], Qumqorgon: ["Qumqo'rg'on", "Кумкурган", "Kumkurgan"], Termiz: ["Termiz", "Термез", "Termez"],
+  Uchquduq: ["Uchquduq", "Учкудук", "Uchkuduk"], Nukus: ["Nukus", "Нукус", "Nukus"], Qongirot: ["Qo'ng'irot", "Кунград", "Kungrad"], Qoqon: ["Qo'qon", "Коканд", "Kokand"], Margilon: ["Marg'ilon", "Маргилан", "Margilan"],
+  Sariosiyo: ["Sariosiyo", "Сариасия", "Sariasiya"], Kitob: ["Kitob", "Китаб", "Kitab"], YZarafshon: ["Yangi Zarafshon", "Янги Зарафшан", "Yangi Zarafshan"], Olot: ["Olot", "Алат", "Alat"], Chinoz: ["Chinoz", "Чиназ", "Chinaz"],
+  Xovos: ["Xovos", "Хаваст", "Khavast"], Bekobod: ["Bekobod", "Бекабад", "Bekabad"], Guliston: ["Guliston", "Гулистан", "Gulistan"], Xojakent: ["Xo'jakent", "Ходжикент", "Khodzhikent"], Fargona: ["Farg'ona", "Фергана", "Fergana"] };
+const pl = k => (PL[k] || [k, k, k])[{ uz: 0, ru: 1, en: 2 }[I18N.lang]];
+/* services on the computed routes: category, an illustrative average speed (km/h), trains each way */
+const SV = { afrosiyob: { c: "hs", v: 150, n: 3, name: { uz: "Afrosiyob", ru: "Афросиёб", en: "Afrosiyob" } }, karshi: { c: "hs", v: 140, n: 2, name: { uz: "Afrosiyob", ru: "Афросиёб", en: "Afrosiyob" } },
+  manguberdi: { c: "hs", v: 130, n: 2, name: { uz: "«Jaloliddin Manguberdi»", ru: "«Жалолиддин Мангуберди»", en: "«Jaloliddin Manguberdi»" } }, andijon: { c: "pass", v: 70, n: 3 }, termiz: { c: "pass", v: 60, n: 2 }, nukus: { c: "pass", v: 60, n: 2 },
+  fargona: { c: "sub", v: 50, n: 3 }, f_xojakent: { c: "sub", v: 45, n: 2 }, f_sariosiyo: { c: "freight", v: 40, n: 2 }, f_kitob: { c: "freight", v: 40, n: 2 }, f_zarafshon: { c: "freight", v: 40, n: 2 }, f_olot: { c: "freight", v: 40, n: 2 }, f_bekobod: { c: "freight", v: 35, n: 1 }, sim: { c: "sim", v: 0, n: 0 } };
+const CAT_C = { hs: "#3fd6c0", pass: "#f2f4f8", sub: "#7ee787", freight: "#c79a6b" };
+/* the main stations, labelled at every zoom with their city's name */
+const MAJOR = new Map([["Toshkent-Yo'lovchi", "T"], ["Samarqand", "Samarqand"], ["Buxoro 1", "Buxoro"], ["Qarshi", "Qarshi"], ["Termiz", "Termiz"], ["Navoiy", "Navoiy"], ["Jizzax", "Jizzax"], ["Guliston", "Guliston"], ["Andijon 1", "Andijon"],
+  ["Namangan", "Namangan"], ["Qoʻqon 1", "Qoqon"], ["Farg‘ona 1", "Fargona"], ["Urganch", "Urganch"], ["Xiva", "Xiva"], ["Nókis", "Nukus"], ["Miskin", "Miskin"], ["Qon'ırat", "Qongirot"], ["Uchquduq-2", "Uchquduq"], ["Angren", "Angren"],
+  ["Pop-1", "Pop"], ["Kitob", "Kitob"], ["Boysun", "Boysun"], ["Xovos", "Xovos"], ["Bekobod", "Bekobod"]]);
+let NET = null, R = {}, trains = [], sel = null, hover = null, play = true, K = 60, showNames = false, clock = 0;
+const cv = document.getElementById("map"), cx = cv.getContext("2d"), tip = document.getElementById("tip");
+const V = { x: 64.5, y: 41.2, s: 60 };          // view centre (lon, lat) and pixels per degree of latitude
+const LAT0 = 41, KX = Math.cos(LAT0 * Math.PI / 180);
+let W = 0, H = 0, DPR = 1;
+const px = (lon, lat) => [W / 2 + (lon - V.x) * KX * V.s, H / 2 - (lat - V.y) * V.s];
+const ll = (x, y) => [V.x + (x - W / 2) / (KX * V.s), V.y - (y - H / 2) / V.s];
+function fit() { const b = [56, 37.1, 73.2, 45.6]; V.x = (b[0] + b[2]) / 2; V.y = (b[1] + b[3]) / 2; V.s = Math.min(W / ((b[2] - b[0]) * KX), H / (b[3] - b[1])) * 0.96; }
+function resize() { const r = cv.getBoundingClientRect(); DPR = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; cv.width = W * DPR; cv.height = H * DPR; }
+/* a route as a polyline with cumulative distance, so a train can be placed by the distance it has run */
+function prepRoute(k, r) {
+  const p = r.p, pts = [], cum = [0]; for (let i = 0; i < p.length; i += 2) pts.push([p[i], p[i + 1]]);
+  for (let i = 1; i < pts.length; i++) { const [a, b] = pts[i - 1], [c, d] = pts[i], dx = (c - a) * Math.cos((b + d) / 2 * Math.PI / 180) * 111.32, dy = (d - b) * 110.57; cum.push(cum[i - 1] + Math.hypot(dx, dy)); }
+  const sc = r.km / cum[cum.length - 1]; for (let i = 0; i < cum.length; i++) cum[i] *= sc;        // match the routed length
+  return { k, pts, cum, km: r.km, seq: r.seq };
+}
+function at(rt, d) { const c = rt.cum; let lo = 0, hi = c.length - 1; d = Math.max(0, Math.min(c[hi], d)); while (hi - lo > 1) { const m = (lo + hi) >> 1; if (c[m] <= d) lo = m; else hi = m; } const f = (d - c[lo]) / Math.max(1e-9, c[hi] - c[lo]), a = rt.pts[lo], b = rt.pts[hi]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; }
+function makeTrains() {
+  trains = []; let no = 1;
+  for (const k in R) { const s = SV[k]; if (!s || !s.n) continue; const rt = R[k], T = rt.km / s.v * 3600;
+    for (const dir of [1, -1]) for (let i = 0; i < s.n; i++) trains.push({ no: no++, k, rt, s, dir, ph: (i + (dir < 0 ? 0.5 : 0)) / s.n * T, T }); }
+  document.getElementById("nTr").textContent = t_("n.trains", { n: trains.length });
+}
+function trainPos(tr) { const u = ((clock + tr.ph) % tr.T + tr.T) % tr.T / tr.T, d = tr.dir > 0 ? u * tr.rt.km : (1 - u) * tr.rt.km; return { d, p: at(tr.rt, d) }; }
+function stName(s) { return I18N.lang === "ru" ? s[1] : s[0]; }
+function nearestSt(lon, lat, maxPx) { let b = null, bd = maxPx * maxPx; for (const s of NET.st) { const [x, y] = px(s[2], s[3]), [a, c] = px(lon, lat), d = (x - a) ** 2 + (y - c) ** 2; if (d < bd) { bd = d; b = s; } } return b; }
+function draw() {
+  cx.setTransform(DPR, 0, 0, DPR, 0, 0); cx.fillStyle = "#0a1019"; cx.fillRect(0, 0, W, H);
+  const poly = (f, close) => { cx.beginPath(); for (const p of f) { for (let i = 0; i < p.length; i += 2) { const [x, y] = px(p[i], p[i + 1]); i ? cx.lineTo(x, y) : cx.moveTo(x, y); } if (close) cx.closePath(); } };
+  poly(NET.border, true); cx.fillStyle = "#101b2d"; cx.fill("evenodd");
+  cx.strokeStyle = "#1c2a42"; cx.lineWidth = 1; for (const r of NET.regions) { poly(r, false); cx.stroke(); }
+  poly(NET.border, false); cx.strokeStyle = "#3a4d6e"; cx.lineWidth = 1.4; cx.stroke();
+  /* rails by division */
+  const lw = Math.max(2, Math.min(4, V.s / 45));
+  for (let k = 0; k < 6; k++) { cx.beginPath(); for (const [r, p] of NET.rails) if (r === k) { for (let i = 0; i < p.length; i += 2) { const [x, y] = px(p[i], p[i + 1]); i ? cx.lineTo(x, y) : cx.moveTo(x, y); } } cx.strokeStyle = RJU_C[k]; cx.lineWidth = lw; cx.lineJoin = "round"; cx.stroke(); }
+  /* the detailed section, and a selected route */
+  const route = (rt, col, w, dash) => { cx.beginPath(); rt.pts.forEach(([a, b], i) => { const [x, y] = px(a, b); i ? cx.lineTo(x, y) : cx.moveTo(x, y); }); cx.setLineDash(dash || []); cx.strokeStyle = col; cx.lineWidth = w; cx.stroke(); cx.setLineDash([]); };
+  if (R.sim) route(R.sim, "rgba(73,214,255,.9)", lw + 3, [8, 6]);
+  if (sel && sel.type === "route") { route(R[sel.k], "rgba(255,255,255,.25)", lw + 8); route(R[sel.k], "#ffffff", lw + 1.5); }
+  /* stations */
+  const big = V.s > 160, mid = V.s > 110, names = showNames || V.s > 380, boxes = [];
+  const label = (n, x, y, maj) => {      // a label where it does not cover another one
+    cx.font = `${maj ? 600 : 400} ${maj ? 13 : 11}px "IBM Plex Sans Condensed", sans-serif`; const w = cx.measureText(n).width, h = maj ? 13 : 11;
+    for (const [dx, dy] of [[5, -5], [5, h + 3], [-w - 5, -5], [-w - 5, h + 3]]) { const b = [x + dx - 1, y + dy - h, x + dx + w + 1, y + dy + 2];
+      if (boxes.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) continue;
+      boxes.push(b); cx.lineWidth = 3; cx.strokeStyle = "#0a1019"; cx.strokeText(n, x + dx, y + dy); cx.fillStyle = maj ? "#e6ebf5" : "#aab5c8"; cx.fillText(n, x + dx, y + dy); return; }
+  };
+  const usedK = new Set();
+  const order = NET.st.slice().sort((a, b) => (MAJOR.has(b[0]) ? 1 : 0) - (MAJOR.has(a[0]) ? 1 : 0));
+  for (const s of order) { const maj = MAJOR.has(s[0]); if (!maj && (!mid || (s[4] === 1 && !big))) continue; const [x, y] = px(s[2], s[3]); if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
+    const mk = maj && MAJOR.get(s[0]), dup = mk && usedK.has(mk); if (mk) usedK.add(mk);
+    const r = maj ? 3.8 : s[4] ? 1.6 : 2.3; cx.beginPath(); cx.arc(x, y, r, 0, 6.2832); cx.fillStyle = maj ? "#ffffff" : "#c9d1df"; cx.fill(); cx.lineWidth = 1.2; cx.strokeStyle = "#0a1019"; cx.stroke();
+    if ((maj && !dup) || names) label(maj && V.s < 380 ? pl(MAJOR.get(s[0])) : stName(s), x, y, maj); }
+  /* trains */
+  for (const tr of trains) { const { p } = trainPos(tr), [x, y] = px(p[0], p[1]); tr.x = x; tr.y = y; const on = sel && sel.type === "train" && sel.tr === tr;
+    cx.beginPath(); cx.arc(x, y, on ? 6.5 : V.s > 110 ? 4.6 : 3.6, 0, 6.2832); cx.fillStyle = CAT_C[tr.s.c]; cx.fill(); cx.lineWidth = on ? 2.5 : 1.5; cx.strokeStyle = on ? "#49d6ff" : "#0a1019"; cx.stroke(); }
+}
+function info() {
+  const el = document.getElementById("info"), row = (k, v) => `<div><span class="k">${k}:</span> ${v}</div>`;
+  if (!sel) { el.textContent = t_("n.none"); return; }
+  if (sel.type === "st") { const s = sel.s; el.innerHTML = `<div><b>${stName(s)}</b></div>` + row(t_("i.kind"), t_(s[4] ? "i.halt" : "i.stn")) + row(t_("i.rju"), t_("r." + s[5])); return; }
+  if (sel.type === "route") { const rt = R[sel.k]; el.innerHTML = `<div><b>${rtName(sel.k)}</b></div>` + row(t_("i.len"), t_("n.km", { k: rt.km.toLocaleString() })) + (rt.seq.length > 2 ? row(t_("i.via"), rt.seq.slice(1, -1).map(pl).join(", ")) : "") + (sel.k === "sim" ? `<div style="margin-top:6px"><a href="index.html">${t_("i.open")}</a></div>` : ""); return; }
+  const tr = sel.tr, { d, p } = trainPos(tr), seq = tr.rt.seq, to = tr.dir > 0 ? seq[seq.length - 1] : seq[0], ns = nearestSt(p[0], p[1], 1e9);
+  el.innerHTML = `<div><b>${(tr.s.name && tr.s.name[I18N.lang]) || t_("c." + tr.s.c)} · ${pl(to)} ${t_("i.dir")}</b></div>` + row(t_("i.route"), rtName(tr.k)) + row(t_("i.kind"), t_("c." + tr.s.c)) + row(t_("i.v"), tr.s.v + " km/h") + row(t_("i.at"), (ns ? stName(ns) : "—") + ", " + Math.round(tr.dir > 0 ? d : tr.rt.km - d) + " / " + Math.round(tr.rt.km) + " km");
+}
+const rtName = k => { const s = R[k].seq; return pl(s[0]) + " — " + pl(s[s.length - 1]); };
+function lists() {
+  const cnt = [0, 0, 0, 0, 0, 0]; for (const s of NET.st) if (!s[4]) cnt[s[5]]++;
+  document.getElementById("rjuList").innerHTML = RJU_C.map((c, i) => `<li><span class="sw" style="background:${c}"></span>${t_("r." + i)}<span class="km">${t_("n.st", { n: cnt[i] })}</span></li>`).join("");
+  const rl = document.getElementById("rtList"); rl.innerHTML = "";
+  for (const k in R) { const s = SV[k] || {}, li = document.createElement("li"); li.dataset.k = k; li.setAttribute("aria-selected", String(!!(sel && sel.type === "route" && sel.k === k)));
+    li.innerHTML = `<span class="dot" style="background:${s.c === "sim" ? "#49d6ff" : CAT_C[s.c]}"></span>${(s.name ? s.name[I18N.lang] + ": " : "") + rtName(k)}<span class="km">${t_("n.km", { k: Math.round(R[k].km) })}</span>`;
+    li.addEventListener("click", () => { sel = { type: "route", k }; lists(); info(); draw(); }); rl.appendChild(li); }
+}
+/* pointer: drag to pan, wheel or pinch to zoom, click to pick */
+let drag = null, moved = false; const pts = new Map();
+cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.offsetX, e.offsetY]); drag = [e.offsetX, e.offsetY, V.x, V.y]; moved = false; cv.classList.add("drag"); });
+cv.addEventListener("pointermove", e => {
+  if (pts.has(e.pointerId)) pts.set(e.pointerId, [e.offsetX, e.offsetY]);
+  if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (drag && drag.pd) { zoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, d / drag.pd); } drag = Object.assign(drag || [], { pd: d }); moved = true; return; }
+  if (drag && pts.size === 1) { const dx = e.offsetX - drag[0], dy = e.offsetY - drag[1]; if (Math.abs(dx) + Math.abs(dy) > 3) moved = true; V.x = drag[2] - dx / (KX * V.s); V.y = drag[3] + dy / V.s; draw(); return; }
+  hover = pick(e.offsetX, e.offsetY); showTip(e.offsetX, e.offsetY);
+});
+const up = e => { pts.delete(e.pointerId); if (!pts.size) { if (drag && !moved) { sel = pick(e.offsetX, e.offsetY); if (sel && sel.type === "route" && sel.k === "sim" && sel.dbl) location.href = "index.html"; lists(); info(); draw(); } drag = null; cv.classList.remove("drag"); } };
+cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+cv.addEventListener("pointerleave", () => { tip.style.display = "none"; });
+cv.addEventListener("dblclick", e => { const p = pick(e.offsetX, e.offsetY); if (p && p.type === "route" && p.k === "sim") location.href = "index.html"; });
+function zoomAt(x, y, f) { const [a, b] = ll(x, y); V.s = Math.max(20, Math.min(6000, V.s * f)); const [c, d] = ll(x, y); V.x += a - c; V.y += b - d; draw(); }
+cv.addEventListener("wheel", e => { e.preventDefault(); zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+function distSeg(x, y, a, b, c, d) { const dx = c - a, dy = d - b, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((x - a) * dx + (y - b) * dy) / l)) : 0; return Math.hypot(x - a - t * dx, y - b - t * dy); }
+function pick(x, y) {
+  let best = null, bd = 9;
+  for (const tr of trains) { const d = Math.hypot(tr.x - x, tr.y - y); if (d < bd) { bd = d; best = { type: "train", tr }; } }
+  if (best) return best;
+  bd = 7; for (const s of NET.st) { if (!MAJOR.has(s[0]) && (V.s <= 110 || (s[4] === 1 && V.s <= 160))) continue; const [a, b] = px(s[2], s[3]), d = Math.hypot(a - x, b - y); if (d < bd) { bd = d; best = { type: "st", s }; } }
+  if (best) return best;
+  bd = 6; for (const k in R) { const p = R[k].pts; for (let i = 1; i < p.length; i++) { const [a, b] = px(p[i - 1][0], p[i - 1][1]), [c, d] = px(p[i][0], p[i][1]); const q = distSeg(x, y, a, b, c, d); if (q < bd || (k === "sim" && q < bd + 2)) { bd = q; best = { type: "route", k }; } } }
+  return best;
+}
+function showTip(x, y) {
+  if (!hover) { tip.style.display = "none"; return; }
+  tip.textContent = hover.type === "st" ? stName(hover.s) : hover.type === "train" ? ((hover.tr.s.name && hover.tr.s.name[I18N.lang]) || t_("c." + hover.tr.s.c)) + " · " + rtName(hover.tr.k) : rtName(hover.k) + (hover.k === "sim" ? " · " + t_("i.open") : "");
+  tip.style.display = "block"; tip.style.left = Math.min(x + 14, W - tip.offsetWidth - 4) + "px"; tip.style.top = (y + 14) + "px";
+}
+/* time */
+const hm = s => { s = ((s % 86400) + 86400) % 86400; return String(Math.floor(s / 3600)).padStart(2, "0") + ":" + String(Math.floor(s / 60) % 60).padStart(2, "0"); };
+let last = performance.now();
+function loop(now) { const dt = Math.min(0.2, (now - last) / 1000); last = now; if (play) clock += dt * K; document.getElementById("clock").textContent = hm(clock); draw(); if (sel && sel.type === "train") info(); requestAnimationFrame(loop); }
+document.getElementById("play").addEventListener("click", e => { play = !play; e.currentTarget.textContent = t_(play ? "n.pause" : "n.play"); });
+document.getElementById("kSeg").addEventListener("click", e => { const b = e.target.closest("[data-k]"); if (!b) return; K = +b.dataset.k; syncK(); });
+const syncK = () => document.querySelectorAll("#kSeg [data-k]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.k === K)));
+document.getElementById("names").addEventListener("click", e => { showNames = !showNames; e.currentTarget.setAttribute("aria-pressed", String(showNames)); draw(); });
+document.getElementById("fit").addEventListener("click", () => { fit(); draw(); });
+new ResizeObserver(() => { resize(); draw(); }).observe(cv);
+I18N.onChange(() => { lists(); info(); document.getElementById("note").textContent = t_("note"); document.getElementById("play").textContent = t_(play ? "n.pause" : "n.play"); document.title = t_("n.title"); });
+(async () => {
+  I18N.apply(); syncK(); resize(); fit();
+  { const d = new Date(); clock = d.getHours() * 3600 + d.getMinutes() * 60; }
+  NET = await (await fetch("geo/network.json?v=20270102g")).json();
+  for (const k in NET.routes) R[k] = prepRoute(k, NET.routes[k]);
+  makeTrains(); lists(); info(); document.getElementById("note").textContent = t_("note"); document.title = t_("n.title");
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
