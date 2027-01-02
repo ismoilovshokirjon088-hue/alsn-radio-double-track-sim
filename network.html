@@ -69,7 +69,7 @@ h2{font:600 15px/1.2 "IBM Plex Sans Condensed",sans-serif;margin:0;color:var(--m
     <section class="pane"><p class="note" id="note"></p></section>
   </div>
 </main>
-<script src="js/i18n.js?v=20270102g"></script>
+<script src="js/i18n.js?v=20270102h"></script>
 <script>
 I18N.extend({
   uz: { "n.title": "O'zbekiston temir yo'l tarmog'i", "n.toSim": "Toshkent — Jizzax uchastkasi: batafsil simulyatsiya", "n.map": "Tarmoq xaritasi", "n.pause": "Pauza", "n.play": "Davom", "n.accel": "Vaqtni tezlashtirish",
@@ -78,41 +78,46 @@ I18N.extend({
     "r.0": "Toshkent", "r.1": "Buxoro", "r.2": "Qo'ng'irot", "r.3": "Qo'qon", "r.4": "Qarshi", "r.5": "Termiz",
     "c.hs": "tezyurar", "c.pass": "yo'lovchi", "c.sub": "shahar atrofi", "c.freight": "yuk", "i.route": "Yo'nalish", "i.at": "Joyi", "i.next": "Keyingi stansiya", "i.v": "Tezlik (namunaviy)", "i.rju": "Uzel", "i.kind": "Turi", "i.stn": "stansiya", "i.halt": "to'xtash punkti",
     "i.len": "Uzunligi (OpenRailRouting)", "i.open": "Batafsil simulyatsiyani ochish", "i.via": "Orqali", "i.dir": "tomon",
-    "note": "Relslar va stansiyalar: © OpenStreetMap hissadorlari (ODbL), Overture Maps orqali. Yo'nalishlar uzunligi OpenRailRouting bilan shu relslar bo'yicha hisoblangan. Uzellar chegarasi viloyatlar bo'yicha taxminiy. Poyezdlar harakati namunaviy: haqiqiy jadval emas. Tojikiston va Turkmaniston hududidan o'tadigan qismlar kiritilmagan." },
+    "r.6": "Boshqa davlatlar temir yo'llari", "i.foreign": "qo'shni davlat stansiyasi", "note": "Relslar va stansiyalar: © OpenStreetMap hissadorlari (ODbL), Overture Maps orqali. Yo'nalishlar uzunligi OpenRailRouting bilan shu relslar bo'yicha hisoblangan, chegaradan o'tadigan qismlar bilan. Uzellar chegarasi viloyatlar bo'yicha taxminiy. Poyezdlar harakati namunaviy: haqiqiy jadval emas. Qo'shni davlatlar relslari chegaradan taxminan 150 km gacha ko'rsatilgan." },
   ru: { "n.title": "Железнодорожная сеть Узбекистана", "n.toSim": "Участок Ташкент — Джизак: подробная симуляция", "n.map": "Карта сети", "n.pause": "Пауза", "n.play": "Пуск", "n.accel": "Ускорение времени",
     "n.names": "Названия станций", "n.fit": "Вся сеть", "n.mapAria": "Карта железных дорог Узбекистана: РЖУ, станции и поезда", "n.rju": "Региональные железнодорожные узлы (РЖУ)", "n.routes": "Направления", "n.sel": "Выбрано",
     "n.trains": "поездов: {n}", "n.st": "станций: {n}", "n.none": "Щёлкните по станции, поезду или направлению на карте.", "n.km": "{k} км",
     "r.0": "Ташкентский", "r.1": "Бухарский", "r.2": "Кунградский", "r.3": "Кокандский", "r.4": "Каршинский", "r.5": "Термезский",
     "c.hs": "скоростной", "c.pass": "пассажирский", "c.sub": "пригородный", "c.freight": "грузовой", "i.route": "Направление", "i.at": "Где", "i.next": "Следующая станция", "i.v": "Скорость (условно)", "i.rju": "РЖУ", "i.kind": "Тип", "i.stn": "станция", "i.halt": "остановочный пункт",
     "i.len": "Длина (OpenRailRouting)", "i.open": "Открыть подробную симуляцию", "i.via": "Через", "i.dir": "на",
-    "note": "Пути и станции: © участники OpenStreetMap (ODbL), через Overture Maps. Длины направлений рассчитаны OpenRailRouting по этим путям. Границы РЖУ приближённо по областям. Движение поездов условное, не реальное расписание. Участки через Таджикистан и Туркменистан не включены." },
+    "r.6": "Железные дороги других государств", "i.foreign": "станция соседнего государства", "note": "Пути и станции: © участники OpenStreetMap (ODbL), через Overture Maps. Длины направлений рассчитаны OpenRailRouting по этим путям, с участками через соседние государства. Границы РЖУ приближённо по областям. Движение поездов условное, не реальное расписание. Дороги соседних государств показаны примерно до 150 км от границы." },
   en: { "n.title": "Uzbekistan railway network", "n.toSim": "Tashkent — Jizzakh section: detailed simulation", "n.map": "Network map", "n.pause": "Pause", "n.play": "Run", "n.accel": "Time speed-up",
     "n.names": "Station names", "n.fit": "Whole network", "n.mapAria": "Map of Uzbekistan's railways: divisions, stations and trains", "n.rju": "Regional railway divisions", "n.routes": "Routes", "n.sel": "Selected",
     "n.trains": "{n} trains", "n.st": "{n} stations", "n.none": "Click a station, a train or a route on the map.", "n.km": "{k} km",
     "r.0": "Tashkent", "r.1": "Bukhara", "r.2": "Kungrad", "r.3": "Kokand", "r.4": "Karshi", "r.5": "Termez",
     "c.hs": "high-speed", "c.pass": "passenger", "c.sub": "suburban", "c.freight": "freight", "i.route": "Route", "i.at": "Where", "i.next": "Next station", "i.v": "Speed (illustrative)", "i.rju": "Division", "i.kind": "Kind", "i.stn": "station", "i.halt": "halt",
     "i.len": "Length (OpenRailRouting)", "i.open": "Open the detailed simulation", "i.via": "Via", "i.dir": "towards",
-    "note": "Tracks and stations: © OpenStreetMap contributors (ODbL), via Overture Maps. Route lengths computed with OpenRailRouting on these tracks. Division boundaries follow the regions, approximately. Train movement is illustrative, not the real timetable. Sections through Tajikistan and Turkmenistan are not included." }
+    "r.6": "Railways of other states", "i.foreign": "station in a neighbouring state", "note": "Tracks and stations: © OpenStreetMap contributors (ODbL), via Overture Maps. Route lengths computed with OpenRailRouting on these tracks, including sections through neighbouring states. Division boundaries follow the regions, approximately. Train movement is illustrative, not the real timetable. Neighbouring railways are shown up to about 150 km from the border." }
 });
 const t_ = (k, v) => I18N.t(k, v);
 /* division colours as on the division map */
-const RJU_C = ["#2f5bff", "#ff8a1f", "#a23cc9", "#ff4fd8", "#27b38a", "#8b93e6"];
+const RJU_C = ["#2f5bff", "#ff8a1f", "#a23cc9", "#ff4fd8", "#27b38a", "#8b93e6", "#7d8696"];       // the 7th: railways of other states
 const PL = { T: ["Toshkent", "Ташкент", "Tashkent"], Jizzax: ["Jizzax", "Джизак", "Jizzakh"], Samarqand: ["Samarqand", "Самарканд", "Samarkand"], Navoiy: ["Navoiy", "Навои", "Navoi"], Buxoro: ["Buxoro", "Бухара", "Bukhara"],
   Qarshi: ["Qarshi", "Карши", "Karshi"], Miskin: ["Miskin", "Мискин", "Miskin"], Urganch: ["Urganch", "Ургенч", "Urgench"], Xiva: ["Xiva", "Хива", "Khiva"], Angren: ["Angren", "Ангрен", "Angren"], Pop: ["Pop", "Пап", "Pap"],
   Namangan: ["Namangan", "Наманган", "Namangan"], Andijon: ["Andijon", "Андижан", "Andijan"], Boysun: ["Boysun", "Байсун", "Baysun"], Qumqorgon: ["Qumqo'rg'on", "Кумкурган", "Kumkurgan"], Termiz: ["Termiz", "Термез", "Termez"],
   Uchquduq: ["Uchquduq", "Учкудук", "Uchkuduk"], Nukus: ["Nukus", "Нукус", "Nukus"], Qongirot: ["Qo'ng'irot", "Кунград", "Kungrad"], Qoqon: ["Qo'qon", "Коканд", "Kokand"], Margilon: ["Marg'ilon", "Маргилан", "Margilan"],
   Sariosiyo: ["Sariosiyo", "Сариасия", "Sariasiya"], Kitob: ["Kitob", "Китаб", "Kitab"], YZarafshon: ["Yangi Zarafshon", "Янги Зарафшан", "Yangi Zarafshan"], Olot: ["Olot", "Алат", "Alat"], Chinoz: ["Chinoz", "Чиназ", "Chinaz"],
-  Xovos: ["Xovos", "Хаваст", "Khavast"], Bekobod: ["Bekobod", "Бекабад", "Bekabad"], Guliston: ["Guliston", "Гулистан", "Gulistan"], Xojakent: ["Xo'jakent", "Ходжикент", "Khodzhikent"], Fargona: ["Farg'ona", "Фергана", "Fergana"] };
+  Xovos: ["Xovos", "Хаваст", "Khavast"], Bekobod: ["Bekobod", "Бекабад", "Bekabad"], Guliston: ["Guliston", "Гулистан", "Gulistan"], Xojakent: ["Xo'jakent", "Ходжикент", "Khodzhikent"], Fargona: ["Farg'ona", "Фергана", "Fergana"],
+  Xujand: ["Xo'jand", "Худжанд", "Khujand"], Konibodom: ["Konibodom", "Канибадам", "Kanibadam"], Turkmanobod: ["Turkmanobod", "Туркменабат", "Turkmenabat"], Farob: ["Farob", "Фарап", "Farap"], Dashoguz: ["Dashoguz", "Дашогуз", "Dashoguz"],
+  Kerki: ["Kerki", "Керки", "Kerki"], Kelif: ["Kelif", "Келиф", "Kelif"], Talimarjon: ["Talimarjon", "Талимарджан", "Talimarjan"], Sariagoch: ["Sariag'och", "Сарыагаш", "Saryagash"], Osh: ["O'sh", "Ош", "Osh"],
+  Shymkent: ["Chimkent", "Шымкент", "Shymkent"], Dushanbe: ["Dushanbe", "Душанбе", "Dushanbe"], Qorasuv: ["Qorasuv", "Карасу", "Karasu"] };
 const pl = k => (PL[k] || [k, k, k])[{ uz: 0, ru: 1, en: 2 }[I18N.lang]];
 /* services on the computed routes: category, an illustrative average speed (km/h), trains each way */
 const SV = { afrosiyob: { c: "hs", v: 150, n: 3, name: { uz: "Afrosiyob", ru: "Афросиёб", en: "Afrosiyob" } }, karshi: { c: "hs", v: 140, n: 2, name: { uz: "Afrosiyob", ru: "Афросиёб", en: "Afrosiyob" } },
   manguberdi: { c: "hs", v: 130, n: 2, name: { uz: "«Jaloliddin Manguberdi»", ru: "«Жалолиддин Мангуберди»", en: "«Jaloliddin Manguberdi»" } }, andijon: { c: "pass", v: 70, n: 3 }, termiz: { c: "pass", v: 60, n: 2 }, nukus: { c: "pass", v: 60, n: 2 },
-  fargona: { c: "sub", v: 50, n: 3 }, f_xojakent: { c: "sub", v: 45, n: 2 }, f_sariosiyo: { c: "freight", v: 40, n: 2 }, f_kitob: { c: "freight", v: 40, n: 2 }, f_zarafshon: { c: "freight", v: 40, n: 2 }, f_olot: { c: "freight", v: 40, n: 2 }, f_bekobod: { c: "freight", v: 35, n: 1 }, sim: { c: "sim", v: 0, n: 0 } };
+  fargona: { c: "sub", v: 50, n: 3 }, f_xojakent: { c: "sub", v: 45, n: 2 }, f_sariosiyo: { c: "freight", v: 40, n: 2 }, f_kitob: { c: "freight", v: 40, n: 2 }, f_zarafshon: { c: "freight", v: 40, n: 2 }, f_olot: { c: "freight", v: 40, n: 2 }, f_bekobod: { c: "freight", v: 35, n: 1 }, sim: { c: "sim", v: 0, n: 0 },
+  x_xujand: { c: "pass", v: 55, n: 2 }, x_farob: { c: "freight", v: 40, n: 2 }, x_kerki: { c: "freight", v: 40, n: 2 }, x_dashoguz: { c: "pass", v: 55, n: 1 }, x_shymkent: { c: "pass", v: 60, n: 1 }, x_osh: { c: "freight", v: 35, n: 1 }, x_dushanbe: { c: "freight", v: 40, n: 2 } };
 const CAT_C = { hs: "#3fd6c0", pass: "#f2f4f8", sub: "#7ee787", freight: "#c79a6b" };
 /* the main stations, labelled at every zoom with their city's name */
 const MAJOR = new Map([["Toshkent-Yo'lovchi", "T"], ["Samarqand", "Samarqand"], ["Buxoro 1", "Buxoro"], ["Qarshi", "Qarshi"], ["Termiz", "Termiz"], ["Navoiy", "Navoiy"], ["Jizzax", "Jizzax"], ["Guliston", "Guliston"], ["Andijon 1", "Andijon"],
   ["Namangan", "Namangan"], ["Qoʻqon 1", "Qoqon"], ["Farg‘ona 1", "Fargona"], ["Urganch", "Urganch"], ["Xiva", "Xiva"], ["Nókis", "Nukus"], ["Miskin", "Miskin"], ["Qon'ırat", "Qongirot"], ["Uchquduq-2", "Uchquduq"], ["Angren", "Angren"],
-  ["Pop-1", "Pop"], ["Kitob", "Kitob"], ["Boysun", "Boysun"], ["Xovos", "Xovos"], ["Bekobod", "Bekobod"]]);
+  ["Pop-1", "Pop"], ["Kitob", "Kitob"], ["Boysun", "Boysun"], ["Xovos", "Xovos"], ["Bekobod", "Bekobod"],
+  ["Türkmenabat", "Turkmanobod"], ["Хуҷанд", "Xujand"], ["Daşoguz", "Dashoguz"], ["Шымкент", "Shymkent"], ["Ош-1", "Osh"], ["Душанбе", "Dushanbe"], ["Kerki (Atamyrat)", "Kerki"]]);
 let NET = null, R = {}, trains = [], sel = null, hover = null, play = true, K = 60, showNames = false, clock = 0;
 const cv = document.getElementById("map"), cx = cv.getContext("2d"), tip = document.getElementById("tip");
 const V = { x: 64.5, y: 41.2, s: 60 };          // view centre (lon, lat) and pixels per degree of latitude
@@ -147,7 +152,7 @@ function draw() {
   poly(NET.border, false); cx.strokeStyle = "#3a4d6e"; cx.lineWidth = 1.4; cx.stroke();
   /* rails by division */
   const lw = Math.max(2, Math.min(4, V.s / 45));
-  for (let k = 0; k < 6; k++) { cx.beginPath(); for (const [r, p] of NET.rails) if (r === k) { for (let i = 0; i < p.length; i += 2) { const [x, y] = px(p[i], p[i + 1]); i ? cx.lineTo(x, y) : cx.moveTo(x, y); } } cx.strokeStyle = RJU_C[k]; cx.lineWidth = lw; cx.lineJoin = "round"; cx.stroke(); }
+  for (const k of [6, 0, 1, 2, 3, 4, 5]) { cx.beginPath(); for (const [r, p] of NET.rails) if (r === k) { for (let i = 0; i < p.length; i += 2) { const [x, y] = px(p[i], p[i + 1]); i ? cx.lineTo(x, y) : cx.moveTo(x, y); } } cx.strokeStyle = RJU_C[k]; cx.lineWidth = k === 6 ? Math.max(1.4, lw * 0.7) : lw; cx.lineJoin = "round"; cx.stroke(); }
   /* the detailed section, and a selected route */
   const route = (rt, col, w, dash) => { cx.beginPath(); rt.pts.forEach(([a, b], i) => { const [x, y] = px(a, b); i ? cx.lineTo(x, y) : cx.moveTo(x, y); }); cx.setLineDash(dash || []); cx.strokeStyle = col; cx.lineWidth = w; cx.stroke(); cx.setLineDash([]); };
   if (R.sim) route(R.sim, "rgba(73,214,255,.9)", lw + 3, [8, 6]);
@@ -164,7 +169,7 @@ function draw() {
   const order = NET.st.slice().sort((a, b) => (MAJOR.has(b[0]) ? 1 : 0) - (MAJOR.has(a[0]) ? 1 : 0));
   for (const s of order) { const maj = MAJOR.has(s[0]); if (!maj && (!mid || (s[4] === 1 && !big))) continue; const [x, y] = px(s[2], s[3]); if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
     const mk = maj && MAJOR.get(s[0]), dup = mk && usedK.has(mk); if (mk) usedK.add(mk);
-    const r = maj ? 3.8 : s[4] ? 1.6 : 2.3; cx.beginPath(); cx.arc(x, y, r, 0, 6.2832); cx.fillStyle = maj ? "#ffffff" : "#c9d1df"; cx.fill(); cx.lineWidth = 1.2; cx.strokeStyle = "#0a1019"; cx.stroke();
+    const fo = s[4] === 2, r = maj ? (fo ? 3 : 3.8) : s[4] === 1 ? 1.6 : 2.3; cx.beginPath(); cx.arc(x, y, r, 0, 6.2832); cx.fillStyle = fo ? "#9aa3b2" : maj ? "#ffffff" : "#c9d1df"; cx.fill(); cx.lineWidth = 1.2; cx.strokeStyle = "#0a1019"; cx.stroke();
     if ((maj && !dup) || names) label(maj && V.s < 380 ? pl(MAJOR.get(s[0])) : stName(s), x, y, maj); }
   /* trains */
   for (const tr of trains) { const { p } = trainPos(tr), [x, y] = px(p[0], p[1]); tr.x = x; tr.y = y; const on = sel && sel.type === "train" && sel.tr === tr;
@@ -173,14 +178,14 @@ function draw() {
 function info() {
   const el = document.getElementById("info"), row = (k, v) => `<div><span class="k">${k}:</span> ${v}</div>`;
   if (!sel) { el.textContent = t_("n.none"); return; }
-  if (sel.type === "st") { const s = sel.s; el.innerHTML = `<div><b>${stName(s)}</b></div>` + row(t_("i.kind"), t_(s[4] ? "i.halt" : "i.stn")) + row(t_("i.rju"), t_("r." + s[5])); return; }
+  if (sel.type === "st") { const s = sel.s; el.innerHTML = `<div><b>${stName(s)}</b></div>` + row(t_("i.kind"), t_(s[4] === 2 ? "i.foreign" : s[4] ? "i.halt" : "i.stn")) + (s[4] === 2 ? "" : row(t_("i.rju"), t_("r." + s[5]))); return; }
   if (sel.type === "route") { const rt = R[sel.k]; el.innerHTML = `<div><b>${rtName(sel.k)}</b></div>` + row(t_("i.len"), t_("n.km", { k: rt.km.toLocaleString() })) + (rt.seq.length > 2 ? row(t_("i.via"), rt.seq.slice(1, -1).map(pl).join(", ")) : "") + (sel.k === "sim" ? `<div style="margin-top:6px"><a href="index.html">${t_("i.open")}</a></div>` : ""); return; }
   const tr = sel.tr, { d, p } = trainPos(tr), seq = tr.rt.seq, to = tr.dir > 0 ? seq[seq.length - 1] : seq[0], ns = nearestSt(p[0], p[1], 1e9);
   el.innerHTML = `<div><b>${(tr.s.name && tr.s.name[I18N.lang]) || t_("c." + tr.s.c)} · ${pl(to)} ${t_("i.dir")}</b></div>` + row(t_("i.route"), rtName(tr.k)) + row(t_("i.kind"), t_("c." + tr.s.c)) + row(t_("i.v"), tr.s.v + " km/h") + row(t_("i.at"), (ns ? stName(ns) : "—") + ", " + Math.round(tr.dir > 0 ? d : tr.rt.km - d) + " / " + Math.round(tr.rt.km) + " km");
 }
 const rtName = k => { const s = R[k].seq; return pl(s[0]) + " — " + pl(s[s.length - 1]); };
 function lists() {
-  const cnt = [0, 0, 0, 0, 0, 0]; for (const s of NET.st) if (!s[4]) cnt[s[5]]++;
+  const cnt = [0, 0, 0, 0, 0, 0, 0]; for (const s of NET.st) if (s[4] !== 1) cnt[s[5]]++;
   document.getElementById("rjuList").innerHTML = RJU_C.map((c, i) => `<li><span class="sw" style="background:${c}"></span>${t_("r." + i)}<span class="km">${t_("n.st", { n: cnt[i] })}</span></li>`).join("");
   const rl = document.getElementById("rtList"); rl.innerHTML = "";
   for (const k in R) { const s = SV[k] || {}, li = document.createElement("li"); li.dataset.k = k; li.setAttribute("aria-selected", String(!!(sel && sel.type === "route" && sel.k === k)));
@@ -231,7 +236,7 @@ I18N.onChange(() => { lists(); info(); document.getElementById("note").textConte
 (async () => {
   I18N.apply(); syncK(); resize(); fit();
   { const d = new Date(); clock = d.getHours() * 3600 + d.getMinutes() * 60; }
-  NET = await (await fetch("geo/network.json?v=20270102g")).json();
+  NET = await (await fetch("geo/network.json?v=20270102h")).json();
   for (const k in NET.routes) R[k] = prepRoute(k, NET.routes[k]);
   makeTrains(); lists(); info(); document.getElementById("note").textContent = t_("note"); document.title = t_("n.title");
   requestAnimationFrame(loop);

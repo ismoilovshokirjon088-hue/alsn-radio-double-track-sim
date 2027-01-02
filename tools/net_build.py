@@ -41,11 +41,23 @@ for r in pq.read_table(f"{WORK}/rail_uz.parquet").to_pylist():
     m = g.interpolate(0.5, normalized=True) if g.geom_type == "LineString" else g.centroid
     k = rju(m.x, m.y)
     for p in flat(g, 0.00025, 4): rails.append([k if k is not None else 0, p])
+# railways of the neighbouring states near the border (grey on the page), outside Uzbekistan only
+OUTP = shapely.prepared.prep(uz.buffer(0.004))
+for r in pq.read_table(f"{WORK}/rail_near.parquet").to_pylist():
+    fl = set()
+    for f in (r["rail_flags"] or []): fl |= set(f.get("values") or [])
+    if fl & {"is_abandoned", "is_disused", "is_under_construction"} or r["class"] in ("subway", "tram", "monorail", "light_rail"): continue
+    g = W.loads(r["geometry"])
+    if OUTP.intersects(g): g = g.difference(uz.buffer(0.004))
+    if g.is_empty or g.length < 0.0015: continue
+    for p in flat(g, 0.0003, 4): rails.append([6, p])
 net["rails"] = rails
 sts = []
 for o in json.load(open(f"{WORK}/stations_uz.json")):
     k = rju(o["lon"], o["lat"])
     sts.append([o["name"] or o["ru"] or "", o["ru"] or o["name"] or "", round(o["lon"], 4), round(o["lat"], 4), 0 if o["cls"] == "railway_station" else 1, k if k is not None else 0])
+for o in json.load(open(f"{WORK}/stations_near.json")):
+    nm = o["name"] or o["ru"] or ""; sts.append([o.get("en") or nm, o["ru"] or nm, round(o["lon"], 4), round(o["lat"], 4), 2, 6])
 net["st"] = sts
 rts = json.load(open(f"{WORK}/routes.json"))
 net["routes"] = {k: {"km": v["km"], "seq": v["seq"], "p": [round(c, 4) for xy in shapely.geometry.LineString(v["pts"]).simplify(0.0004).coords for c in xy]} for k, v in rts.items()}
