@@ -49,7 +49,7 @@ button.main{background:var(--acc);border-color:var(--acc);color:#04121c}
 .h3d{position:absolute;left:10px;top:8px;font:600 13px "IBM Plex Sans Condensed",sans-serif;background:rgba(11,18,32,.78);color:var(--ink);padding:4px 8px;border-radius:5px;pointer-events:none}
 .desk3d{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,72%);pointer-events:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,.6))}.desk3d svg{display:block;width:100%;height:auto}.desk3d .dl{font:600 11px "IBM Plex Sans Condensed",sans-serif;fill:#9aa3ad;text-anchor:middle}.desk3d .dc{font:700 13px "IBM Plex Sans Condensed",sans-serif;fill:#0b0d10;text-anchor:middle}.desk3d .dv{font:700 15px "IBM Plex Sans Condensed",sans-serif;fill:#f2f2f2;text-anchor:middle}.desk3d .dm{font:700 13px "IBM Plex Sans Condensed",sans-serif;text-anchor:middle}
 .m3d{position:absolute;left:10px;bottom:6px;right:10px;margin:0;font-size:12.5px;color:#e6ebf5;text-shadow:0 1px 2px #000;pointer-events:none}
-.cam3d{position:absolute;right:10px;top:8px;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:70%}.cam3d button{font:600 12.5px "IBM Plex Sans Condensed",sans-serif;background:rgba(11,18,32,.78);color:#e6ebf5;border:1px solid #2b3a55;border-radius:5px;padding:3px 8px;cursor:pointer}.cam3d button[aria-pressed="true"]{background:#49d6ff;color:#04121c;border-color:#49d6ff}.env3d{top:40px}select.hl{outline:3px solid #ffd60a;outline-offset:2px}@media(max-width:700px){.env3d{top:70px}}
+.cam3d{position:absolute;right:10px;top:8px;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:70%}.cam3d button{font:600 12.5px "IBM Plex Sans Condensed",sans-serif;background:rgba(11,18,32,.78);color:#e6ebf5;border:1px solid #2b3a55;border-radius:5px;padding:3px 8px;cursor:pointer}.cam3d button[aria-pressed="true"]{background:#49d6ff;color:#04121c;border-color:#49d6ff}.env3d{top:40px}.cctv3d{position:absolute;inset:0;pointer-events:none;font:600 14px "IBM Plex Mono",ui-monospace,monospace;color:#f2f2f2;text-shadow:0 1px 2px #000}.cctv3d[hidden]{display:none}.cc-scan{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.09) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%)}.cc-tl{position:absolute;left:14px;top:12px}.cc-tr{position:absolute;right:14px;bottom:12px}.cc-rec{position:absolute;left:14px;bottom:12px;color:#ff453a}.cc-off{position:absolute;inset:0;background:#0b0d10;display:flex;align-items:center;justify-content:center;font-size:22px;letter-spacing:.06em}.cc-off[hidden]{display:none}.cc-x{position:absolute;right:12px;top:76px;pointer-events:auto;font:600 12.5px "IBM Plex Sans Condensed",sans-serif;background:rgba(11,18,32,.82);color:#e6ebf5;border:1px solid #2b3a55;border-radius:5px;padding:3px 8px;cursor:pointer}select.hl{outline:3px solid #ffd60a;outline-offset:2px}@media(max-width:700px){.env3d{top:70px}}
 #v3b[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#04121c}
 #det text,#ov text{font:11px "IBM Plex Sans Condensed",sans-serif;fill:var(--ink)}
 #det .lab,#ov .lab{font-size:10px;fill:var(--mute)}
@@ -1600,7 +1600,7 @@ function spec(o) {
       [t_("r.ana"), x ? (x.stuck ? C("bad", t_("v.anaObst")) : C("good", t_("v.anaClear"))) : esc(t_("v.anaPlat"))],
       [t_("r.splice"), esc(t_("v.spliced", { c: t_(c.top ? "s.cableA" : "s.cableB"), a: disp(sg.a.id), b: disp(sg.b.id) }))],
       [t_("r.path"), r ? pathText(r.via.i) : C("bad", t_("v.linkNo"))]
-    ], acts: [[off ? "camOn" : "camOff", t_("sw.camOff"), { sw: true, on: off }]] };
+    ], acts: [["camView", t_("a.camView")], [off ? "camOn" : "camOff", t_("sw.camOff"), { sw: true, on: off }]] };
   }
   if (kind === "nvr") {
     const n = +a; if (!(n in RBC_AT)) return null;
@@ -1803,6 +1803,7 @@ function act(id) {
   }
   if (kind === "sig") sigToggle(a + ":" + b, id === "sigClose");
   if (kind === "xg") xToggle(+a, id);
+  if (kind === "cam" && id === "camView") { showCam(+a); return; }
   if (kind === "cam") { const c = T.cam[+a]; if (id === "camOff") { S.camOff.add(c.n); log("log.camOff", { c: c.id }); } else { S.camOff.delete(c.n); log("log.camOn", { c: c.id }); } }
   if (kind === "dmr") { const r = DMRS[+a]; if (id === "dmrOff") { S.dmrOff.add(r.n); log("log.dmrOff", { s: ST[r.st] }); } else { S.dmrOff.delete(r.n); log("log.dmrOn", { s: ST[r.st] }); } R = null; viewChanged(); }
   if (kind === "st" && id === "dsp") openDsp(+a);
@@ -2391,7 +2392,7 @@ det.addEventListener("click", e => {
 det.addEventListener("dblclick", e => {
   const o = e.target.closest("[data-o]"); if (!o) return;
   const id = o.dataset.o;
-  if (id.startsWith("tr:")) openCab(+id.slice(3)); else if (id.startsWith("dsp:")) openDsp(+id.slice(4)); else if (spec(id)) openObj(id);
+  if (id.startsWith("tr:")) openCab(+id.slice(3)); else if (id.startsWith("cam:")) showCam(+id.slice(4)); else if (id.startsWith("dsp:")) openDsp(+id.slice(4)); else if (spec(id)) openObj(id);
 });
 det.addEventListener("wheel", e => { e.preventDefault(); const x = svgX(e), kx = V.k0 + x / pxk(); V.w *= e.deltaY > 0 ? 1.2 : 1 / 1.2; V.w = Math.max(2, Math.min(40, V.w)); V.k0 = kx - x / pxk(); viewChanged(); }, { passive: false });
 det.addEventListener("keydown", e => {
@@ -2507,7 +2508,7 @@ if (SHORT) { V.w = 12; V.k0 = ST[RBC_ST].k - 6.5; } else { V.k0 = ST[RBC_ST].k -
 buildOverview(); viewChanged();
 requestAnimationFrame(frame);
 /* 3D view (js/sim3d.js): loaded on the first press of the 3D button; it reads the model through this bridge */
-window.SIM = { get S() { return S; }, ST, LEN, TYPES, THR, tailOf, yardHalf, stName, get V() { return V; }, viewChanged, get follow() { return follow; }, setFollow(u) { follow = u; }, select, openCab, get SEL() { return SEL; },
+window.SIM = { hms, camState: n => { const c = T.cam[n]; return S.camOff.has(c.n) ? "off" : camRoute(c) ? "ok" : "nolink"; }, camPlace: n => { const c = T.cam[n]; return c.kind === "xg" ? xName(XG[c.ref]) : stName(ST[c.ref]); }, get S() { return S; }, ST, LEN, TYPES, THR, tailOf, yardHalf, stName, get V() { return V; }, viewChanged, get follow() { return follow; }, setFollow(u) { follow = u; }, select, openCab, get SEL() { return SEL; },
   get T() { return T; }, aspect, ASP, senState, senRoute, senLit: s => OCC[s.tr].has(s.b), nodeOk, disp, SIDZ: null, openObj: id => openObj(id),
   XG, xState, XWARN_S, XLOWER_S, CAR_T, camRoute, BJ, NB, railCode, CODES };
 let V3D = null;
@@ -2521,6 +2522,11 @@ let V3D = null;
   const idle = () => (window.requestIdleCallback ? requestIdleCallback(pre, { timeout: 8000 }) : setTimeout(pre, 3000));
   if (document.readyState === "complete") setTimeout(idle, 2500); else window.addEventListener("load", () => setTimeout(idle, 2500));
 })();
+/* a CCTV camera's picture: the 3D view from that camera */
+async function showCam(n) {
+  await show3D(null);
+  if (V3D && V3D.cctv) V3D.cctv(n);
+}
 async function show3D(uid) {
   if ($("det3").hidden) $("v3b").click();
   for (let i = 0; i < 400 && !(V3D && V3D.ready && V3D.ready()); i++) await new Promise(r => setTimeout(r, 100));

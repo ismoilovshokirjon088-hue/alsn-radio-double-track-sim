@@ -1288,7 +1288,7 @@ function sweepTags() { for (const [k, s] of TAGS) { if (!s.userData.seen) s.visi
    plates (УЗП) that rise from the road, the attendant's booth, barrier signals for the trains 50 m before the crossing
    on each track, and the "С" whistle sign 1 km before. Barriers, lights, plates and cars follow the 2D model. */
 const XB = [];                // per crossing: { x, root, arms[], red[], white[], uzp[], bsig[] }
-let carBody, carGlass, carWheel, camPole, camHead, xgPick = [];
+let carBody, carGlass, carWheel, camPole, camHead, xgPick = [], camPick = [];
 function roadTex(lanes, edges, worn) {
   return canvasTex((c, W, H) => {
     const base = worn ? [112, 108, 100] : [74, 75, 76];
@@ -1442,7 +1442,7 @@ function placeCrossings(fk, now) {
   for (const c of T.cam) {
     if (Math.abs(c.km - fk) > 3 || np >= 60) continue;
     const z = c.top ? -(outerZ(c.km, -1) + 6) : outerZ(c.km, 1) + 6, aim = c.aim >= c.km ? 1 : -1;
-    Q.setFromAxisAngle(YAX, aim > 0 ? Math.PI / 2 : -Math.PI / 2); V3.set(c.km * KM, 0, z); M4.compose(V3, Q, SC); camPole.setMatrixAt(np, wM(M4)); camHead.setMatrixAt(np, wM(M4)); np++;
+    Q.setFromAxisAngle(YAX, aim > 0 ? Math.PI / 2 : -Math.PI / 2); V3.set(c.km * KM, 0, z); M4.compose(V3, Q, SC); camPole.setMatrixAt(np, wM(M4)); camHead.setMatrixAt(np, wM(M4)); camPick[np] = c.n; np++;
   }
   camPole.count = camHead.count = np;
   for (const m of [carBody, carGlass, carWheel, camPole, camHead]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
@@ -1504,6 +1504,7 @@ function labelCamBar() {
   }
 }
 function setShot(k) {
+  if (shot === "cctv" && k !== "cctv") { camera.fov = 38; camera.updateProjectionMatrix(); if (cctvBox) cctvBox.hidden = true; }
   shot = k; autoI = 0; autoT = performance.now(); sidePt = null; lastShot = null; controls.enabled = k === "free";
   if (k === "free") { const fk = focusKm(); W(fk * KM, 2, 0, controls.target); }
   labelCamBar();
@@ -1525,6 +1526,7 @@ function shotTrain() {        // the followed train, else the selected one, else
   return t;
 }
 function placeShot(now) {
+  if (shot === "cctv") { placeCctv(now); return; }
   const t = shotTrain(); if (!t) return;
   let k = shot;
   if (shot === "auto") { if (now - autoT > 9000) { autoT = now; autoI = (autoI + 1) % AUTO.length; sidePt = null; } k = AUTO[autoI]; }
@@ -1841,7 +1843,7 @@ function hit(e) {
   }
   if (best) return { tr: best.uid };
   let o = null;
-  for (const [m, list, pre] of [[sigMast, picks2.sig, "sig:"], [senBox, picks2.sen, "sen:"], [bsTower, picks2.bs, "bs:"], [bsHut, picks2.bs, "bs:"]]) {
+  for (const [m, list, pre] of [[sigMast, picks2.sig, "sig:"], [senBox, picks2.sen, "sen:"], [bsTower, picks2.bs, "bs:"], [bsHut, picks2.bs, "bs:"], [camHead, camPick, "cam:"], [camPole, camPick, "cam:"]]) {
     if (!m.count) continue;
     const h = RAY.intersectObject(m, false)[0];
     if (h && (!o || h.distance < o.d)) o = { d: h.distance, id: pre + list[h.instanceId] };
@@ -1850,6 +1852,34 @@ function hit(e) {
   return o ? { obj: o.id } : null;
 }
 
+/* a CCTV camera's own picture: from the camera head on its pole, looking along the line at the crossing or the platform
+   it watches, wider lens, with the recorder's caption (camera, place, time) and a REC mark; a camera switched off or
+   cut off from the recorder shows no picture */
+let cctvN = -1, cctvBox = null, cctvT = 0;
+function cctv(n) {
+  const c = SIM.T.cam[n]; if (!c) return;
+  cctvN = n; SIM.setFollow(null); SIM.V.k0 = c.km - SIM.V.w / 2; SIM.viewChanged(); SIM.select("cam:" + n);
+  if (!cctvBox) {
+    cctvBox = document.createElement("div"); cctvBox.className = "cctv3d";
+    cctvBox.innerHTML = '<div class="cc-scan"></div><div class="cc-tl"></div><div class="cc-tr"></div><div class="cc-rec">● REC</div><div class="cc-off"></div><button type="button" class="cc-x"></button>';
+    cctvBox.querySelector(".cc-x").addEventListener("click", () => setShot("free"));
+    host.appendChild(cctvBox);
+  }
+  setShot("cctv"); camera.fov = 46; camera.updateProjectionMatrix(); cctvBox.hidden = false; cctvT = 0;
+}
+function placeCctv(now) {
+  const c = SIM.T.cam[cctvN]; if (!c) { setShot("free"); return; }
+  const aim = c.aim >= c.km ? 1 : -1, z = c.top ? -(outerZ(c.km, -1) + 6) : outerZ(c.km, 1) + 6, x = c.km * KM;
+  W(x + aim * 0.55, 6.05, z, CP); W(c.aim * KM, 0.8, 0, CL);
+  camera.position.copy(CP); camera.lookAt(CL); controls.target.copy(CL);
+  if (now - cctvT < 250) return; cctvT = now;
+  const st = SIM.camState(cctvN), S = SIM.S;
+  cctvBox.querySelector(".cc-tl").textContent = SIM.disp(c.id) + " · " + SIM.camPlace(cctvN);
+  cctvBox.querySelector(".cc-tr").textContent = new Date().toISOString().slice(0, 10) + "  " + SIM.hms(S.clock);
+  cctvBox.querySelector(".cc-rec").style.visibility = st === "ok" && Math.floor(now / 700) % 2 ? "visible" : "hidden";
+  const off = cctvBox.querySelector(".cc-off"); off.hidden = st === "ok"; off.textContent = st === "off" ? t_("v3.ccOff") : t_("v3.ccLink");
+  cctvBox.querySelector(".cc-x").textContent = "✕ " + t_("v3.ccClose");
+}
 /* the cab seen from the driver's seat: windscreen frame, pillars, roof edge and the desk, held in front of the camera
    and drawn over the scene; on the desk the ALSN locomotive signal (the lamp of the code the train runs on), the
    speedometer with the permitted speed, and the two codes compared (from the rails, by radio) */
@@ -1966,7 +1996,7 @@ async function build() {
     const h = hit(e); if (!h) return;
     if (h.tr != null) { SIM.select("tr:" + h.tr); SIM.setFollow(h.tr); } else SIM.select(h.obj);
   });
-  renderer.domElement.addEventListener("dblclick", e => { const h = hit(e); if (!h) return; if (h.tr != null) SIM.openCab(h.tr); else SIM.openObj(h.obj); });
+  renderer.domElement.addEventListener("dblclick", e => { const h = hit(e); if (!h) return; if (h.tr != null) SIM.openCab(h.tr); else if (h.obj.startsWith("cam:")) cctv(+h.obj.slice(4)); else SIM.openObj(h.obj); });
   renderer.domElement.addEventListener("keydown", e => {
     if (e.key === "[" || e.key === "]" || e.key === "PageUp" || e.key === "PageDown") { e.preventDefault(); stepTrain(e.key === "]" || e.key === "PageDown" ? 1 : -1); return; }
     const step = { ArrowLeft: -0.2, ArrowRight: 0.2 }[e.key]; if (!step) return;
@@ -2003,5 +2033,6 @@ export async function show(v) {
 }
 /* for tests: the camera, the line frame and the focus */
 export const ready = () => built;
+export { cctv };
 export function focus(uid) { SIM.select("tr:" + uid); SIM.setFollow(uid); setShot("chase"); }
 export const debug = { setQ: k => { qSet = k; QL = k === "auto" ? qAuto() : QK.indexOf(k) - 1; applyQ(); labelEnvBar(); }, q: () => ({ set: qSet, QL, slow: Math.round(qSlow) }), setShot: k => setShot(k), setWeather: k => { WEA.kind = k; labelEnvBar(); }, get camera() { return camera; }, get controls() { return controls; }, W, focusKm, get chunks() { return CHUNKS; }, get tiles() { return TILES; } };
