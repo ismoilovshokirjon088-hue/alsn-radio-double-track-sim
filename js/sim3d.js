@@ -1166,7 +1166,8 @@ const TRMAT = {};
 function trainMat(name, gm) {
   if (TRMAT[name]) return TRMAT[name];
   let m;
-  if (TRM.textured.has(name)) {
+  if (name === "int_light") m = new THREE.MeshBasicMaterial({ color: "#fff4e2" });
+  else if (TRM.textured.has(name)) {
     const t = n => { const x = tex(n, n.endsWith("_c")); return x; };
     m = new THREE.MeshStandardMaterial({ map: t(name + "_c"), roughnessMap: t(name + "_m"), metalnessMap: t(name + "_m"), roughness: 1, metalness: 1, normalMap: t(name + "_n"), normalScale: new THREE.Vector2(0.8, 0.8),
       emissive: new THREE.Color("#ffdca0"), emissiveMap: t(name + "_e"), emissiveIntensity: 0, envMapIntensity: 1.1 });
@@ -1220,6 +1221,7 @@ const kindOf = (t, i) => t.type === "speed" ? (i === 0 || i === t.ty.cars - 1 ? 
 const QW = new THREE.Quaternion(), QZ = new THREE.Quaternion(), ZAX = new THREE.Vector3(0, 0, 1);
 function placeTrains(fk) {
   for (const b of bodies) { b.m.count = 0; b.uids = []; }
+  for (const k in intMesh) intMesh[k].count = 0;
   let nw = 0, nb = 0, np = 0, ng = 0, nh = 0, nt = 0, nk = 0, nq = 0, nc = 0;
   const sel = SIM.SEL, seen = new Set();
   const put = (im, n, x, y, z, q, sx = 1, sy = 1, sz = 1) => { V3.set(x, y, z); SC.set(sx, sy, sz); M4.compose(V3, q, SC); im.setMatrixAt(n, wM(M4)); SC.set(1, 1, 1); };
@@ -1238,6 +1240,12 @@ function placeTrains(fk) {
       const [z, yaw] = zAt(t, km), x = km * KM, cs = Math.cos(yaw), sn = Math.sin(yaw);
       if (B.m.count >= 220) continue;
       Q.setFromAxisAngle(YAX, yaw + (t.dir < 0 ? Math.PI : 0) + (k === "locoF" && i === 1 || k === "speedEnd" && i > 0 ? Math.PI : 0));     // the second section of a freight locomotive faces back
+      if (walk && walk.uid === t.uid && Math.abs(i - walk.ci) <= 2) {        // walking inside: this car's interior instead of its shell
+        const im = intMesh[INT_OF[k]]; if (im && im.count < 8) { put(im, im.count++, x, RAIL_TOP, z, Q); }
+        if (Math.abs(i - walk.ci) <= 1 && B.glb) { const md = B.md, ws = md.r / 0.475, flip = (k === "speedEnd" && i > 0) ? -1 : 1;
+          for (const bc0 of md.bog) { const bc = bc0 * flip * t.dir; for (const a0 of md.ax) for (const g of [-G2, G2]) if (nw < 6000) { const d = bc + a0 * t.dir; QW.copy(Q).multiply(QZ); put(wheels, nw++, x + d * cs + g * sn, RAIL_TOP + md.r, z - d * sn + g * cs, QW, ws, ws, 1); } }
+          continue; }
+      }
       put(B.m, B.m.count, x, B.glb ? RAIL_TOP : k === "tank" || k === "gond" ? RAIL_TOP + 0.95 : BASE, z, Q); B.uids.push(t.uid); B.m.count++;
       if (B.glb) {       // the Blender model carries its bogie frames, roof gear and gangways; the wheels turn, so they stay separate
         const md = B.md, ws = md.r / 0.475, flip = (k === "locoF" && i === 1 || k === "speedEnd" && i > 0) ? -1 : 1;
@@ -1278,9 +1286,10 @@ function placeTrains(fk) {
     const xe = t.s * KM - t.dir * (acc - gap), xt = xe - t.dir * (hs ? lx : 0.02), [zt] = zAt(t, xt / KM), [ty, tz] = hs ? [ly, lz] : t.type === "sub" ? [1.9, 1.0] : [1.85, 1.1];
     for (const g of [-tz, tz]) if (nt < 120) put(tailL, nt++, xt, RAIL_TOP + ty, zt + g, Q.identity());
     seen.add(t.uid);
-    if (sel === "tr:" + t.uid) { if (lastShot === "cab") { const s = labels.get(t.uid); if (s) s.visible = false; } else placeTag(t, xf, zf); }
+    if (sel === "tr:" + t.uid) { if (lastShot === "cab" || shot === "walk") { const s = labels.get(t.uid); if (s) s.visible = false; } else placeTag(t, xf, zf); }
   }
   couplers.count = nc; couplers.instanceMatrix.needsUpdate = true;
+  for (const k in intMesh) intMesh[k].instanceMatrix.needsUpdate = true;
   roofKit.count = nk; roofKit.instanceMatrix.needsUpdate = true; wheels.count = nw; bogies.count = nb; pantos.count = np; gangs.count = ng; headL.count = nh; tailL.count = nt; coilBox.count = coilLed.count = nq; coilLed.instanceColor.needsUpdate = true;
   for (const x of [wheels, bogies, pantos, gangs, headL, tailL, coilBox, coilLed, ...bodies.map(b => b.m)]) x.instanceMatrix.needsUpdate = true;
   for (const [uid, s] of labels) if (!seen.has(uid) || sel !== "tr:" + uid) { scene.remove(s); dispose(s); labels.delete(uid); }
@@ -1616,8 +1625,8 @@ function focusKm() {
 }
 /* ---------- camera shots: free orbit, or a shot that follows a train (cab, chase, trackside, aerial, wheel level), or "auto",
    which cuts from shot to shot every 9 s like a film crew would ---------- */
-const SHOTS = ["free", "auto", "cab", "chase", "side", "air", "low"], AUTO = ["chase", "side", "cab", "air", "low", "side"];
-const SHOTK = { free: "v3.cFree", auto: "v3.cAuto", cab: "v3.cCab", chase: "v3.cChase", side: "v3.cSide", air: "v3.cAir", low: "v3.cLow" };
+const SHOTS = ["free", "auto", "cab", "walk", "chase", "side", "air", "low"], AUTO = ["chase", "side", "cab", "air", "low", "side"];
+const SHOTK = { free: "v3.cFree", auto: "v3.cAuto", cab: "v3.cCab", walk: "v3.cWalk", chase: "v3.cChase", side: "v3.cSide", air: "v3.cAir", low: "v3.cLow" };
 let shot = "free", autoI = 0, autoT = 0, sidePt = null, camBar = null, lastShot = null;
 const CP = new THREE.Vector3(), CL = new THREE.Vector3(), CLs = new THREE.Vector3();
 function buildCamBar() {
@@ -1636,6 +1645,8 @@ function labelCamBar() {
 }
 function setShot(k) {
   if (shot === "cctv" && k !== "cctv") { camera.fov = 38; camera.updateProjectionMatrix(); if (cctvBox) cctvBox.hidden = true; }
+  if (shot === "walk" && k !== "walk") walkEnd();
+  if (k === "walk" && !walkStart()) k = "cab";
   shot = k; autoI = 0; autoT = performance.now(); sidePt = null; lastShot = null; controls.enabled = k === "free";
   if (k === "free") { const fk = focusKm(); W(fk * KM, 2, 0, controls.target); }
   labelCamBar();
@@ -1658,6 +1669,7 @@ function shotTrain() {        // the followed train, else the selected one, else
 }
 function placeShot(now) {
   if (shot === "cctv") { placeCctv(now); return; }
+  if (shot === "walk") { placeWalk(now); return; }
   const t = shotTrain(); if (!t) return;
   let k = shot;
   if (shot === "auto") { if (now - autoT > 9000) { autoT = now; autoI = (autoI + 1) % AUTO.length; sidePt = null; } k = AUTO[autoI]; }
@@ -2077,8 +2089,78 @@ function drawPanel(c, t) {          // the same instruments as the desk's SVG, p
   const cmp = t.rail && t.radio ? (t.rail === t.radio ? ["#30d158", t_("v3.dOk")] : ["#ff453a", t_("v3.dMis")]) : ["#ffd60a", t_("v3.dOne")];
   txt(cmp[1], 514, 90, 12, cmp[0], 700);
 }
+/* walking through a passenger train, from the driver's cab back through the coaches: the camera stands in the aisle at
+   eye height above each car's floor and moves with the train; the cars round it show their interiors (seats, racks,
+   lights, windows) in place of their shells. W/S or the arrow keys walk, A/D or a drag turn the head, Esc leaves.
+   A real train has no passage from the locomotive into the coaches; here it is left open so the whole train can be walked. */
+const INT_OF = { locoP: "int_ozy", pass: "int_pcoach", speedEnd: "int_talgo_head", speed: "int_talgo", sub: "int_emu" };
+const intMesh = {}; let walk = null, walkBox = null, walkLamp = null; const walkKeys = new Set();
+function buildInteriors() {
+  if (!TRM) return;
+  for (const nm of new Set(Object.values(INT_OF))) { const md = TRM.models[nm]; if (!md) continue;
+    const m = new THREE.InstancedMesh(md.geo, md.mats.map((n, i) => trainMat(n, md.gm[i])), 8); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.userData.floor = md.meta.floor; scene.add(m); intMesh[nm] = m; }
+}
+function walkCars(t) {         // the cars of a train: kind, front and back (metres from the head), as placeTrains lays them out
+  const out = [], gap = t.type === "speed" ? 0.1 : 1.0; let acc = 0;
+  for (let i = 0; i < t.ty.cars; i++) { const k = kindOf(t, i), L = trainMesh[k].len; out.push({ k, a: acc, b: acc + L }); acc += L + gap; }
+  return out;
+}
+function walkStart() {
+  if (!Object.keys(intMesh).length) return false;
+  let t = shotTrain(); const ok = x => x && (x.type === "pass" || x.type === "speed" || x.type === "sub");
+  if (!ok(t)) { const fk = focusKm(); t = SIM.S.trains.filter(ok).sort((a, b) => Math.abs(a.s - fk) - Math.abs(b.s - fk))[0]; if (!t) return false; SIM.select("tr:" + t.uid); SIM.setFollow(t.uid); }
+  const cab = t.type === "speed" ? 6.2 : t.type === "sub" ? 1.7 : 1.8;
+  walk = { uid: t.uid, d: cab, look: 0, pitch: -0.08, ci: 0, y: null, last: performance.now() };
+  camera.near = 0.05; camera.updateProjectionMatrix();
+  if (!walkBox) {
+    walkBox = document.createElement("div"); walkBox.className = "walk3d";
+    walkBox.innerHTML = '<div class="wk-t"></div><div class="wk-h"></div><div class="wk-b"><button type="button" data-w="f">▲</button><button type="button" data-w="l">◀</button><button type="button" data-w="r">▶</button><button type="button" data-w="b">▼</button><button type="button" class="wk-x"></button></div><div class="wk-n"></div>';
+    host.appendChild(walkBox);
+    walkBox.querySelector(".wk-x").addEventListener("click", () => setShot("cab"));
+    for (const b of walkBox.querySelectorAll("[data-w]")) {
+      const k = { f: "w", b: "s", l: "a", r: "d" }[b.dataset.w];
+      b.addEventListener("pointerdown", e => { e.preventDefault(); walkKeys.add(k); }); for (const ev of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(ev, () => walkKeys.delete(k));
+    }
+    window.addEventListener("keydown", e => { if (shot !== "walk") return; const k = { w: "w", W: "w", ArrowUp: "w", s: "s", S: "s", ArrowDown: "s", a: "a", A: "a", ArrowLeft: "a", d: "d", D: "d", ArrowRight: "d", Shift: "shift" }[e.key];
+      if (e.key === "Escape") { setShot("cab"); return; } if (!k) return; e.preventDefault(); e.stopPropagation(); walkKeys.add(k); }, true);
+    window.addEventListener("keyup", e => { const k = { w: "w", W: "w", ArrowUp: "w", s: "s", S: "s", ArrowDown: "s", a: "a", A: "a", ArrowLeft: "a", d: "d", D: "d", ArrowRight: "d", Shift: "shift" }[e.key]; if (k) walkKeys.delete(k); });
+    let drag = null;
+    renderer.domElement.addEventListener("pointerdown", e => { if (shot === "walk") drag = [e.clientX, e.clientY]; });
+    window.addEventListener("pointermove", e => { if (!drag || shot !== "walk" || !walk) return; walk.look -= (e.clientX - drag[0]) * 0.005; walk.pitch = Math.max(-1.1, Math.min(1.1, walk.pitch - (e.clientY - drag[1]) * 0.004)); drag = [e.clientX, e.clientY]; });
+    window.addEventListener("pointerup", () => { drag = null; });
+  }
+  walkBox.hidden = false; return true;
+}
+function walkEnd() { if (walkLamp) walkLamp.visible = false; walk = null; walkKeys.clear(); if (walkBox) walkBox.hidden = true; camera.near = 0.3; camera.updateProjectionMatrix(); }
+function placeWalk(now) {
+  const t = walk && SIM.S.trains.find(x => x.uid === walk.uid); if (!t) { setShot("free"); return; }
+  const dt = Math.min(0.1, (now - walk.last) / 1000); walk.last = now;
+  const cars = walkCars(t), total = cars[cars.length - 1].b, v = (walkKeys.has("shift") ? 3.2 : 1.4) * dt;
+  if (walkKeys.has("a")) walk.look += 1.6 * dt; if (walkKeys.has("d")) walk.look -= 1.6 * dt;
+  const mv = (walkKeys.has("w") ? 1 : 0) - (walkKeys.has("s") ? 1 : 0), fwd = Math.cos(walk.look);
+  const dmin = t.type === "speed" ? 5.2 : 1.1;
+  walk.d = Math.max(dmin, Math.min(total - 1.0, walk.d - mv * v * Math.sign(fwd || 1) * Math.max(0.35, Math.abs(fwd))));
+  let ci = cars.findIndex(c => walk.d < c.b + 0.5); if (ci < 0) ci = cars.length - 1; walk.ci = ci;
+  const c = cars[ci], im = intMesh[INT_OF[c.k]], fl = im ? im.userData.floor : 1.3;
+  const cabZone = ci === 0 && walk.d < (t.type === "speed" ? 7.2 : 2.6), lat = cabZone ? 0.55 : 0;
+  const ty = RAIL_TOP + fl + (cabZone ? 1.5 : 1.62); walk.y = walk.y == null ? ty : walk.y + (ty - walk.y) * Math.min(1, dt * 6);
+  const km = t.s - t.dir * walk.d / KM, [z] = zAt(t, km), x = km * KM, d = t.dir;
+  W(x, walk.y, z + d * lat, CP);
+  const lx = Math.cos(walk.look), lz = Math.sin(walk.look), cp = Math.cos(walk.pitch);
+  W(x + d * lx * 10 * cp, walk.y + Math.sin(walk.pitch) * 10, z + d * lat + d * lz * 10 * cp, CL);
+  camera.position.copy(CP); camera.lookAt(CL); controls.target.copy(CL);
+  lastShot = cabZone && Math.abs(Math.sin(walk.look / 2)) < 0.35 && Math.abs(walk.pitch) < 0.4 ? "cab" : "walk";      // looking ahead from the cab: the driver's desk with its ALSN signal
+  if (!walkLamp) { walkLamp = new THREE.PointLight("#fff1dc", 14, 16, 1.2); scene.add(walkLamp); }
+  walkLamp.visible = true; walkLamp.position.set(CP.x, CP.y + 0.3, CP.z);
+  if (now - (walk.hudT || 0) > 200) { walk.hudT = now;
+    const nCar = cars.filter((q, i) => i <= ci && q.k !== "locoP" && q.k !== "speedEnd").length, nAll = cars.filter(q => q.k !== "locoP" && q.k !== "speedEnd").length;
+    walkBox.querySelector(".wk-t").textContent = t.no + " · " + (c.k === "locoP" || c.k === "speedEnd" ? t_(cabZone ? "v3.wkCab" : "v3.wkLoco") : t_("v3.wkCar", { n: nCar, m: nAll }));
+    walkBox.querySelector(".wk-h").textContent = t_("v3.wkHint"); walkBox.querySelector(".wk-x").textContent = "✕ " + t_("v3.wkExit");
+    walkBox.querySelector(".wk-n").textContent = c.k === "locoP" || c.k === "speedEnd" || ci === 1 && walk.d < cars[1].a + 1 ? t_("v3.wkNote") : "";
+  }
+}
 function placeDesk(now) {
-  const t = lastShot === "cab" && shot !== "free" ? shotTrain() : null;
+  const t = lastShot === "cab" && shot !== "free" && shot !== "cctv" ? shotTrain() : null;
   if (!desk.hidden) desk.hidden = true;
   if (!t) { cab.visible = false; return; }
   layoutCab(t.type === "speed" ? "speed" : t.type === "sub" ? "sub" : t.type === "pass" ? "pass" : "cargo"); cab.visible = true;
@@ -2133,7 +2215,7 @@ async function build() {
     const step = { ArrowLeft: -0.2, ArrowRight: 0.2 }[e.key]; if (!step) return;
     e.preventDefault(); SIM.setFollow(null); SIM.V.k0 = Math.max(-SIM.V.w / 2, Math.min(SIM.LEN - SIM.V.w / 2, SIM.V.k0 + step)); SIM.viewChanged();
   });
-  buildCamBar(); buildExtras(); buildCodes(); buildDesk();
+  buildCamBar(); buildExtras(); buildCodes(); buildDesk(); buildInteriors();
   /* after-effects where the browser has WebGL 2: a 4x multisampled frame, a soft glow (bloom) on lamps, lit windows and the
      sun's glints, then tone mapping; switched off by itself if the frame rate drops */
   if (renderer.capabilities.isWebGL2 && !globalThis.LOADGEO) try {
@@ -2166,4 +2248,4 @@ export async function show(v) {
 export const ready = () => built;
 export { cctv };
 export function focus(uid) { SIM.select("tr:" + uid); SIM.setFollow(uid); setShot("chase"); }
-export const debug = { setQ: k => { qSet = k; QL = k === "auto" ? qAuto() : QK.indexOf(k) - 1; applyQ(); labelEnvBar(); }, q: () => ({ set: qSet, QL, slow: Math.round(qSlow) }), setShot: k => setShot(k), setWeather: k => { WEA.kind = k; labelEnvBar(); }, get camera() { return camera; }, get controls() { return controls; }, W, focusKm, get chunks() { return CHUNKS; }, get tiles() { return TILES; } };
+export const debug = { walkTo(d, look = 0, pitch = -0.08) { if (walk) Object.assign(walk, { d, look, pitch }); }, setQ: k => { qSet = k; QL = k === "auto" ? qAuto() : QK.indexOf(k) - 1; applyQ(); labelEnvBar(); }, q: () => ({ set: qSet, QL, slow: Math.round(qSlow) }), setShot: k => setShot(k), setWeather: k => { WEA.kind = k; labelEnvBar(); }, get camera() { return camera; }, get controls() { return controls; }, W, focusKm, get chunks() { return CHUNKS; }, get tiles() { return TILES; } };

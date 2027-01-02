@@ -124,6 +124,14 @@ elif shot == "vl80":
     train([("vl80", 16.42, False), ("vl80", 16.42, True), ("box", 13.9, False), ("tank", 13.9, False), ("gond", 13.9, False)])
     shots.append(("vl80_34", (14, -9.5, 2.6), (-5, 0, 2.2)))
     shots.append(("freight_side", (-40, -24, 3.0), (-40, 0, 2.0)))
+elif shot == "int":
+    place("int_pcoach", 0); place("int_pcoach", -25.3)
+    shots.append(("int_pcoach", (10.5, 0.1, 1.3 + 1.62), (-5, 0, 1.3 + 1.2)))
+    place("int_talgo", 40)
+    shots.append(("int_talgo", (40 + 5.5, 0.1, 0.8 + 1.62), (30, 0, 0.8 + 1.2)))
+    place("int_ozy", 80)
+    shots.append(("int_ozy_cab", (80 + 9.6, -0.6, 1.55 + 1.6), (80 + 40, -0.6, 1.55 + 0.9)))
+    shots.append(("int_ozy_mr", (80 + 7.0, 0, 1.55 + 1.6), (80 - 10, 0, 1.55 + 1.2)))
 elif shot == "emu":
     train([("emu", 25.6, False), ("emu", 25.6, True)])
     shots.append(("emu_34", (16, -10, 2.6), (-4, 0, 2.2)))

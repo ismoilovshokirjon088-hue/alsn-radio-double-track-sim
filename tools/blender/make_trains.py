@@ -533,13 +533,13 @@ def coach(name, L, w, h, z0, livery, windows, doors, nT=2.6, endmat="tr_coach_en
     both(P, 0, 1, 0.46, 0.5, col=(120, 126, 132), rough=0.6)
     for z1, z2, col in bands:
         both(P, 0, 1, vz(z1), vz(z2), col=col)
-    wv0, wv1 = vz(1.55), vz(2.45)
+    wv0, wv1 = vz(1.15), vz(2.05)
     for u0, u1 in windows:
         both_glass(P, u0, u1, wv0, wv1, rad=10)
     for u in doors:
         for vv0, vv1 in ((vz(0.3), vz(2.55)), (1 - vz(2.55), 1 - vz(0.3))):
             P.seam(u, u + 0.04, vv0, vv1, w=4)
-        both_glass(P, u + 0.008, u + 0.032, vz(1.7), vz(2.35), rad=6)
+        both_glass(P, u + 0.008, u + 0.032, vz(1.3), vz(2.0), rad=6)
     P.grime(0.05, 0.25)
     P.save(TEX + f"tr_{name}")
     parts = [body]
@@ -636,9 +636,123 @@ def gondola():
     return join("gond", parts)
 
 
+# ---------------------------------------------------------------- interiors, for walking through a passenger train
+M_WALL = lambda: mat("int_wall", (0.78, 0.76, 0.71), 0.6)
+M_CEIL = lambda: mat("int_ceil", (0.88, 0.88, 0.86), 0.5)
+M_FLOOR = lambda: mat("int_floor", (0.2, 0.21, 0.23), 0.8)
+M_AISLE = lambda: mat("int_aisle", (0.32, 0.1, 0.09), 0.9)
+M_LIGHT = lambda: mat("int_light", (1, 0.97, 0.9), 0.5)
+M_FRAME = lambda: mat("int_frame", (0.3, 0.31, 0.33), 0.4, 0.6)
+
+
+def seat(pref, x, y, facing, m, wid=0.46, zf=0.0):
+    f = facing
+    return [box(pref + "c", 0.48, wid, 0.13, (x, y, zf + 0.44), m, 0.04),
+            box(pref + "b", 0.1, wid, 0.72, (x - f * 0.24, y, zf + 0.84), m, 0.04, rot=("Y", -f * 0.2)),
+            box(pref + "h", 0.12, wid * 0.7, 0.18, (x - f * 0.31, y, zf + 1.28), m, 0.04, rot=("Y", -f * 0.2)),
+            box(pref + "l", 0.36, 0.05, 0.42, (x, y + (wid / 2 + 0.03) * (1 if y > 0 else -1), zf + 0.22), M_FRAME())]
+
+
+def side_walls(pref, x0, x1, yw, zf, zc, wins, wz):
+    """both side walls from x0 to x1 with window openings (x ranges) between heights wz"""
+    parts = []
+    for sy in (-1, 1):
+        y = sy * yw
+        parts.append(box(f"{pref}lo{sy}", x1 - x0, 0.06, wz[0] - zf, ((x0 + x1) / 2, y, (zf + wz[0]) / 2), M_WALL()))
+        parts.append(box(f"{pref}hi{sy}", x1 - x0, 0.06, zc - wz[1], ((x0 + x1) / 2, y, (wz[1] + zc) / 2), M_WALL()))
+        edges = [x0] + [e for w in sorted(wins) for e in w] + [x1]
+        for i in range(0, len(edges), 2):
+            a, b = edges[i], edges[i + 1]
+            if b - a > 0.01:
+                parts.append(box(f"{pref}p{sy}{i}", b - a, 0.06, wz[1] - wz[0], ((a + b) / 2, y, (wz[0] + wz[1]) / 2), M_WALL()))
+        for w in wins:      # a thin frame round each window
+            parts.append(box(f"{pref}fs{sy}{w[0]:.2f}", w[1] - w[0] + 0.06, 0.08, 0.04, ((w[0] + w[1]) / 2, y, wz[0]), M_FRAME()))
+    return parts
+
+
+def end_wall(pref, x, yw, zf, zc, door=0.8, dh=2.0):
+    return [box(pref + "a", 0.06, yw - door / 2, zc - zf, (x, (yw + door / 2) / 2, (zf + zc) / 2), M_WALL()),
+            box(pref + "b", 0.06, yw - door / 2, zc - zf, (x, -(yw + door / 2) / 2, (zf + zc) / 2), M_WALL()),
+            box(pref + "c", 0.06, door, zc - zf - dh, (x, 0, (zf + dh + zc) / 2), M_WALL())]
+
+
+def tunnel(pref, a, sx, zf, ln):
+    """the covered gangway to the next car: a floor plate, bellows walls and a roof, beyond the end door"""
+    x = sx * (a + ln / 2 - 0.05)
+    return [box(pref + "tf", ln + 0.1, 0.95, 0.04, (x, 0, zf - 0.02), M_STEEL()),
+            box(pref + "tw1", ln + 0.1, 0.05, 2.05, (x, 0.5, zf + 1.02), M_RUBBER()), box(pref + "tw2", ln + 0.1, 0.05, 2.05, (x, -0.5, zf + 1.02), M_RUBBER()),
+            box(pref + "tr", ln + 0.1, 1.05, 0.05, (x, 0, zf + 2.05), M_RUBBER())]
+
+
+def saloon(name, L, w_in, zf, zc, wins_u, wz, vest, seatm, pitch, cols):
+    a = L / 2
+    yw = w_in / 2
+    wins = [((u0 - 0.5) * L, (u1 - 0.5) * L) for u0, u1 in wins_u]
+    parts = [box(f"{name}fl", L - 0.1, w_in, 0.05, (0, 0, zf - 0.025), M_FLOOR()),
+             box(f"{name}ai", L - 0.2, 0.62, 0.01, (0, 0, zf + 0.005), M_AISLE()),
+             box(f"{name}ce", L - 0.1, w_in, 0.04, (0, 0, zc), M_CEIL())]
+    for sy in (-1, 1):      # the ceiling's curved edges as two sloped panels
+        parts.append(box(f"{name}cv{sy}", L - 0.1, 0.36, 0.04, (0, sy * (yw - 0.16), zc - 0.12), M_CEIL(), rot=("X", sy * 0.6)))
+        parts.append(box(f"{name}rk{sy}", L - 2 * vest - 0.4, 0.38, 0.03, (0, sy * (yw - 0.25), zf + 1.9), M_STEEL()))
+    parts.append(box(f"{name}lt", L - 2 * vest, 0.16, 0.03, (0, 0, zc - 0.03), M_LIGHT()))
+    parts += side_walls(name, -a + 0.05, a - 0.05, yw, zf, zc, wins, wz)
+    parts += end_wall(name + "e1", a - 0.05, yw, zf, zc) + end_wall(name + "e2", -a + 0.05, yw, zf, zc)
+    parts += end_wall(name + "v1", a - vest, yw, zf, zc) + end_wall(name + "v2", -a + vest, yw, zf, zc)
+    parts += tunnel(name, a, 1, zf, 0.55 if L > 20 else 0.2)
+    n = int((L - 2 * vest - 0.6) / pitch)
+    x = -a + vest + 0.55
+    for r in range(n):
+        f = 1 if x < 0 else -1       # seats face the middle of the car
+        for y in cols:
+            parts += seat(f"{name}s{r}{y}", x + 0.3, y, f, seatm, zf=zf)
+        x += pitch
+    return join(name, parts)
+
+
+def loco_interior(name, L, w_in, zf, zc, cabs, cab_len, side_win, wz):
+    """the driver's cab (both ends where there are two) and the machine room between, with a corridor through it"""
+    a = L / 2
+    yw = w_in / 2
+    parts = [box(f"{name}fl", L - 0.6, w_in, 0.05, (0, 0, zf - 0.025), M_FLOOR()), box(f"{name}ce", L - 0.6, w_in - 0.3, 0.04, (0, 0, zc), M_CEIL())]
+    mr0, mr1 = (-a + cab_len if -1 in cabs else -a + 0.3), (a - cab_len if 1 in cabs else a - 0.3)
+    parts += side_walls(name + "m", mr0, mr1, yw, zf, zc, [], (zf + 0.9, zf + 1.6))
+    eq = mat("int_equip", (0.5, 0.53, 0.55), 0.5, 0.3)
+    x = mr0 + 0.4
+    while x < mr1 - 1.2:       # equipment cabinets on both sides of the corridor
+        for sy in (-1, 1):
+            parts.append(box(f"{name}eq{x:.1f}{sy}", 1.1, yw - 0.42, zc - zf - 0.1, (x + 0.55, sy * (yw + 0.42) / 2, (zf + zc) / 2 - 0.05), eq, 0.02))
+        x += 1.2
+    parts.append(box(f"{name}lt", mr1 - mr0, 0.12, 0.03, (0, 0, zc - 0.03), M_LIGHT()))
+    for sx in cabs:
+        xb = sx * (a - cab_len)
+        parts += end_wall(f"{name}cw{sx}", xb, yw, zf, zc, door=0.7)
+        parts += side_walls(f"{name}cs{sx}", min(xb, sx * (a - 0.9)), max(xb, sx * (a - 0.9)), yw, zf, zc, [tuple(sorted((sx * side_win[0], sx * side_win[1])))], wz)
+        dm = mat("int_desk", (0.16, 0.17, 0.18), 0.6, 0.2)
+        parts.append(box(f"{name}dk{sx}", 0.8, w_in - 0.3, 0.95, (sx * (a - 1.25), 0, zf + 0.47), dm, 0.05))
+        parts.append(box(f"{name}dp{sx}", 0.5, w_in - 0.5, 0.06, (sx * (a - 1.05), 0, zf + 1.0), dm, 0.02, rot=("Y", sx * 0.35)))
+        for y in (-0.6, 0.6):
+            parts += seat(f"{name}cs{sx}{y}", sx * (a - 2.0), y, sx, mat("int_cabseat", (0.12, 0.12, 0.13), 0.8), 0.5, zf)
+    parts += tunnel(name, a, -1, zf, 0.55)         # towards the coaches behind
+    return join(name, parts)
+
+
+def interiors():
+    out = []
+    # O'Z-Y coach: windows as on the outside, 2 + 2 seats
+    wins = [(0.07 + k * 0.078, 0.07 + k * 0.078 + 0.052) for k in range(11)]
+    out.append(saloon("int_pcoach", 24.3, 2.92, 1.3, 3.72, wins, (1.05 + 1.15, 1.05 + 2.05), 1.6, mat("int_seat", (0.07, 0.14, 0.32), 0.9), 1.05, [-1.08, -0.6, 0.6, 1.08]))
+    wins = [(0.2 + k * 0.118, 0.2 + k * 0.118 + 0.085) for k in range(6)]
+    out.append(saloon("int_talgo", 13.14, 2.72, 0.8, 2.95, wins, (0.35 + 1.2, 0.35 + 1.95), 1.2, mat("int_seat_t", (0.11, 0.13, 0.2), 0.85), 1.0, [-0.98, -0.5, 0.5, 0.98]))
+    wins = [(0.04 + k * 0.068, 0.04 + k * 0.068 + 0.046) for k in range(14) if k % 5 != 2]
+    out.append(saloon("int_emu", 25.6, 3.12, 1.35, 3.8, wins, (1.1 + 1.15, 1.1 + 2.05), 2.0, mat("int_seat_e", (0.36, 0.22, 0.12), 0.7), 1.9, [-1.2, -0.75, 0.6, 1.1]))
+    out.append(loco_interior("int_ozy", 22.73, 2.9, 1.55, 3.9, [-1, 1], 2.6, (22.73 * 0.4, 22.73 * 0.445), (0.9 + 0.6 * 3.25, 0.9 + 0.8 * 3.25)))
+    out.append(loco_interior("int_talgo_head", 20.0, 2.7, 1.1, 3.55, [1], 7.2, (20.0 * (0.575 - 0.5 - 0.02), 20.0 * (0.575 - 0.5 + 0.04)), (0.55 + 1.55, 0.55 + 2.23)))
+    return out
+
+
 # ---------------------------------------------------------------- build all and export
 end_texture()
-models = [talgo_head(), talgo_coach(), ozy(), vl80(), pass_coach(), emu_car(), boxcar(), tank(), gondola()]
+models = [talgo_head(), talgo_coach(), ozy(), vl80(), pass_coach(), emu_car(), boxcar(), tank(), gondola()] + interiors()
 for ob in models:
     ob.data.materials.update()
 META = {
@@ -651,6 +765,8 @@ META = {
     "box": dict(len=13.9, bog=[-4.4, 4.4], ax=[-0.92, 0.92], r=0.475, top=4.6),
     "tank": dict(len=13.9, bog=[-4.4, 4.4], ax=[-0.92, 0.92], r=0.475, top=4.4),
     "gond": dict(len=13.9, bog=[-4.4, 4.4], ax=[-0.92, 0.92], r=0.475, top=3.15),
+    "int_pcoach": dict(len=24.3, floor=1.3), "int_talgo": dict(len=13.14, floor=0.8), "int_emu": dict(len=25.6, floor=1.35),
+    "int_ozy": dict(len=22.73, floor=1.55), "int_talgo_head": dict(len=20.0, floor=1.1),
 }
 TEXTURED = sorted({m.name for ob in models for m in ob.data.materials if os.path.exists(TEX + m.name + "_c.jpg")})
 json.dump({"models": META, "textured": TEXTURED}, open(REPO + "geo/trains.json", "w"), indent=1)
