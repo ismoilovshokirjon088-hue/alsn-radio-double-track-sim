@@ -1,0 +1,662 @@
+"""Train models for the ALSN simulator, built in Blender (bpy) from real dimensions.
+Each model: length along +X (front at +X), lateral Y, up Z, rail top at Z = 0, centred on X = 0.
+Exported as one GLB of geometry, UVs and named materials; the liveries are painted by paint.py into tex/.
+Sources for shapes and dimensions (viewed as reference only, nothing copied):
+  Talgo 250 "Afrosiyob" (Renfe class 130 family): power car 20.0 m, coaches 13.14 m, 11 coaches, 183.6 m.
+  O'Z-Y (Zhuzhou/Siemens): 22.73 x 3.10 m, one section, a cab at each end, Co-Co.
+  VL80S: two sections of 16.42 m, 3.16 m wide, Bo-Bo each.
+"""
+import bpy, bmesh, math, sys, json, os
+import numpy as np
+sys.path.insert(0, os.path.dirname(__file__))
+from paint import Painter
+
+REPO = "/home/claude/alsn-radio-double-track-sim/"
+TEX = REPO + "tex/"
+OUT = REPO + "geo/trains.glb"
+RENDER = "--render" in sys.argv
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+MATS = {}
+
+
+def mat(name, col=(0.5, 0.5, 0.5), rough=0.5, metal=0.0, tex=None, emis=None):
+    if name in MATS:
+        return MATS[name]
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    p = nt.nodes["Principled BSDF"]
+    p.inputs["Base Color"].default_value = (*col, 1)
+    p.inputs["Roughness"].default_value = rough
+    p.inputs["Metallic"].default_value = metal
+    if tex and RENDER:
+        def img(path, non_color=False):
+            n = nt.nodes.new("ShaderNodeTexImage")
+            n.image = bpy.data.images.load(path)
+            if non_color:
+                n.image.colorspace_settings.name = "Non-Color"
+            return n
+        c = img(tex + "_c.jpg")
+        nt.links.new(c.outputs["Color"], p.inputs["Base Color"])
+        o = img(tex + "_m.jpg", True)
+        sep = nt.nodes.new("ShaderNodeSeparateColor")
+        nt.links.new(o.outputs["Color"], sep.inputs["Color"])
+        nt.links.new(sep.outputs["Green"], p.inputs["Roughness"])
+        nt.links.new(sep.outputs["Blue"], p.inputs["Metallic"])
+        nm = img(tex + "_n.jpg", True)
+        nn = nt.nodes.new("ShaderNodeNormalMap")
+        nt.links.new(nm.outputs["Color"], nn.inputs["Color"])
+        nt.links.new(nn.outputs["Normal"], p.inputs["Normal"])
+        p.inputs["Coat Weight"].default_value = 0.35
+        p.inputs["Coat Roughness"].default_value = 0.12
+    MATS[name] = m
+    return m
+
+
+M_DARK = lambda: mat("dark", (0.045, 0.048, 0.052), 0.7, 0.2)
+M_BOGIE = lambda: mat("bogie", (0.07, 0.065, 0.06), 0.75, 0.3)
+M_RUBBER = lambda: mat("rubber", (0.02, 0.02, 0.022), 0.85, 0.0)
+M_STEEL = lambda: mat("steel", (0.55, 0.56, 0.58), 0.35, 0.9)
+M_GLASS = lambda: mat("glass", (0.02, 0.03, 0.04), 0.04, 0.9)
+
+
+# ---------------------------------------------------------------- helpers
+def superring(hw, bot, top, nT, nB, N=64):
+    """a flat-bottomed, round-roofed superellipse, resampled by arc length: N + 1 points (y, z), starting at the
+    bottom centre, going up the +Y side, over the roof and down the -Y side"""
+    yc, a, P = (bot + top) / 2, (top - bot) / 2, []
+    for i in range(961):
+        th = -math.pi / 2 + i / 960 * math.pi * 2
+        c, s = math.cos(th), math.sin(th)
+        n = nT if s > 0 else nB
+        P.append((hw * math.copysign(abs(c) ** (2 / n), c), yc + a * math.copysign(abs(s) ** (2 / n), s)))
+    L = [0.0]
+    for i in range(1, len(P)):
+        L.append(L[-1] + math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]))
+    out, k = [], 0
+    for j in range(N + 1):
+        d = L[-1] * j / N
+        while k < len(L) - 2 and L[k + 1] < d:
+            k += 1
+        f = (d - L[k]) / ((L[k + 1] - L[k]) or 1)
+        out.append((P[k][0] + (P[k + 1][0] - P[k][0]) * f, P[k][1] + (P[k + 1][1] - P[k][1]) * f))
+    return out
+
+
+def new_obj(name, bm):
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new(name, me)
+    scene.collection.objects.link(ob)
+    return ob
+
+
+def loft(name, xs, secs, L, mats, tip=None, caps=(True, True)):
+    """a body lofted through cross-sections secs[i] at xs[i]; UV u along the car, v around the section.
+    Material 0 on the sides, 1 on the end caps. tip: (dx) pulls the front cap's centre forward into a point."""
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    N = len(secs[0]) - 1
+    rows = [[bm.verts.new((x, y, z)) for (y, z) in sec[:-1]] for x, sec in zip(xs, secs)]
+    a = L / 2
+    for i in range(len(xs) - 1):
+        for j in range(N):
+            j2 = (j + 1) % N
+            f = bm.faces.new((rows[i][j], rows[i][j2], rows[i + 1][j2], rows[i + 1][j]))
+            f.material_index = 0
+            f.smooth = True
+            for lp, (ii, jj) in zip(f.loops, ((i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j))):
+                lp[uv].uv = ((xs[ii] + a) / L, jj / N)
+    def cap(i, sign, dx):
+        sec = secs[i]
+        zs = [p[1] for p in sec]
+        z0, z1 = min(zs), max(zs)
+        w = max(abs(p[0]) for p in sec) * 2 or 1
+        cen = bm.verts.new((xs[i] + dx, 0, sum(zs[:-1]) / N))
+        for j in range(N):
+            j2 = (j + 1) % N
+            vs = (cen, rows[i][j], rows[i][j2]) if sign > 0 else (cen, rows[i][j2], rows[i][j])
+            f = bm.faces.new(vs)
+            f.material_index = 1
+            f.smooth = dx != 0
+            for lp in f.loops:
+                co = lp.vert.co
+                lp[uv].uv = (co.y / w + 0.5, (co.z - z0) / ((z1 - z0) or 1))
+    if caps[0]:
+        cap(0, -1, 0)
+    if caps[1]:
+        cap(len(xs) - 1, 1, tip or 0)
+    for e in bm.edges:
+        if len(e.link_faces) == 2 and e.link_faces[0].material_index != e.link_faces[1].material_index and not tip:
+            e.smooth = False
+    ob = new_obj(name, bm)
+    for m in mats:
+        ob.data.materials.append(m)
+    return ob
+
+
+def box(name, sx, sy, sz, loc, m, bevel=0.0, rot=None):
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, vec=(sx, sy, sz), verts=bm.verts)
+    if rot:
+        bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=__import__("mathutils").Matrix.Rotation(rot[1], 3, rot[0]))
+    bmesh.ops.translate(bm, vec=loc, verts=bm.verts)
+    uvl = bm.loops.layers.uv.new("UVMap")
+    for f in bm.faces:
+        for lp in f.loops:
+            lp[uvl].uv = (0.5, 0.5)
+    ob = new_obj(name, bm)
+    ob.data.materials.append(m)
+    if bevel:
+        md = ob.modifiers.new("b", "BEVEL")
+        md.width = bevel
+        md.segments = 2
+    return ob
+
+
+def cyl(name, r, depth, loc, m, axis="Y", seg=14):
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=seg, radius1=r, radius2=r, depth=depth)
+    import mathutils
+    if axis == "Y":
+        bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=mathutils.Matrix.Rotation(math.pi / 2, 3, "X"))
+    elif axis == "X":
+        bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=mathutils.Matrix.Rotation(math.pi / 2, 3, "Y"))
+    bmesh.ops.translate(bm, vec=loc, verts=bm.verts)
+    uvl = bm.loops.layers.uv.new("UVMap")
+    for f in bm.faces:
+        f.smooth = True
+        for lp in f.loops:
+            lp[uvl].uv = (0.5, 0.5)
+    ob = new_obj(name, bm)
+    ob.data.materials.append(m)
+    return ob
+
+
+def bogie(name, xc, axles, wb, frame_z=0.62, gauge_y=0.98):
+    """bogie side frames with axle boxes and coil springs (the wheels are drawn by the simulator)"""
+    parts = []
+    span = wb * (len(axles) - 1) / 2 + 0.75
+    for sy in (-1, 1):
+        parts.append(box(f"{name}f{sy}", span * 2, 0.16, 0.3, (xc, sy * gauge_y, frame_z), M_BOGIE(), 0.03))
+        for ax in axles:
+            parts.append(box(f"{name}ab{sy}{ax}", 0.34, 0.22, 0.3, (xc + ax, sy * (gauge_y + 0.03), 0.47), M_BOGIE(), 0.03))
+            parts.append(cyl(f"{name}sp{sy}{ax}", 0.1, 0.28, (xc + ax, sy * (gauge_y + 0.03), 0.78), M_STEEL(), "Z", 10))
+    parts.append(box(f"{name}bol", 0.5, gauge_y * 2, 0.24, (xc, 0, frame_z + 0.02), M_BOGIE(), 0.02))
+    return parts
+
+
+def join(name, parts):
+    bpy.ops.object.select_all(action="DESELECT")
+    for p in parts:
+        p.select_set(True)
+        bpy.context.view_layer.objects.active = p
+        for md in list(p.modifiers):
+            bpy.ops.object.modifier_apply(modifier=md.name)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.join()
+    ob = bpy.context.view_layer.objects.active
+    ob.name = name
+    ob.data.name = name
+    return ob
+
+
+def sstep(a, b, x):
+    t = max(0.0, min(1.0, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+
+
+# ---------------------------------------------------------------- Talgo 250 "Afrosiyob"
+NOSE, TIP = 8.5, 1.3
+
+
+def talgo_sec(e, w, h, z0):
+    e = max(0.0, min(1.0, e))
+    f = 0.62 * (1 - sstep(0.06, 0.62, e)) + 0.38 * (1 - e) ** 0.9
+    hw = w / 2 * (1 - 0.16 * e ** 1.5) * (1 - 0.48 * sstep(0.78, 1, e) ** 1.3)
+    bot = 0.15 - 0.5 * min(1, e / 0.3) + 0.38 * sstep(0.84, 1, e)
+    return [(y, z + z0) for (y, z) in superring(hw, bot, TIP + (h - TIP) * f, 3.0 - 0.7 * e, 8 - 5 * e)]
+
+
+def vy_of(ring, z):
+    best, bd = 0, 1e9
+    N = len(ring) - 1
+    for j in range(N // 2 + 1):
+        d = abs(ring[j][1] - z) + (9 if ring[j][0] < 0 else 0)
+        if d < bd:
+            bd, best = d, j
+    return best / N
+
+
+def both(P, u0, u1, v0, v1, **k):
+    P.rect(u0, u1, v0, v1, **k)
+    P.rect(u0, u1, 1 - v1, 1 - v0, **k)
+
+
+def both_glass(P, u0, u1, v0, v1, **k):
+    P.glass(u0, u1, v0, v1, **k)
+    P.glass(u0, u1, 1 - v1, 1 - v0, **k)
+
+
+FLAG = [(0.62, 1, (0, 153, 181)), (0.56, 0.62, (206, 17, 38)), (0.44, 0.56, (255, 255, 255)), (0.38, 0.44, (206, 17, 38)), (0, 0.38, (30, 181, 58))]
+SKY = (63, 154, 216)
+WHITE = (240, 242, 243)
+
+
+def talgo_head():
+    L, w, h, z0 = 20.0, 2.96, 3.45, 0.55
+    a = L / 2
+    xs = [-a, -a + 0.6] + [a - NOSE + NOSE * (1 - (1 - i / 40) ** 1.3) for i in range(41)]
+    secs = [talgo_sec((x - (a - NOSE)) / NOSE if x > a - NOSE else 0, w, h, z0) for x in xs]
+    body = loft("talgo_head", xs, secs, L, [mat("tr_talgo_head", tex=TEX + "tr_talgo_head"), mat("tr_talgo_tip", tex=TEX + "tr_talgo_tip")], tip=0.32)
+    # livery
+    ring = talgo_sec(0, w, h, z0)
+    P = Painter(2048, 1024, WHITE, rough=0.3, metal=0.2, seed=3)
+    nose0, nU = (L - NOSE) / L, NOSE / L
+    eU = lambda e: nose0 + e * nU
+    vSk, vS0, vS1 = vy_of(ring, z0 + 0.32), vy_of(ring, z0 + 0.5), vy_of(ring, z0 + 0.92)
+    vW0, vW1, vCap = vy_of(ring, z0 + 1.55), vy_of(ring, z0 + 2.25), vy_of(ring, z0 + h - 0.95)
+    both(P, 0, 1, 0, vSk, col=(60, 64, 70), rough=0.7, metal=0.1)
+    both(P, 0, 1, 0.47, 0.5, col=(214, 218, 221), rough=0.55)
+    sH = vS1 - vS0
+    for p0, p1, col in FLAG:
+        both(P, 0, nose0 + nU * 0.9, vS0 + sH * p0, vS0 + sH * p1, col=col)
+    # the sky-blue cap over the roof, coming lower over the cab
+    for m in (0, 1):
+        pts = []
+        for i in range(121):
+            u = i / 120
+            r = sstep(nose0 - 0.12, nose0 + nU * 0.2, u) * (1 - sstep(nose0 + nU * 0.62, nose0 + nU * 0.74, u))
+            v = vCap - 0.11 * r
+            pts.append((P.X(u), P.Y(1 - v if m else v)))
+        poly = [(P.X(0), P.Y(0.5))] + pts + [(P.X(1), P.Y(0.5))]
+        P.d["c"].polygon(poly, fill=SKY)
+    for u in np.arange(0.08, nose0 - 0.1, 0.11):
+        for vv0, vv1 in ((vW0 + 0.01, vW1 - 0.01), (1 - vW1 + 0.01, 1 - vW0 - 0.01)):
+            P.louvres(u, u + 0.085, vv0, vv1, step=8)
+    P.d["c"].ellipse(P.box(eU(0.9) - 0.018, eU(0.9) + 0.018, 0.47, 0.53), fill=(201, 162, 60), outline=(138, 106, 28), width=3)
+    P.d["m"].ellipse(P.box(eU(0.9) - 0.018, eU(0.9) + 0.018, 0.47, 0.53), fill=230)
+    P.glass(eU(0.13), eU(0.56), 0.37, 0.63, rad=60, lit=False)                   # the raked windscreen over the nose
+    both_glass(P, nose0 - 0.02, nose0 + 0.04, vW0, vW1 - 0.02, rad=16)             # cab side windows
+    for vv0, vv1 in ((vSk + 0.01, vW1), (1 - vW1, 1 - vSk - 0.01)):
+        P.seam(nose0 - 0.09, nose0 - 0.05, vv0, vv1)                               # crew doors
+    for u in (0.02, 0.36, 0.62):
+        P.seam(u, u + 0.002, 0.08, 0.92, w=2, depth=30)
+    P.grime(0.05, 0.22)
+    P.save(TEX + "tr_talgo_head")
+    T = Painter(256, 256, WHITE, rough=0.3, metal=0.2)
+    T.rect(0, 1, 0, 0.14, col=(60, 64, 70))
+    T.d["c"].ellipse(T.box(0.43, 0.57, 0.62, 0.76), fill=(201, 162, 60), outline=(150, 115, 35), width=2)
+    for x0, x1 in ((0.02, 0.26), (0.74, 0.98)):
+        T.d["c"].rounded_rectangle(T.box(x0, x1, 0.44, 0.52), radius=10, fill=(150, 158, 165))
+        T.d["c"].rounded_rectangle(T.box(x0 + 0.015, x1 - 0.015, 0.455, 0.505), radius=8, fill=(236, 238, 232))
+        T.d["e"].rounded_rectangle(T.box(x0 + 0.015, x1 - 0.015, 0.455, 0.505), radius=8, fill=255)
+        T.d["m"].rounded_rectangle(T.box(x0, x1, 0.44, 0.52), radius=10, fill=230)
+        T.d["r"].rounded_rectangle(T.box(x0, x1, 0.44, 0.52), radius=10, fill=20)
+    T.save(TEX + "tr_talgo_tip")
+    parts = [body]
+    for xc in (-6.4, 6.4):
+        parts += bogie(f"th_b{xc}", xc, [-1.35, 1.35], 2.7)
+    parts.append(box("th_roof", 6.0, 1.2, 0.18, (-3.0, 0, z0 + h + 0.03), mat("tr_roofcover", (0.75, 0.77, 0.79), 0.4, 0.3), 0.08))
+    return join("talgo_head", parts)
+
+
+def talgo_coach():
+    L, w, h, z0 = 13.14, 2.94, 3.0, 0.35
+    a = L / 2
+    xs = [-a, -a + 0.35, a - 0.35, a]
+    sec = lambda s: [(y * s, z + z0) for (y, z) in superring(w / 2, 0.15, h, 3.0, 8)]
+    secs = [sec(0.93), sec(1.0), sec(1.0), sec(0.93)]
+    body = loft("talgo_coach", xs, secs, L, [mat("tr_talgo_coach", tex=TEX + "tr_talgo_coach"), mat("tr_talgo_end", tex=TEX + "tr_talgo_end")])
+    ring = secs[1]
+    P = Painter(2048, 1024, WHITE, rough=0.3, metal=0.2, seed=5)
+    vSk, vS0, vS1 = vy_of(ring, z0 + 0.3), vy_of(ring, z0 + 0.45), vy_of(ring, z0 + 0.85)
+    vW0, vW1 = vy_of(ring, z0 + 1.2), vy_of(ring, z0 + 1.95)
+    both(P, 0, 1, 0, vSk, col=(60, 64, 70), rough=0.7)
+    both(P, 0, 1, 0.47, 0.5, col=(214, 218, 221), rough=0.55)
+    sH = vS1 - vS0
+    for p0, p1, col in FLAG:
+        both(P, 0, 1, vS0 + sH * p0, vS0 + sH * p1, col=col)
+    both(P, 0, 1, vW0 - 0.018, vW0 - 0.01, col=SKY)
+    for k in range(6):
+        both_glass(P, 0.2 + k * 0.118, 0.2 + k * 0.118 + 0.085, vW0, vW1, rad=12)
+    for vv0, vv1 in ((vSk + 0.005, vW1 + 0.02), (1 - vW1 - 0.02, 1 - vSk - 0.005)):
+        P.seam(0.04, 0.13, vv0, vv1, w=4)
+    both_glass(P, 0.06, 0.11, vW0 + 0.01, vW1, rad=8)
+    P.grime(0.05, 0.2)
+    P.save(TEX + "tr_talgo_coach")
+    E = Painter(256, 256, (200, 204, 208), rough=0.6)
+    E.rect(0.3, 0.7, 0.1, 0.9, col=(40, 44, 48))
+    E.save(TEX + "tr_talgo_end")
+    parts = [body]
+    # the bellows gangway at the front end, and a low skirt over the single axle at the rear
+    parts.append(box("tc_gw", 0.5, 2.2, 2.3, (a + 0.05, 0, z0 + 1.45), M_RUBBER(), 0.08))
+    return join("talgo_coach", parts)
+
+
+# ---------------------------------------------------------------- electric locomotives
+def profile_body(name, pts, w, narrow, cab_x, mats, two_cabs, z0):
+    """a side profile (x, z) extruded across the width, bevelled; cabs narrow towards the front.
+    Materials: 0 body sides and roof, 1 cab fronts."""
+    bm = bmesh.new()
+    vs = [bm.verts.new((x, -w / 2, z + z0)) for x, z in pts]
+    f = bm.faces.new(vs)
+    bmesh.ops.recalc_face_normals(bm, faces=[f])
+    r = bmesh.ops.extrude_face_region(bm, geom=[f])
+    nv = [g for g in r["geom"] if isinstance(g, bmesh.types.BMVert)]
+    bmesh.ops.translate(bm, vec=(0, w, 0), verts=nv)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.verts.layers.float.new("dummy")
+    ob = new_obj(name, bm)
+    md = ob.modifiers.new("bev", "BEVEL")
+    md.width = 0.11
+    md.segments = 4
+    md.limit_method = "ANGLE"
+    md.angle_limit = math.radians(25)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.modifier_apply(modifier="bev")
+    # subdivide the long flat faces a little so the cab narrowing bends smoothly
+    me = ob.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    xs = [v.co.x for v in bm.verts]
+    a = (max(xs) - min(xs)) / 2
+    for v in bm.verts:
+        d = abs(v.co.x) if two_cabs else v.co.x
+        f = max(0.0, (d - (a - 2.6)) / 2.6)
+        v.co.y *= 1 - narrow * f * f
+    uv = bm.loops.layers.uv.new("UVMap")
+    zmin = min(v.co.z for v in bm.verts)
+    zmax = max(v.co.z for v in bm.verts)
+    h = zmax - z0
+    for f in bm.faces:
+        n = f.normal
+        c = f.calc_center_median()
+        cab = (c.x > a - cab_x or (two_cabs and c.x < -a + cab_x)) and abs(n.y) < 0.6 and c.z < zmax - 0.08 and abs(n.z) < 0.85
+        f.material_index = 1 if cab else 0
+        f.smooth = True
+        for lp in f.loops:
+            co = lp.vert.co
+            if cab:
+                zu = co.y / w + 0.5
+                u = 1 - zu if c.x < 0 else zu
+                lp[uv].uv = (u, (co.z - z0) / h)
+            elif abs(n.y) >= 0.5:
+                u = (co.x + a) / (2 * a)
+                lp[uv].uv = (1 - u if n.y > 0 else u, (co.z - z0) / h)
+            else:
+                lp[uv].uv = ((co.x + a) / (2 * a), 0.995 if c.z > (z0 + zmax) / 2 else 0.004)
+    for e in bm.edges:
+        if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(40):
+            e.smooth = False
+    bm.to_mesh(me)
+    bm.free()
+    for m in mats:
+        me.materials.append(m)
+    return ob
+
+
+LC = {"y": dict(lo=(29, 78, 154), band=(243, 245, 246), red=(200, 32, 42)), "f": dict(lo=(47, 91, 59), band=(47, 91, 59), red=(200, 64, 42))}
+
+
+def loco_side(kind, L, h, cabs):
+    C = LC[kind]
+    P = Painter(2048, 512, C["lo"], rough=0.35, metal=0.15, seed=7)
+    if kind == "y":
+        P.rect(0, 1, 0.39, 0.72, col=C["band"])
+        P.rect(0, 1, 0.36, 0.39, col=C["red"])
+        P.text("O'ZBEKISTON", 0.5, 0.555, 64, C["lo"])
+        for x0 in (0.2, 0.62):
+            P.louvres(x0, x0 + 0.18, 0.76, 0.93, step=10)
+    else:
+        P.rect(0, 1, 0.22, 0.3, col=C["red"])
+        P.rect(0, 1, 0.298, 0.31, col=(227, 191, 52))
+        P.rect(0, 1, 0.222, 0.234, col=(227, 191, 52))
+        for x0 in (0.14, 0.4, 0.64):
+            P.louvres(x0, x0 + 0.18, 0.48, 0.86, step=12)
+    P.rect(0, 1, 0, 0.08, col=(36, 39, 43), rough=0.7)
+    P.rect(0, 1, 0.99, 1, col=C["lo"] if kind == "f" else (29, 78, 154))
+    P.rect(0, 1, 0, 0.008, col=(30, 32, 35))
+    for u0, u1 in cabs:
+        P.glass(u0, u1, 0.6, 0.8, rad=8)
+        du = u1 + 0.02 if u0 < 0.5 else u0 - 0.065
+        P.seam(du, du + 0.045, 0.1, 0.84, w=4)
+        P.glass(du + 0.008, du + 0.037, 0.62, 0.78, rad=5)
+        P.rect(du + 0.047, du + 0.05, 0.12, 0.7, col=(200, 200, 200), metal=0.9, rough=0.3)   # grab rail
+    for u in np.arange(0.12, 0.9, 0.19):
+        P.seam(u, u + 0.001, 0.1, 0.98, w=2, depth=25)
+    P.grime(0.06, 0.3)
+    P.save(TEX + f"tr_loco_{kind}")
+
+
+def loco_front(kind, h):
+    C = LC[kind]
+    P = Painter(512, 512, C["lo"], rough=0.35, metal=0.15, seed=9)
+    Z = lambda z: z / h
+    lamp = lambda x, z, r, col, glow: (P.d["c"].ellipse([P.X(x) - r, P.Y(Z(z)) - r, P.X(x) + r, P.Y(Z(z)) + r], fill=col), glow and P.d["e"].ellipse([P.X(x) - r, P.Y(Z(z)) - r, P.X(x) + r, P.Y(Z(z)) + r], fill=255))
+    if kind == "y":
+        P.rect(0, 1, Z(1.08), Z(1.72), col=C["band"])
+        P.rect(0, 1, Z(0.96), Z(1.08), col=C["red"])
+        P.rect(0.05, 0.95, Z(1.7), Z(2.8), col=(21, 24, 28))
+        P.glass(0.07, 0.485, Z(1.75), Z(2.75), rad=14, lit=False)
+        P.glass(0.515, 0.93, Z(1.75), Z(2.75), rad=14, lit=False)
+        P.d["c"].line([P.X(0.27), P.Y(Z(1.78)), P.X(0.15), P.Y(Z(2.5))], fill=(10, 12, 14), width=4)
+        P.d["c"].line([P.X(0.73), P.Y(Z(1.78)), P.X(0.85), P.Y(Z(2.5))], fill=(10, 12, 14), width=4)
+        P.rect(0.4, 0.6, Z(2.92), Z(3.08), col=(21, 24, 28), rad=6)
+        lamp(0.45, 3.0, 10, (251, 246, 223), False)
+        lamp(0.55, 3.0, 10, (251, 246, 223), False)
+        P.rect(0.1, 0.9, Z(1.26), Z(1.44), col=(26, 29, 33), rad=8)
+        for x, col in ((0.33, (251, 246, 223)), (0.67, (251, 246, 223)), (0.16, (210, 38, 31)), (0.84, (210, 38, 31))):
+            lamp(x, 1.35, 14 if col[0] > 240 else 12, col, False)
+        P.rect(0.33, 0.67, Z(0.62), Z(0.86), col=(243, 245, 246), rad=4)
+        P.text("O'Z-Y0105", 0.5, Z(0.74), 34, (29, 78, 154))
+    else:
+        P.rect(0, 1, Z(0.38), Z(1.5), col=C["red"])
+        P.rect(0, 1, Z(1.5), Z(1.54), col=(227, 191, 52))
+        P.rect(0, 1, Z(0.38), Z(0.42), col=(227, 191, 52))
+        P.rect(0.06, 0.94, Z(1.72), Z(2.78), col=(21, 24, 28))
+        P.glass(0.08, 0.48, Z(1.78), Z(2.72), rad=10, lit=False)
+        P.glass(0.52, 0.92, Z(1.78), Z(2.72), rad=10, lit=False)
+        lamp(0.5, 3.02, 18, (251, 246, 223), False)
+        for x, col, r in ((0.18, (251, 246, 223), 16), (0.82, (251, 246, 223), 16), (0.3, (210, 38, 31), 11), (0.7, (210, 38, 31), 11)):
+            lamp(x, 1.1, r, col, False)
+        P.rect(0.38, 0.62, Z(0.58), Z(0.78), col=(235, 235, 230), rad=4)
+        P.text("ВЛ80С", 0.5, Z(0.68), 30, (30, 30, 30))
+    P.rect(0, 1, 0, Z(0.32), col=(36, 39, 43), rough=0.7)
+    P.rect(0, 1, 0.985, 1, col=C["lo"])
+    P.rect(0, 1, 0, 0.012, col=(30, 32, 35))
+    P.grime(0.06, 0.2)
+    P.save(TEX + f"tr_front_{kind}")
+
+
+def roof_gear(pref, xs, z):
+    parts = []
+    for i, x in enumerate(xs):
+        parts.append(box(f"{pref}rb{i}", 2.6, 1.3, 0.34, (x, 0, z + 0.17), M_DARK(), 0.06))
+        for dy in (-0.45, 0.45):
+            parts.append(cyl(f"{pref}in{i}{dy}", 0.08, 0.36, (x + 1.5, dy, z + 0.2), mat("insulator", (0.75, 0.72, 0.68), 0.4), "Z", 10))
+    return parts
+
+
+def ozy():
+    L, w, h, z0 = 22.73, 3.1, 3.25, 0.9
+    a = L / 2
+    front = [(0.32, 0), (0.07, 0.42), (0.0, 1.0), (0.03, 1.32), (0.36, 1.72), (1.02, 2.76), (1.3, h - 0.18), (1.65, h)]
+    pts = [(a - dx, z) for dx, z in front] + [(-a + dx, z) for dx, z in reversed(front)]
+    body = profile_body("ozy", pts[::-1], w, 0.1, 2.0, [mat("tr_loco_y", tex=TEX + "tr_loco_y"), mat("tr_front_y", tex=TEX + "tr_front_y")], True, z0)
+    loco_side("y", L, h, [(0.055, 0.1), (0.9, 0.945)])
+    loco_front("y", h)
+    parts = [body]
+    for xc in (-7.0, 7.0):
+        parts += bogie(f"oz_b{xc}", xc, [-1.9, 0, 1.9], 1.9)
+    parts += roof_gear("oz", [-4.0, 4.0], z0 + h)
+    parts.append(box("oz_tank", 9.5, 2.3, 0.55, (0, 0, z0 - 0.15), M_DARK(), 0.05))
+    for sx in (-1, 1):                              # snowploughs and buffer beams
+        parts.append(box(f"oz_pl{sx}", 0.3, 2.5, 0.42, (sx * (a - 0.3), 0, 0.34), M_DARK(), 0.04))
+    return join("ozy", parts)
+
+
+def vl80():
+    L, w, h, z0 = 16.42, 3.16, 3.35, 0.95
+    a = L / 2
+    front = [(0.3, 0), (0.0, 0.35), (0.0, 1.5), (0.12, 1.72), (0.42, 2.76), (0.5, h - 0.14), (0.8, h)]
+    pts = [(-a, 0)] + [(a - dx, z) for dx, z in front] + [(-a + 0.3, h), (-a, h - 0.3)]
+    body = profile_body("vl80", pts[::-1], w, 0.06, 1.2, [mat("tr_loco_f", tex=TEX + "tr_loco_f"), mat("tr_front_f", tex=TEX + "tr_front_f")], False, z0)
+    loco_side("f", L, h, [(0.87, 0.93)])
+    loco_front("f", h)
+    parts = [body]
+    for xc in (-4.2, 4.2):
+        parts += bogie(f"vl_b{xc}", xc, [-1.5, 1.5], 3.0)
+    parts += roof_gear("vl", [-3.0, 2.2], z0 + h)
+    parts.append(box("vl_tank", 6.5, 2.3, 0.5, (0, 0, z0 - 0.15), M_DARK(), 0.05))
+    parts.append(box("vl_pl", 0.3, 2.5, 0.42, (a - 0.3, 0, 0.36), M_DARK(), 0.04))
+    parts.append(box("vl_gw", 0.4, 1.3, 2.1, (-a - 0.15, 0, z0 + 1.3), M_RUBBER(), 0.05))
+    return join("vl80", parts)
+
+
+# ---------------------------------------------------------------- coaches and wagons
+def coach(name, L, w, h, z0, livery, windows, doors, nT=2.6, endmat="tr_coach_end", gangway=True):
+    a = L / 2
+    xs = [-a, -a + 0.25, a - 0.25, a]
+    sec = lambda s, t: [(y * s, z + z0) for (y, z) in superring(w / 2, 0.0, h - t, nT, 12)]
+    secs = [sec(0.96, 0.05), sec(1, 0), sec(1, 0), sec(0.96, 0.05)]
+    body = loft(name, xs, secs, L, [mat(f"tr_{name}", tex=TEX + f"tr_{name}"), mat(endmat, tex=TEX + endmat)])
+    ring = secs[1]
+    base, bands = livery
+    P = Painter(2048, 1024, base, rough=0.35, metal=0.12, seed=hash(name) % 100)
+    vz = lambda z: vy_of(ring, z0 + z)
+    both(P, 0, 1, 0, vz(0.25), col=(48, 52, 56), rough=0.7)
+    both(P, 0, 1, 0.46, 0.5, col=(120, 126, 132), rough=0.6)
+    for z1, z2, col in bands:
+        both(P, 0, 1, vz(z1), vz(z2), col=col)
+    wv0, wv1 = vz(1.55), vz(2.45)
+    for u0, u1 in windows:
+        both_glass(P, u0, u1, wv0, wv1, rad=10)
+    for u in doors:
+        for vv0, vv1 in ((vz(0.3), vz(2.55)), (1 - vz(2.55), 1 - vz(0.3))):
+            P.seam(u, u + 0.04, vv0, vv1, w=4)
+        both_glass(P, u + 0.008, u + 0.032, vz(1.7), vz(2.35), rad=6)
+    P.grime(0.05, 0.25)
+    P.save(TEX + f"tr_{name}")
+    parts = [body]
+    bx = a - 2.6
+    for xc in (-bx, bx):
+        parts += bogie(f"{name}b{xc}", xc, [-1.25, 1.25], 2.5)
+    parts.append(box(f"{name}uf", L - 7.5, 2.2, 0.45, (0, 0, z0 - 0.05), M_DARK(), 0.04))
+    if gangway:
+        parts.append(box(f"{name}gw", 0.45, 1.5, 2.3, (a + 0.1, 0, z0 + 1.45), M_RUBBER(), 0.06))
+    return join(name, parts)
+
+
+def pass_coach():
+    L = 24.3
+    wins = [(0.07 + k * 0.078, 0.07 + k * 0.078 + 0.052) for k in range(11)]
+    # pale grey with a blue band and a red line, as on the O'Z-Y it runs behind
+    return coach("pcoach", L, 3.1, 3.4, 1.05, ((222, 226, 229), [(0.55, 0.9, (31, 79, 120)), (0.9, 0.96, (177, 34, 42))]), wins, [0.015, 0.945])
+
+
+def emu_car():
+    L = 25.6
+    wins = [(0.04 + k * 0.068, 0.04 + k * 0.068 + 0.046) for k in range(14) if k % 5 != 2]
+    E = Painter(256, 256, (46, 106, 59), rough=0.4, metal=0.1)        # the cab end of the commuter unit
+    E.rect(0, 1, 0.45, 1, col=(231, 223, 196))
+    E.rect(0, 1, 0.42, 0.45, col=(201, 164, 58))
+    E.glass(0.1, 0.46, 0.55, 0.8, rad=8, lit=False)
+    E.glass(0.54, 0.9, 0.55, 0.8, rad=8, lit=False)
+    for x in (0.2, 0.8):
+        E.d["c"].ellipse(E.box(x - 0.045, x + 0.045, 0.26, 0.34), fill=(244, 240, 218))
+    E.rect(0, 1, 0, 0.06, col=(36, 39, 43))
+    E.grime(0.05, 0.2)
+    E.save(TEX + "tr_emu_end")
+    return coach("emu", L, 3.3, 3.3, 1.1, ((46, 106, 59), [(1.5, 2.65, (231, 223, 196)), (1.4, 1.5, (201, 164, 58))]), wins, [0.23, 0.69], endmat="tr_emu_end", gangway=False)
+
+
+def end_texture():
+    E = Painter(256, 256, (205, 208, 212), rough=0.6)
+    E.rect(0.35, 0.65, 0.08, 0.92, col=(40, 44, 48))
+    E.save(TEX + "tr_coach_end")
+
+
+def boxcar():
+    L, w, h, z0 = 13.9, 3.15, 3.55, 1.05
+    bm_pts = [(-L / 2, 0), (L / 2, 0), (L / 2, h - 0.25), (L / 2 - 0.2, h), (-L / 2 + 0.2, h), (-L / 2, h - 0.25)]
+    # a box: extrude the side outline across the width
+    body = profile_body("box", bm_pts, w, 0.0, 0.0, [mat("tr_box", tex=TEX + "tr_box"), mat("tr_box", tex=TEX + "tr_box")], False, z0)
+    P = Painter(1024, 256, (106, 61, 42), rough=0.65, metal=0.1, seed=11)
+    for x in np.arange(0, 1, 0.033):
+        P.rect(x, x + 0.007, 0.04, 0.96, col=(78, 45, 31), h=150)
+    P.seam(0.38, 0.62, 0.06, 0.92, w=6)
+    P.rect(0.1, 0.19, 0.46, 0.51, col=(240, 240, 235))
+    P.rect(0.1, 0.16, 0.39, 0.43, col=(240, 240, 235))
+    P.rect(0.78, 0.86, 0.46, 0.51, col=(240, 240, 235))
+    P.rect(0, 1, 0.99, 1, col=(120, 110, 100))
+    P.grime(0.1, 0.4)
+    P.save(TEX + "tr_box")
+    parts = [body]
+    for xc in (-4.4, 4.4):
+        parts += bogie(f"bx{xc}", xc, [-0.92, 0.92], 1.85)
+    parts.append(box("bxf", L, 2.4, 0.3, (0, 0, z0 - 0.15), M_DARK()))
+    return join("box", parts)
+
+
+def tank():
+    L, r = 13.9, 1.5
+    parts = [cyl("tk", r, L - 0.9, (0, 0, 1.2 + r), mat("tr_tank", (0.12, 0.125, 0.13), 0.45, 0.35), "X", 40)]
+    import mathutils
+    for sx in (-1, 1):
+        s = cyl(f"tkc{sx}", r, 0.5, (sx * (L - 0.9) / 2, 0, 1.2 + r), mat("tr_tank"), "X", 40)
+        parts.append(s)
+    parts.append(cyl("tkd", 0.45, 0.5, (0, 0, 1.2 + 2 * r + 0.2), mat("tr_tank"), "Z", 16))
+    parts.append(box("tkf", L - 0.3, 2.5, 0.35, (0, 0, 1.0), M_DARK()))
+    for xc in (-4.4, 4.4):
+        parts += bogie(f"tk{xc}", xc, [-0.92, 0.92], 1.85)
+    parts.append(box("tkw", 1.0, 3.0, 0.08, (0, 0, 1.2 + 2 * r + 0.02), M_STEEL()))
+    return join("tank", parts)
+
+
+def gondola():
+    L, w, h, z0 = 13.9, 3.2, 2.1, 1.05
+    t = 0.08
+    parts = []
+    gm = mat("tr_gond", (0.33, 0.21, 0.15), 0.7, 0.15)
+    for sy in (-1, 1):
+        parts.append(box(f"gs{sy}", L, t, h, (0, sy * (w / 2 - t / 2), z0 + h / 2), gm))
+        for x in np.arange(-L / 2 + 0.6, L / 2, 1.2):
+            parts.append(box(f"gr{sy}{x}", 0.1, 0.05, h, (x, sy * (w / 2 + 0.02), z0 + h / 2), gm))
+    for sx in (-1, 1):
+        parts.append(box(f"ge{sx}", t, w, h, (sx * (L / 2 - t / 2), 0, z0 + h / 2), gm))
+    parts.append(box("gf", L, w, 0.3, (0, 0, z0 + 0.15), gm))
+    parts.append(box("gload", L - 0.3, w - 0.3, 0.5, (0, 0, z0 + h - 0.35), mat("coal", (0.03, 0.03, 0.03), 0.9), 0.15))
+    for xc in (-4.4, 4.4):
+        parts += bogie(f"gd{xc}", xc, [-0.92, 0.92], 1.85)
+    return join("gond", parts)
+
+
+# ---------------------------------------------------------------- build all and export
+end_texture()
+models = [talgo_head(), talgo_coach(), ozy(), vl80(), pass_coach(), emu_car(), boxcar(), tank(), gondola()]
+for ob in models:
+    ob.data.materials.update()
+META = {
+    "talgo_head": dict(len=20.0, bog=[-6.4, 6.4], ax=[-1.35, 1.35], r=0.5, panto=[[-3.0, 4.12]], top=4.0),
+    "talgo_coach": dict(len=13.14, bog=[-6.0], ax=[0], r=0.44, top=3.35),
+    "ozy": dict(len=22.73, bog=[-7.0, 7.0], ax=[-1.9, 0, 1.9], r=0.625, panto=[[-5.5, 4.15]], top=4.15),
+    "vl80": dict(len=16.42, bog=[-4.2, 4.2], ax=[-1.5, 1.5], r=0.625, panto=[[4.6, 4.3]], top=4.3),
+    "pcoach": dict(len=24.3, bog=[-9.55, 9.55], ax=[-1.25, 1.25], r=0.475, top=4.45),
+    "emu": dict(len=25.6, bog=[-10.2, 10.2], ax=[-1.25, 1.25], r=0.475, top=4.4),
+    "box": dict(len=13.9, bog=[-4.4, 4.4], ax=[-0.92, 0.92], r=0.475, top=4.6),
+    "tank": dict(len=13.9, bog=[-4.4, 4.4], ax=[-0.92, 0.92], r=0.475, top=4.4),
+    "gond": dict(len=13.9, bog=[-4.4, 4.4], ax=[-0.92, 0.92], r=0.475, top=3.15),
+}
+TEXTURED = sorted({m.name for ob in models for m in ob.data.materials if os.path.exists(TEX + m.name + "_c.jpg")})
+json.dump({"models": META, "textured": TEXTURED}, open(REPO + "geo/trains.json", "w"), indent=1)
+info = {ob.name: dict(tris=sum(len(p.vertices) - 2 for p in ob.data.polygons), mats=[m.name for m in ob.data.materials]) for ob in models}
+print(json.dumps(info))
+if not RENDER:
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", use_selection=True, export_image_format="NONE", export_yup=True, export_apply=True, export_normals=True, export_texcoords=True, export_materials="EXPORT")
+    print("exported", OUT, os.path.getsize(OUT))

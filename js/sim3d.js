@@ -843,8 +843,8 @@ function placeKmLabels(fx) {
    the distance run; electric locomotives, the high-speed head car and every other suburban car carry a pantograph. */
 const BASE = RAIL_TOP + 0.95;
 const KIND = {
-  speed: { w: 3.15, h: 3.75, r: 0.9 }, speedEnd: { w: 3.15, h: 3.75, r: 0.9 }, pass: { w: 3.25, h: 4.05, r: 0.8 }, sub: { w: 3.3, h: 4.0, r: 0.7 },
-  locoP: { w: 3.2, h: 4.05, r: 0.45 }, locoF: { w: 3.2, h: 4.05, r: 0.45 }, box: { w: 3.15, h: 3.6, r: 0.25 }, gond: { w: 3.2, h: 2.1 }, tank: { w: 3.0, h: 3.0 }
+  speed: { w: 2.94, h: 3.0, y: -0.6 }, speedEnd: { w: 2.96, h: 3.45, y: -0.4 }, pass: { w: 3.25, h: 4.05, r: 0.8 }, sub: { w: 3.3, h: 4.0, r: 0.7 },
+  locoP: { w: 3.1, h: 3.3, r: 0.45 }, locoF: { w: 3.16, h: 3.3, r: 0.45 }, box: { w: 3.15, h: 3.6, r: 0.25 }, gond: { w: 3.2, h: 2.1 }, tank: { w: 3.0, h: 3.0 }
 };
 function bodyGeo(len, w, h, r) {
   const s = new THREE.Shape(), hw = w / 2;
@@ -856,11 +856,13 @@ function bodyGeo(len, w, h, r) {
   const g = new THREE.ExtrudeGeometry(s, { depth: len, bevelEnabled: false, UVGenerator: uv, curveSegments: 6 });
   g.translate(0, 0, -len / 2); g.rotateY(Math.PI / 2); return g;
 }
-/* the high-speed train: every car is lofted from one cross-section (a flat-bottomed, round-roofed superellipse),
-   so the head car's nose grows out of the same body as the cars behind it. The nose (front 9 m of an end car)
-   lowers its roof, narrows and lifts its skirt towards a rounded tip; the ring is resampled by arc length so the
+/* the high-speed train (Afrosiyob, a Talgo 250): every car is lofted from one cross-section (a flat-bottomed,
+   round-roofed superellipse). The power head's front 8.5 m is the Talgo "duck" nose: the roof falls steeply over a
+   long raked windscreen, then runs out into a low, wide, gently sloping snout whose tip is rounded off; the skirt
+   reaches down to the rails. Coaches are the short, low Talgo coaches. The ring is resampled by arc length so the
    livery (u along the car, v around the section) keeps its proportions on the sides, the roof and the nose. */
-const HST_NR = 56, HST_NOSE = 9.0;
+const HST_NR = 56, HST_NOSE = 8.5;
+const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 function hstRing(hw, bot, top, nT, nB) {
   const yc = (bot + top) / 2, a = (top - bot) / 2, P = [], M = 480;
   for (let i = 0; i <= M; i++) {
@@ -872,34 +874,41 @@ function hstRing(hw, bot, top, nT, nB) {
   for (let j = 0; j <= HST_NR; j++) { const d = L[L.length - 1] * j / HST_NR; while (k < L.length - 2 && L[k + 1] < d) k++; const f = (d - L[k]) / (L[k + 1] - L[k] || 1); out.push([P[k][0] + (P[k + 1][0] - P[k][0]) * f, P[k][1] + (P[k + 1][1] - P[k][1]) * f]); }
   return out;                       // HST_NR + 1 points, the last one repeating the first (the UV seam)
 }
+const HST_TIP = 1.3;                    // height of the snout's top at its tip
 function hstSection(u, w, h) {          // u = 0 at the start of the nose, 1 at its tip
   const e = Math.max(0, Math.min(1, u));
-  const sk = Math.sin(Math.min(1, e / 0.35) * Math.PI / 2) * (1 - 0.35 * e ** 3);         // the skirt and deflector reach down towards the rails
-  return hstRing(w / 2 * (1 - 0.6 * e ** 2.4), 0.15 - 0.62 * sk, 1.05 + (h - 1.05) * (1 - e ** 1.7) ** 0.62, 3.2 - 1.1 * e, 8 - 5.5 * e);
+  const f = 0.62 * (1 - sstep(0.06, 0.62, e)) + 0.38 * (1 - e) ** 0.9;             // the roof line: a steep fall over the windscreen, then the long snout
+  const hw = w / 2 * (1 - 0.16 * e ** 1.5) * (1 - 0.48 * sstep(0.78, 1, e) ** 1.3);  // the snout stays wide and is rounded off at its tip
+  const bot = 0.15 - 0.5 * Math.min(1, e / 0.3) + 0.38 * sstep(0.84, 1, e);          // the skirt and deflector
+  return hstRing(hw, bot, HST_TIP + (h - HST_TIP) * f, 3.0 - 0.7 * e, 8 - 5 * e);
 }
-function hstGeo(L, w, h, nose) {
+function hstGeo(L, w, h, nose, y0) {
   const xs = [], secs = [], a = L / 2;
-  if (nose) { xs.push(-a, a - HST_NOSE); for (let i = 1; i <= 26; i++) xs.push(a - HST_NOSE + HST_NOSE * (1 - (1 - i / 26) ** 1.4)); }
+  if (nose) { xs.push(-a, a - HST_NOSE); for (let i = 1; i <= 30; i++) xs.push(a - HST_NOSE + HST_NOSE * (1 - (1 - i / 30) ** 1.3)); }
   else xs.push(-a, a);
   for (const x of xs) secs.push(nose && x > a - HST_NOSE ? hstSection((x - (a - HST_NOSE)) / HST_NOSE, w, h) : hstSection(0, w, h));
   const pos = [], uv = [], idx = [], R = HST_NR + 1;
   xs.forEach((x, i) => secs[i].forEach(([z, y], j) => { pos.push(x, y, z); uv.push((x + a) / L, j / HST_NR); }));
   for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < HST_NR; j++) { const A = i * R + j, B = (i + 1) * R + j; idx.push(A, B, A + 1, B, B + 1, A + 1); }
   const sideN = idx.length;
-  const cap = (i, sgn, dx) => {        // a fan over an end section: the gangway end, the flat front of a middle car, or the nose tip
+  const cap = (i, sgn, dx) => {        // a fan over an end section: the gangway end, or the snout's tip
     const c = pos.length / 3, sec = secs[i], yc = sec.reduce((m, p) => m + p[1], 0) / sec.length;
-    pos.push(xs[i] + dx, yc, 0); uv.push(0.5, yc / h);
-    const b = pos.length / 3; sec.forEach(([z, y]) => { pos.push(xs[i], y, z); uv.push(z / w + 0.5, y / h); });
+    pos.push(xs[i] + dx, yc, 0); uv.push(0.5, 0.5);
+    const b = pos.length / 3, y1 = Math.min(...sec.map(p => p[1])), y2 = Math.max(...sec.map(p => p[1]));
+    sec.forEach(([z, y]) => { pos.push(xs[i], y, z); uv.push(z / w + 0.5, (y - y1) / (y2 - y1 || 1)); });
     for (let j = 0; j < HST_NR; j++) sgn < 0 ? idx.push(c, b + j, b + j + 1) : idx.push(c, b + j + 1, b + j);
   };
-  cap(0, -1, 0); cap(xs.length - 1, 1, nose ? 0.28 : 0);
+  cap(0, -1, 0); cap(xs.length - 1, 1, nose ? 0.32 : 0);
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-  g.addGroup(0, sideN, 0); g.addGroup(sideN, idx.length - sideN, 1); g.computeVertexNormals(); return g;
+  g.addGroup(0, sideN, 0); g.addGroup(sideN, idx.length - sideN, 1); g.computeVertexNormals(); g.translate(0, y0 || 0, 0); return g;
 }
+/* the Afrosiyob livery, as on the Talgo 250 sets of O'zbekiston temir yo'llari: a white body; on the power head a
+   sky-blue cap over the roof that sweeps down over the cab to frame the windscreen; a low stripe in the flag's
+   colours (blue, white, green, with thin red lines) along every car; a gold emblem on the snout. */
 function hstLivery(end, L, w, h) {
-  /* where a height on the straight side falls in v (arc-length fraction around the section) */
   const ring = hstSection(0, w, h), vy = y => { let best = 0, bd = 1e9; for (let j = 0; j <= HST_NR / 2; j++) { const d = Math.abs(ring[j][1] - y) + (ring[j][0] < 0 ? 9 : 0); if (d < bd) { bd = d; best = j; } } return best / HST_NR; };
-  const vWin0 = vy(2.05), vWin1 = vy(2.85), vBand0 = vy(1.55), vBand1 = vy(1.78), vLine = vy(1.86), vSkirt = vy(0.45), nose0 = end ? (L - HST_NOSE) / L : 2;
+  const nose0 = end ? (L - HST_NOSE) / L : 2, nU = HST_NOSE / L, eU = e => nose0 + e * nU;
+  const vSkirt = vy(0.32), vS0 = vy(0.5), vS1 = vy(0.92), vWin0 = vy(end ? 1.55 : 1.2), vWin1 = vy(end ? 2.25 : 1.95), vCap = vy(h - 0.95);
   const W = 2048, H = 1024;
   const draw = (c, glow) => {
     const X = u => u * W, Y = v => H - v * H;
@@ -907,77 +916,140 @@ function hstLivery(end, L, w, h) {
     const rect = (u0, u1, v0, v1, col) => both(u0, u1, v0, v1, (x, y, ww, hh) => { c.fillStyle = col; c.fillRect(x, y, ww, hh); });
     const glass = (u0, u1, v0, v1, rad) => both(u0, u1, v0, v1, (x, y, ww, hh) => {
       if (glow) { c.fillStyle = "#fff"; c.beginPath(); c.roundRect(x, y, ww, hh, rad); c.fill(); return; }
-      c.fillStyle = "#c9ced3"; c.beginPath(); c.roundRect(x - 4, y - 4, ww + 8, hh + 8, rad + 3); c.fill();
-      const g = c.createLinearGradient(x, y, x + ww * 0.5, y + hh); g.addColorStop(0, "#6a8193"); g.addColorStop(0.4, "#1f2a34"); g.addColorStop(1, "#0f151b");
+      c.fillStyle = "#b9c0c6"; c.beginPath(); c.roundRect(x - 3, y - 3, ww + 6, hh + 6, rad + 2); c.fill();
+      const g = c.createLinearGradient(x, y, x + ww * 0.5, y + hh); g.addColorStop(0, "#6c8395"); g.addColorStop(0.4, "#1d2832"); g.addColorStop(1, "#0e141a");
       c.fillStyle = g; c.beginPath(); c.roundRect(x, y, ww, hh, rad); c.fill();
     });
     if (glow) { c.fillStyle = "#000"; c.fillRect(0, 0, W, H); }
     else {
-      c.fillStyle = "#eef1f3"; c.fillRect(0, 0, W, H);
-      for (let i = 0; i < 6000; i++) { c.fillStyle = `rgba(${Math.random() < 0.5 ? "0,0,0" : "255,255,255"},${Math.random() * 0.03})`; c.fillRect(Math.random() * W, Math.random() * H, 6, 3); }
-      rect(0, 1, 0, vSkirt, "#3b4046");                                       // underframe and skirt
-      rect(0, 1, 0.43, 0.5, "#dde1e4");                                       // roof walkway
-      const swoosh = (va, vb, col) => {                                        // the blue band sweeps up into the nose
-        for (const m of [0, 1]) { c.fillStyle = col; c.beginPath();
-          const pts = [], q = []; for (let i = 0; i <= 40; i++) { const u = i / 40, r = Math.max(0, (u - nose0 + 0.02) / (1 - nose0 + 0.02)), lift = end ? 0.1 * r ** 1.6 : 0; pts.push([u, va + lift]); q.push([u, vb + lift * 0.9]); }
-          const V = v => Y(m ? 1 - v : v); c.moveTo(X(pts[0][0]), V(pts[0][1])); pts.forEach(p => c.lineTo(X(p[0]), V(p[1]))); q.reverse().forEach(p => c.lineTo(X(p[0]), V(p[1]))); c.closePath(); c.fill(); }
-      };
-      swoosh(vBand0, vBand1, "#17549b"); swoosh(vLine, vLine + 0.006, "#4fa3d9");
+      c.fillStyle = "#f2f4f5"; c.fillRect(0, 0, W, H);
+      for (let i = 0; i < 6000; i++) { c.fillStyle = `rgba(${Math.random() < 0.5 ? "0,0,0" : "255,255,255"},${Math.random() * 0.025})`; c.fillRect(Math.random() * W, Math.random() * H, 6, 3); }
+      rect(0, 1, 0, vSkirt, "#44494f");                                        // underframe and skirt
+      rect(0, 1, 0.47, 0.5, "#d9dde0");                                        // roof walkway
+      /* the flag stripe: blue, red line, white, red line, green (top to bottom) */
+      const sH = vS1 - vS0, st = [[0.62, 1, "#0099b5"], [0.56, 0.62, "#ce1126"], [0.44, 0.56, "#ffffff"], [0.38, 0.44, "#ce1126"], [0, 0.38, "#1eb53a"]];
+      for (const [p0, p1, col] of st) rect(0, end ? nose0 + nU * 0.9 : 1, vS0 + sH * p0, vS0 + sH * p1, col);
+      if (end) {
+        /* the sky-blue cap: over the whole roof, coming down lower over the cab */
+        for (const m of [0, 1]) { c.fillStyle = "#3f9ad8"; c.beginPath();
+          const V = v => Y(m ? 1 - v : v), pts = [];
+          for (let i = 0; i <= 60; i++) { const u = i / 60, r = sstep(nose0 - 0.12, nose0 + nU * 0.2, u) * (1 - sstep(nose0 + nU * 0.62, nose0 + nU * 0.74, u)); pts.push([u, vCap - 0.11 * r]); }
+          c.moveTo(X(0), V(0.5)); pts.forEach(p => c.lineTo(X(p[0]), V(p[1]))); c.lineTo(X(1), V(0.5)); c.closePath(); c.fill(); }
+        /* roof-side grilles of the power head */
+        for (let u = 0.08; u < nose0 - 0.1; u += 0.11) both(u, u + 0.085, vWin0 + 0.01, vWin1 - 0.01, (x, y, ww, hh) => { c.fillStyle = "#cfd4d8"; c.fillRect(x, y, ww, hh); c.fillStyle = "rgba(40,48,56,0.55)"; for (let k = 0; k < ww; k += 7) c.fillRect(x + k, y + 4, 3, hh - 8); });
+        /* gold emblem on top of the snout */
+        c.fillStyle = "#c9a23c"; c.beginPath(); c.ellipse(X(eU(0.9)), Y(0.5), 0.018 * W, 0.03 * H, 0, 0, 7); c.fill();
+        c.strokeStyle = "#8a6a1c"; c.lineWidth = 3; c.stroke();
+      } else {
+        rect(0, 1, vWin0 - 0.018, vWin0 - 0.01, "#3f9ad8");                       // a thin sky-blue line under the windows
+      }
     }
-    const winEnd = end ? nose0 - 0.09 : 0.94;
-    for (let u = 0.07; u + 0.035 < winEnd; u += 0.052) glass(u, u + 0.038, vWin0, vWin1, 14);                       // passenger windows
-    const door = u => { both(u, u + 0.036, vSkirt + 0.005, vWin1 + 0.012, (x, y, ww, hh) => { if (glow) return; c.strokeStyle = "rgba(0,0,0,0.5)"; c.lineWidth = 4; c.strokeRect(x, y, ww, hh); }); glass(u + 0.007, u + 0.029, vWin0 + 0.01, vWin1, 8); };
-    door(0.015); if (!end) door(0.95); else door(nose0 - 0.075);
     if (end) {
-      glass(nose0 + 0.012, nose0 + 0.05, vWin0 + 0.012, vWin1 + 0.012, 18);       // cab side window
-      if (!glow) { c.fillStyle = "#11181f"; c.beginPath(); c.roundRect(X(nose0 + 0.11), Y(0.64), X(0.15), 0.28 * H, 60); c.fill(); // windscreen over the nose
-        const g = c.createLinearGradient(0, Y(0.64), 0, Y(0.36)); g.addColorStop(0, "rgba(120,150,175,0.55)"); g.addColorStop(0.5, "rgba(30,45,58,0)"); g.addColorStop(1, "rgba(120,150,175,0.35)"); c.fillStyle = g; c.beginPath(); c.roundRect(X(nose0 + 0.11), Y(0.64), X(0.15), 0.28 * H, 60); c.fill(); }
-      else { c.fillStyle = "rgba(255,255,255,0.25)"; c.fillRect(X(nose0 + 0.11), Y(0.64), X(0.15), 0.28 * H); }
+      /* the windscreen: one raked pane over the top of the nose, inside the blue cap */
+      const wu0 = eU(0.13), wu1 = eU(0.56);
+      if (!glow) { for (const [v0, v1] of [[0.37, 0.63]]) { c.fillStyle = "#0f161c"; c.beginPath(); c.roundRect(X(wu0), Y(v1), X(wu1) - X(wu0), (v1 - v0) * H, 50); c.fill();
+          const g = c.createLinearGradient(0, Y(v1), 0, Y(v0)); g.addColorStop(0, "rgba(130,160,185,0.5)"); g.addColorStop(0.5, "rgba(30,45,58,0)"); g.addColorStop(1, "rgba(130,160,185,0.3)"); c.fillStyle = g; c.fill(); } }
+      else { c.fillStyle = "rgba(255,255,255,0.2)"; c.fillRect(X(wu0), Y(0.63), X(wu1) - X(wu0), 0.26 * H); }
+      glass(nose0 - 0.02, nose0 + 0.04, vWin0, vWin1 - 0.02, 16);              // cab side window
+      both(nose0 - 0.09, nose0 - 0.05, vSkirt + 0.01, vWin1, (x, y, ww, hh) => { if (glow) return; c.strokeStyle = "rgba(0,0,0,0.45)"; c.lineWidth = 3; c.strokeRect(x, y, ww, hh); });   // crew door
+    } else {
+      for (let k = 0; k < 6; k++) glass(0.2 + k * 0.118, 0.2 + k * 0.118 + 0.085, vWin0, vWin1, 12);                  // passenger windows
+      both(0.04, 0.13, vSkirt + 0.005, vWin1 + 0.02, (x, y, ww, hh) => { if (glow) return; c.strokeStyle = "rgba(0,0,0,0.45)"; c.lineWidth = 4; c.strokeRect(x, y, ww, hh); });
+      glass(0.06, 0.11, vWin0 + 0.01, vWin1, 8);                                // door window
     }
   };
   return { map: canvasTex(c => draw(c, false), W, H), glow: canvasTex(c => draw(c, true), W, H) };
 }
-/* an electric locomotive section: a flat side, a cab end with a sloped windscreen at +x, the other end square
-   (the inner end of a two-section freight locomotive); extruded across the width with rounded edges */
-function locoGeo(L, w, h) {
+function hstTipTex() {            // the front of the snout: white with the gold emblem and two headlamp clusters
+  return canvasTex((c, W, H) => {
+    c.fillStyle = "#f2f4f5"; c.fillRect(0, 0, W, H); c.fillStyle = "#44494f"; c.fillRect(0, H * 0.86, W, H * 0.14);
+    c.fillStyle = "#c9a23c"; c.beginPath(); c.arc(W / 2, H * 0.32, W * 0.09, 0, 7); c.fill();
+    for (const x of [0.2, 0.8]) { c.fillStyle = "#1b2128"; c.beginPath(); c.roundRect(W * x - W * 0.1, H * 0.5, W * 0.2, H * 0.14, 10); c.fill(); c.fillStyle = "#f4f0da"; c.beginPath(); c.arc(W * x, H * 0.57, W * 0.035, 0, 7); c.fill(); }
+  }, 256, 256);
+}
+/* electric locomotives, drawn from the side profile and extruded across the width with rounded edges.
+   "y" is the passenger O'Z-Y (Zhuzhou/Siemens, one section, a cab at both ends; 22.73 m long, 3.10 m wide): the front
+   is raked, bulges forward at the lamp cluster and leans back more steeply over the two windscreens.
+   "f" is one section of a VL80S freight locomotive (16.42 m): an upright cab front with slightly inclined windscreens
+   at +x, the inner end square. */
+function locoGeo(L, w, h, type) {
   const s = new THREE.Shape(), a = L / 2;
-  s.moveTo(-a, 0); s.lineTo(a - 0.45, 0); s.lineTo(a, 0.4); s.lineTo(a, 1.35); s.lineTo(a - 0.35, 1.6); s.lineTo(a - 1.25, 3.05); s.lineTo(a - 1.6, h - 0.15); s.quadraticCurveTo(a - 1.75, h, a - 2.1, h);
-  s.lineTo(-a + 0.3, h); s.lineTo(-a, h - 0.3); s.closePath();
-  const ww = w - 0.2, uv = {
+  const front = type === "y" ? [[0.32, 0], [0.07, 0.42], [0, 1.0], [0.03, 1.32], [0.36, 1.72], [1.02, 2.76], [1.3, h - 0.18]] : [[0.3, 0], [0, 0.35], [0, 1.5], [0.12, 1.72], [0.42, 2.76], [0.5, h - 0.14]];
+  const top = type === "y" ? 1.65 : 0.8;
+  s.moveTo(-a + (type === "y" ? front[0][0] : 0), 0);
+  for (const [dx, y] of front) s.lineTo(a - dx, y);
+  s.quadraticCurveTo(a - top + 0.1, h, a - top, h);
+  if (type === "y") { s.lineTo(-a + top, h); s.quadraticCurveTo(-a + top - 0.1, h, -a + front[front.length - 1][0], front[front.length - 1][1]); for (let i = front.length - 2; i >= 0; i--) s.lineTo(-a + front[i][0], front[i][1]); }
+  else { s.lineTo(-a + 0.3, h); s.lineTo(-a, h - 0.3); s.lineTo(-a, 0); }
+  s.closePath();
+  const ww = w - 0.2, cabX = type === "y" ? 2.0 : 1.2, uv = {
     generateTopUV: (g, v, i, j, k) => [i, j, k].map(n => new THREE.Vector2((v[n * 3] + a) / L, v[n * 3 + 1] / h)),
-    generateSideWallUV: (g, v, i, j, k, l) => [i, j, k, l].map(n => new THREE.Vector2(Math.max(0, Math.min(1, v[n * 3 + 2] / ww)), v[n * 3] > a - 2.2 && v[n * 3 + 1] < h - 0.1 ? v[n * 3 + 1] / h : 0.3))
+    generateSideWallUV: (g, v, i, j, k, l) => {
+      const P = [i, j, k, l], xm = P.reduce((m, n) => m + v[n * 3], 0) / 4, ym = P.reduce((m, n) => m + v[n * 3 + 1], 0) / 4;
+      const cab = (xm > a - cabX || (type === "y" && xm < -a + cabX)) && ym < h - 0.12, rear = xm < 0;
+      return P.map(n => { const zu = Math.max(0, Math.min(1, v[n * 3 + 2] / ww)); return cab ? new THREE.Vector2(rear ? 1 - zu : zu, v[n * 3 + 1] / h) : new THREE.Vector2(zu, ym > h / 2 ? 0.985 : 0.01); });
+    }
   };
   const g = new THREE.ExtrudeGeometry(s, { depth: ww, bevelEnabled: true, bevelThickness: 0.1, bevelSize: 0.1, bevelSegments: 3, curveSegments: 8, UVGenerator: uv });
   g.translate(0, 0, -ww / 2);
-  { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const f = Math.max(0, (p.getX(i) - (a - 2.4)) / 2.4); p.setZ(i, p.getZ(i) * (1 - 0.13 * f * f)); } }     // the nose narrows towards the front
+  const p = g.attributes.position, q = g.attributes.uv, nar = x => { const d = type === "y" ? Math.abs(x) : x; return Math.max(0, (d - (a - 2.4)) / 2.4); };
+  for (let i = 0; i < p.count; i++) { const f = nar(p.getX(i)); p.setZ(i, p.getZ(i) * (1 - (type === "y" ? 0.1 : 0.06) * f * f)); }     // the cab narrows towards the front
+  const g0 = g.groups[0]; for (let i = g0.start; i < g0.start + g0.count; i++) if (p.getZ(i) < 0) q.setX(i, 1 - q.getX(i));   // both sides read left to right
   g.computeVertexNormals(); return g;
 }
-function locoLivery() {        // the side: red, a light band, cab window and door at the cab end, roof grilles; glow map for the cab window
-  const W = 1024, H = 256, draw = (c, glow) => {
-    const Y = f => H - f * H;
-    if (glow) { c.fillStyle = "#000"; c.fillRect(0, 0, W, H); c.fillStyle = "#fff"; c.fillRect(W * 0.885, Y(0.78), W * 0.07, 0.18 * H); return; }
-    c.fillStyle = "#1f4f8f"; c.fillRect(0, 0, W, H);
+const LOCO_COL = { y: { lo: "#1d4e9a", hi: "#1d4e9a", band: "#f3f5f6", red: "#c8202a" }, f: { lo: "#2f5b3b", hi: "#2f5b3b", band: "#2f5b3b", red: "#c8402a" } };
+function locoLivery(type) {    // the side: livery bands, cab windows and doors, grilles; a glow map for the cab windows
+  const W = 1024, H = 256, C = LOCO_COL[type], y = type === "y";
+  const draw = (c, glow) => {
+    const Y = f => H - f * H, cabs = y ? [[0.055, 0.1], [0.9, 0.945]] : [[0.87, 0.93]];
+    const win = (u0, u1, v0, v1) => { if (glow) { c.fillStyle = "#fff"; c.fillRect(W * u0, Y(v1), W * (u1 - u0), (v1 - v0) * H); return; }
+      c.fillStyle = "#1a1d21"; c.fillRect(W * u0 - 3, Y(v1) - 3, W * (u1 - u0) + 6, (v1 - v0) * H + 6);
+      const g = c.createLinearGradient(0, Y(v1), 0, Y(v0)); g.addColorStop(0, "#60778a"); g.addColorStop(1, "#131a21"); c.fillStyle = g; c.fillRect(W * u0, Y(v1), W * (u1 - u0), (v1 - v0) * H); };
+    if (glow) { c.fillStyle = "#000"; c.fillRect(0, 0, W, H); for (const [u0, u1] of cabs) win(u0, u1, 0.6, 0.8); return; }
+    c.fillStyle = C.lo; c.fillRect(0, 0, W, H);
     for (let i = 0; i < 2500; i++) { c.fillStyle = `rgba(${Math.random() < 0.5 ? "0,0,0" : "255,255,255"},${Math.random() * 0.03})`; c.fillRect(Math.random() * W, Math.random() * H, 4, 2); }
-    c.fillStyle = "#eef0f2"; c.fillRect(0, Y(0.42), W, 0.13 * H); c.fillStyle = "#d8a21f"; c.fillRect(0, Y(0.27), W, 0.03 * H);
-    c.fillStyle = "#26292d"; c.fillRect(0, Y(0.09), W, 0.09 * H);
-    c.fillStyle = "rgba(0,0,0,0.55)"; for (let x = W * 0.16; x < W * 0.7; x += 13) c.fillRect(x, Y(0.86), 6, 0.3 * H);
-    c.strokeStyle = "rgba(0,0,0,0.45)"; c.lineWidth = 3; for (const x of [W * 0.15, W * 0.43, W * 0.71]) { c.strokeRect(x - 4, Y(0.88), W * 0.27, 0.36 * H); }
-    c.strokeStyle = "rgba(0,0,0,0.6)"; c.strokeRect(W * 0.8, Y(0.86), W * 0.06, 0.74 * H); c.fillStyle = "#1a4580"; c.fillRect(W * 0.8 + 2, Y(0.86) + 2, W * 0.06 - 4, 0.74 * H - 4);
-    const gr = c.createLinearGradient(0, Y(0.78), 0, Y(0.6)); gr.addColorStop(0, "#5d7385"); gr.addColorStop(1, "#141b22"); c.fillStyle = gr; c.fillRect(W * 0.885, Y(0.78), W * 0.07, 0.18 * H);
-    c.fillStyle = "#e8c33a"; c.fillRect(W * 0.97, Y(0.3), W * 0.03, 0.18 * H);
+    if (y) {
+      c.fillStyle = C.band; c.fillRect(0, Y(0.72), W, 0.33 * H);                 // white band, blue above and below
+      c.fillStyle = C.red; c.fillRect(0, Y(0.39), W, 0.03 * H);                  // thin red stripe
+      c.fillStyle = C.lo; c.font = "bold 44px Arial, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("O'ZBEKISTON", W / 2, Y(0.555));
+      c.fillStyle = "rgba(0,0,0,0.35)"; for (const x0 of [0.2, 0.62]) for (let x = W * x0; x < W * (x0 + 0.18); x += 9) c.fillRect(x, Y(0.93), 4, 0.17 * H);   // roof-side grilles
+    } else {
+      c.fillStyle = C.red; c.fillRect(0, Y(0.3), W, 0.08 * H); c.fillStyle = "#e3bf34"; c.fillRect(0, Y(0.31), W, 0.012 * H); c.fillRect(0, Y(0.225), W, 0.012 * H);   // red band lined in yellow
+      c.fillStyle = "rgba(0,0,0,0.42)"; for (const x0 of [0.14, 0.4, 0.64]) for (let x = W * x0; x < W * (x0 + 0.18); x += 11) c.fillRect(x, Y(0.86), 5, 0.38 * H);  // louvres
+      c.fillStyle = "rgba(210,215,210,0.8)"; for (let k = 0; k < 6; k++) c.fillRect(W * (0.18 + k * 0.1), Y(0.42), W * 0.05, 0.05 * H);
+    }
+    c.fillStyle = "#24272b"; c.fillRect(0, Y(0.08), W, 0.08 * H);                // underframe
+    c.strokeStyle = "rgba(0,0,0,0.5)"; c.lineWidth = 3;
+    for (const [u0, u1] of cabs) { win(u0, u1, 0.6, 0.8); const du = u0 < 0.5 ? u1 + 0.02 : u0 - 0.065; c.strokeRect(W * du, Y(0.84), W * 0.045, 0.74 * H); win(du + 0.008, du + 0.037, 0.62, 0.78); }
   };
   return { map: canvasTex(c => draw(c, false), W, H), glow: canvasTex(c => draw(c, true), W, H) };
 }
-function locoFront() {          // the cab end: windscreen in two panes, headlights, a yellow warning band, the buffer beam
+function locoFront(type) {      // the cab end, by height: windscreens, lamps, livery bands, the buffer beam
   return canvasTex((c, W, H) => {
-    const Y = f => H - f * H;
-    c.fillStyle = "#1f4f8f"; c.fillRect(0, 0, W, H);
-    const g = c.createLinearGradient(0, Y(0.72), 0, Y(0.42)); g.addColorStop(0, "#6f8496"); g.addColorStop(0.5, "#1e2933"); g.addColorStop(1, "#0f151b");
-    c.fillStyle = "#1a1d21"; c.fillRect(W * 0.06, Y(0.73), W * 0.88, 0.32 * H); c.fillStyle = g; c.fillRect(W * 0.08, Y(0.715), W * 0.4, 0.29 * H); c.fillRect(W * 0.52, Y(0.715), W * 0.4, 0.29 * H);
-    c.fillStyle = "#e8c33a"; c.fillRect(0, Y(0.2), W, 0.1 * H); c.fillStyle = "#26292d"; c.fillRect(0, Y(0.1), W, 0.1 * H);
-    c.fillStyle = "#f4efd2"; for (const x of [0.17, 0.83]) { c.beginPath(); c.arc(W * x, H * (1 - 0.3), W * 0.045, 0, 7); c.fill(); }
-    c.beginPath(); c.arc(W * 0.5, H * (1 - 0.78) + 4, W * 0.035, 0, 7); c.fill();
-    c.fillStyle = "#eef0f2"; c.fillRect(0, Y(0.4), W, 0.06 * H);
+    const Y = f => H - f * H, C = LOCO_COL[type], y = type === "y", h = 3.3;
+    const screen = (x0, x1, v0, v1) => { const g = c.createLinearGradient(0, Y(v1), 0, Y(v0)); g.addColorStop(0, "#7590a4"); g.addColorStop(0.5, "#1c2731"); g.addColorStop(1, "#0d1318"); c.fillStyle = g; c.fillRect(W * x0, Y(v1), W * (x1 - x0), (v1 - v0) * H); };
+    const lamp = (x, v, r, col) => { c.fillStyle = col; c.beginPath(); c.arc(W * x, Y(v), r, 0, 7); c.fill(); };
+    c.fillStyle = C.lo; c.fillRect(0, 0, W, H);
+    if (y) {
+      c.fillStyle = C.band; c.fillRect(0, Y(1.72 / h), W, (1.72 - 1.08) / h * H);    // white round the lamps, red stripe under it
+      c.fillStyle = C.red; c.fillRect(0, Y(1.08 / h), W, 0.035 * H);
+      c.fillStyle = "#15181c"; c.fillRect(W * 0.05, Y(2.8 / h), W * 0.9, (2.8 - 1.7) / h * H);
+      screen(0.07, 0.485, 1.75 / h, 2.75 / h); screen(0.515, 0.93, 1.75 / h, 2.75 / h);
+      c.strokeStyle = "#0a0c0e"; c.lineWidth = 3; c.beginPath(); c.moveTo(W * 0.27, Y(1.78 / h)); c.lineTo(W * 0.15, Y(2.5 / h)); c.moveTo(W * 0.73, Y(1.78 / h)); c.lineTo(W * 0.85, Y(2.5 / h)); c.stroke();   // wipers
+      c.fillStyle = "#15181c"; c.fillRect(W * 0.4, Y(3.05 / h), W * 0.2, 0.05 * H); lamp(0.45, 3.0 / h, 6, "#fbf6df"); lamp(0.55, 3.0 / h, 6, "#fbf6df");   // twin top headlight
+      c.fillStyle = "#1a1d21"; c.fillRect(W * 0.1, Y(1.45 / h), W * 0.8, 0.07 * H);  // lamp cluster: white inside, red outside
+      lamp(0.33, 1.34 / h, 8, "#fbf6df"); lamp(0.67, 1.34 / h, 8, "#fbf6df"); lamp(0.16, 1.34 / h, 7, "#d2261f"); lamp(0.84, 1.34 / h, 7, "#d2261f");
+      c.fillStyle = "#f3f5f6"; c.fillRect(W * 0.35, Y(0.96 / h), W * 0.3, 0.07 * H);  // number plate
+      c.fillStyle = "#1d4e9a"; c.font = "bold 17px Arial, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("O'Z-Y0105", W / 2, Y(0.85 / h));
+    } else {
+      c.fillStyle = C.red; c.fillRect(0, Y(1.5 / h), W, 1.15 / h * H); c.fillStyle = "#e3bf34"; c.fillRect(0, Y(1.52 / h), W, 0.02 * H); c.fillRect(0, Y(0.38 / h), W, 0.02 * H);
+      c.fillStyle = "#15181c"; c.fillRect(W * 0.06, Y(2.78 / h), W * 0.88, (2.78 - 1.72) / h * H);
+      screen(0.08, 0.48, 1.78 / h, 2.72 / h); screen(0.52, 0.92, 1.78 / h, 2.72 / h);
+      lamp(0.5, 3.02 / h, 11, "#fbf6df"); lamp(0.18, 1.1 / h, 9, "#fbf6df"); lamp(0.82, 1.1 / h, 9, "#fbf6df"); lamp(0.3, 1.1 / h, 6, "#d2261f"); lamp(0.7, 1.1 / h, 6, "#d2261f");
+    }
+    c.fillStyle = "#24272b"; c.fillRect(0, Y(0.32 / h), W, 0.32 / h * H);        // buffer beam
+    c.fillStyle = C.lo; c.fillRect(0, Y(0.985) - 2, W, 0.03 * H + 4);             // roof colour, sampled by the roof
+    c.fillStyle = "#24272b"; c.fillRect(0, Y(0.02), W, 0.03 * H);
   }, 256, 256);
 }
 function gondGeo(len, w, h) {          // open wagon: a U section
@@ -1058,14 +1130,62 @@ function capTex(kind) {         // the end walls: a cab front with its windscree
     } else { c.fillStyle = "rgba(0,0,0,0.35)"; c.fillRect(W * 0.36, H * 0.1, W * 0.28, H * 0.82); }
   }, 128, 160);
 }
+/* the train models made in Blender (tools/blender/make_trains.py): geo/trains.glb holds the geometry, UVs and the
+   material names of each model, geo/trains.json its bogies, wheel size and pantographs; the liveries are tex/tr_*.
+   A small GLB reader is enough here: one mesh per model, one primitive per material. */
+const MODEL_OF = { speedEnd: "talgo_head", speed: "talgo_coach", locoP: "ozy", locoF: "vl80", pass: "pcoach", sub: "emu", box: "box", tank: "tank", gond: "gond" };
+let TRM = null;
+async function loadTrainModels() {
+  try {
+    const get = u => globalThis.LOADGEO ? globalThis.LOADGEO(u) : fetch(GEO.base + u).then(r => { if (!r.ok) throw new Error(u + " " + r.status); return u.endsWith(".json") ? r.json() : r.arrayBuffer(); });
+    const [meta, buf] = await Promise.all([get("trains.json"), get("trains.glb")]);
+    const dv = new DataView(buf), jl = dv.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl))), bin = 20 + jl + 8;
+    const acc = i => { const a = J.accessors[i], v = J.bufferViews[a.bufferView], n = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type], off = bin + (v.byteOffset || 0) + (a.byteOffset || 0);
+      const T = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array, 5121: Uint8Array }[a.componentType]; return new T(buf.slice(off, off + a.count * n * T.BYTES_PER_ELEMENT)); };
+    const out = {};
+    for (const node of J.nodes) {
+      if (node.mesh == null) continue;
+      const geos = [], names = [];
+      for (const pr of J.meshes[node.mesh].primitives) {
+        const g = new THREE.BufferGeometry(), uv = acc(pr.attributes.TEXCOORD_0);
+        for (let i = 1; i < uv.length; i += 2) uv[i] = 1 - uv[i];           // glTF keeps v flipped; undo it so the textures load the usual way
+        g.setAttribute("position", new THREE.BufferAttribute(acc(pr.attributes.POSITION), 3)); g.setAttribute("normal", new THREE.BufferAttribute(acc(pr.attributes.NORMAL), 3)); g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+        g.setIndex(new THREE.BufferAttribute(acc(pr.indices), 1)); geos.push(g); names.push(J.materials[pr.material].name);
+      }
+      const n = geos.reduce((m, g) => m + g.index.count, 0), I = new Uint32Array(n), g = new THREE.BufferGeometry();
+      const P = [], N = [], U = []; let vo = 0, io = 0;
+      geos.forEach((q, k) => { P.push(q.attributes.position.array); N.push(q.attributes.normal.array); U.push(q.attributes.uv.array); const ix = q.index.array; for (let i = 0; i < ix.length; i++) I[io + i] = ix[i] + vo; g.addGroup(io, ix.length, k); io += ix.length; vo += q.attributes.position.count; });
+      const cat = (L, sz) => { const a = new Float32Array(L.reduce((m, x) => m + x.length, 0)); let o = 0; for (const x of L) { a.set(x, o); o += x.length; } return new THREE.BufferAttribute(a, sz); };
+      g.setAttribute("position", cat(P, 3)); g.setAttribute("normal", cat(N, 3)); g.setAttribute("uv", cat(U, 2)); g.setIndex(new THREE.BufferAttribute(I, 1));
+      out[node.name] = { geo: g, mats: names, gm: names.map(nm => J.materials.find(m => m.name === nm)), meta: meta.models[node.name] };
+    }
+    TRM = { models: out, textured: new Set(meta.textured) };
+  } catch (e) { console.warn("3D train models", e); TRM = null; }
+}
+const TRMAT = {};
+function trainMat(name, gm) {
+  if (TRMAT[name]) return TRMAT[name];
+  let m;
+  if (TRM.textured.has(name)) {
+    const t = n => { const x = tex(n, n.endsWith("_c")); return x; };
+    m = new THREE.MeshStandardMaterial({ map: t(name + "_c"), roughnessMap: t(name + "_m"), metalnessMap: t(name + "_m"), roughness: 1, metalness: 1, normalMap: t(name + "_n"), normalScale: new THREE.Vector2(0.8, 0.8),
+      emissive: new THREE.Color("#ffdca0"), emissiveMap: t(name + "_e"), emissiveIntensity: 0, envMapIntensity: 1.1 });
+  } else {
+    const p = (gm && gm.pbrMetallicRoughness) || {}, c = p.baseColorFactor || [0.5, 0.5, 0.5, 1];
+    m = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(c[0], c[1], c[2], THREE.LinearSRGBColorSpace), roughness: p.roughnessFactor ?? 0.5, metalness: p.metallicFactor ?? 0 });
+  }
+  return (TRMAT[name] = m);
+}
 let wheels, bogies, pantos, gangs, headL, tailL, coilBox, coilLed, roofKit, couplers; const CODEC = new THREE.Color();
 function buildTrains() {
   for (const k in KIND) {
-    const K = KIND[k], len = { speed: 24, speedEnd: 26, pass: 24.3, sub: 25.6, locoP: 21.5, locoF: 14.6, box: 13.9, gond: 13.9, tank: 13.9 }[k];
+    const K = KIND[k], len = { speed: 13.14, speedEnd: 20.0, pass: 24.3, sub: 25.6, locoP: 22.73, locoF: 16.42, box: 13.9, gond: 13.9, tank: 13.9 }[k];
     const loco = k === "locoP" || k === "locoF", hst = k === "speed" || k === "speedEnd";
-    const geo = hst ? hstGeo(len, K.w, K.h, k === "speedEnd") : k === "gond" ? gondGeo(len, K.w, K.h) : k === "tank" ? tankGeo(len, K.w) : loco ? locoGeo(len, K.w, K.h) : bodyGeo(len, K.w, K.h, K.r);
-    const L = loco ? locoLivery() : hst ? hstLivery(k === "speedEnd", len, K.w, K.h) : livery(k), side = mat("#ffffff", { map: L.map, roughness: k === "tank" ? 0.5 : hst ? 0.3 : 0.45, metalness: hst || k === "tank" ? 0.25 : 0.1, emissive: new THREE.Color("#ffdca0"), emissiveMap: L.glow, emissiveIntensity: 0 });
-    const cap = mat("#ffffff", { map: loco ? locoFront() : capTex(hst ? "speed" : k), roughness: loco ? 0.35 : 0.5, metalness: loco ? 0.2 : 0 });
+    if (TRM && TRM.models[MODEL_OF[k]]) { const md = TRM.models[MODEL_OF[k]], ms = md.mats.map((nm, i) => trainMat(nm, md.gm[i])), m = new THREE.InstancedMesh(md.geo, ms, 220); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m);
+      trainMesh[k] = { m, len: md.meta.len, K, side: ms[0], uids: [], md: md.meta, glb: true }; bodies.push(trainMesh[k]); continue; }
+    const geo = hst ? hstGeo(len, K.w, K.h, k === "speedEnd", K.y) : k === "gond" ? gondGeo(len, K.w, K.h) : k === "tank" ? tankGeo(len, K.w) : loco ? locoGeo(len, K.w, K.h, k === "locoP" ? "y" : "f") : bodyGeo(len, K.w, K.h, K.r);
+    const L = loco ? locoLivery(k === "locoP" ? "y" : "f") : hst ? hstLivery(k === "speedEnd", len, K.w, K.h) : livery(k), side = mat("#ffffff", { map: L.map, roughness: k === "tank" ? 0.5 : hst ? 0.3 : 0.45, metalness: hst || k === "tank" ? 0.25 : 0.1, emissive: new THREE.Color("#ffdca0"), emissiveMap: L.glow, emissiveIntensity: 0 });
+    const cap = mat("#ffffff", { map: loco ? locoFront(k === "locoP" ? "y" : "f") : k === "speedEnd" ? hstTipTex() : capTex(hst ? "speed" : k), roughness: loco ? 0.35 : 0.5, metalness: loco ? 0.2 : 0 });
     const m = new THREE.InstancedMesh(geo, k === "tank" ? side : loco || hst ? [side, cap] : [cap, side], 220); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m);
     trainMesh[k] = { m, len, K, side, uids: [] }; bodies.push(trainMesh[k]);
   }
@@ -1102,35 +1222,44 @@ function placeTrains(fk) {
   for (const b of bodies) { b.m.count = 0; b.uids = []; }
   let nw = 0, nb = 0, np = 0, ng = 0, nh = 0, nt = 0, nk = 0, nq = 0, nc = 0;
   const sel = SIM.SEL, seen = new Set();
-  const put = (im, n, x, y, z, q, sx = 1) => { V3.set(x, y, z); SC.set(sx, 1, 1); M4.compose(V3, q, SC); im.setMatrixAt(n, wM(M4)); SC.set(1, 1, 1); };
+  const put = (im, n, x, y, z, q, sx = 1, sy = 1, sz = 1) => { V3.set(x, y, z); SC.set(sx, sy, sz); M4.compose(V3, q, SC); im.setMatrixAt(n, wM(M4)); SC.set(1, 1, 1); };
   for (const t of SIM.S.trains) {
     if (Math.abs(t.s - fk) > NEAR && Math.abs(SIM.tailOf(t) - fk) > NEAR) continue;
     const T = t.ty, cl = T.len / T.cars / KM, spin = (t.s * KM / 0.475) % (Math.PI * 2);
     QZ.setFromAxisAngle(ZAX, -spin * t.dir);
     /* cars one after another by their own lengths, with a 1 m coupling gap, from the head of the train backwards */
-    let acc = 0, cx0 = null;
+    let acc = 0, cx0 = null; const talgo = t.type === "speed", gap = talgo ? 0.1 : 1.0;      // Talgo coaches are articulated, almost touching
     for (let i = 0; i < T.cars; i++) {
       const k = kindOf(t, i), B = trainMesh[k], at = acc + B.len / 2, km = t.s - t.dir * at / KM;
-      if (i > 0 && nc < 900) { const xg = t.s * KM - t.dir * (acc - 0.5), [zg] = zAt(t, xg / KM); put(couplers, nc++, xg, RAIL_TOP + 0.98, zg, Q); }
-      acc += B.len + 1.0;
+      if (i > 0 && !talgo && nc < 900) { const xg = t.s * KM - t.dir * (acc - 0.5), [zg] = zAt(t, xg / KM); put(couplers, nc++, xg, RAIL_TOP + 0.98, zg, Q); }
+      acc += B.len + gap;
       if (i === 0) cx0 = km * KM;
       if (km < -0.05 || km > SIM.LEN + 0.05) continue;
       const [z, yaw] = zAt(t, km), x = km * KM, cs = Math.cos(yaw), sn = Math.sin(yaw);
       if (B.m.count >= 220) continue;
       Q.setFromAxisAngle(YAX, yaw + (t.dir < 0 ? Math.PI : 0) + (k === "locoF" && i === 1 || k === "speedEnd" && i > 0 ? Math.PI : 0));     // the second section of a freight locomotive faces back
-      put(B.m, B.m.count, x, k === "tank" || k === "gond" ? RAIL_TOP + 0.95 : BASE, z, Q); B.uids.push(t.uid); B.m.count++;
+      put(B.m, B.m.count, x, B.glb ? RAIL_TOP : k === "tank" || k === "gond" ? RAIL_TOP + 0.95 : BASE, z, Q); B.uids.push(t.uid); B.m.count++;
+      if (B.glb) {       // the Blender model carries its bogie frames, roof gear and gangways; the wheels turn, so they stay separate
+        const md = B.md, ws = md.r / 0.475, flip = (k === "locoF" && i === 1 || k === "speedEnd" && i > 0) ? -1 : 1;
+        for (const bc0 of md.bog) { const bc = bc0 * flip * t.dir; for (const a0 of md.ax) for (const g of [-G2, G2]) if (nw < 6000) {
+          const d = bc + a0 * t.dir; QW.copy(Q).multiply(QZ); put(wheels, nw++, x + d * cs + g * sn, RAIL_TOP + md.r, z - d * sn + g * cs, QW, ws, ws, 1); } }
+        for (const [px, pz] of md.panto || []) if (np < 300 && (k !== "sub" || i % 2 === 1)) { const d = px * flip * t.dir; put(pantos, np++, x + d * cs, RAIL_TOP + pz, z - d * sn, Q); }
+        if (k === "sub" && i % 2 === 1 && np < 300) put(pantos, np++, x, RAIL_TOP + md.top, z, Q);
+        if (i < T.cars - 1 && k === "sub" && ng < 600) { const gl = B.len / 2 + gap / 2, gx = x - t.dir * gl * cs; put(gangs, ng++, gx, RAIL_TOP + 2.55, z + t.dir * gl * sn, Q); }
+        continue;
+      }
       const half = B.len / 2, bo = k === "box" || k === "gond" || k === "tank" ? half - 1.9 : k === "locoF" ? half - 3.4 : k === "locoP" ? half - 4.2 : half - 3.3, ax = k === "box" || k === "gond" || k === "tank" ? 0.9 : k === "locoP" ? 1.9 : 1.3;
-      const axles = k === "locoP" ? [-ax, 0, ax] : [-ax, ax];      // the passenger locomotive runs on three-axle bogies
-      for (const bc of [-bo, bo]) {
-        if (nb < 1600) put(bogies, nb++, x + bc * cs, RAIL_TOP + 0.55, z - bc * sn, Q, k === "locoP" ? 1.6 : 1);
+      const axles = k === "locoP" ? [-ax, 0, ax] : k === "speed" ? [0] : [-ax, ax];      // the passenger locomotive runs on three-axle bogies; a Talgo coach on one axle pair at its rear
+      for (const bc of k === "speed" ? [-half + 0.55] : [-bo, bo]) {
+        if (nb < 1600 && k !== "speed") put(bogies, nb++, x + bc * cs, RAIL_TOP + 0.55, z - bc * sn, Q, k === "locoP" ? 1.6 : 1);
         for (const a of axles) for (const g of [-G2, G2]) if (nw < 6000) {
           const d = bc + a; QW.copy(Q).multiply(QZ); put(wheels, nw++, x + d * cs + g * sn, RAIL_TOP + 0.475, z - d * sn + g * cs, QW);
         }
       }
-      const panto = k === "locoP" || k === "locoF" || (k === "speed" && (i === 2 || i === T.cars - 3)) || (k === "sub" && i % 2 === 1);
-      if (panto && np < 300) put(pantos, np++, x, BASE + B.K.h, z, Q);
+      const panto = k === "locoP" || k === "locoF" || k === "speedEnd" || (k === "sub" && i % 2 === 1);
+      if (panto && np < 300) put(pantos, np++, k === "speedEnd" ? x - (i === 0 ? 1 : -1) * t.dir * 4.5 * cs : x, BASE + B.K.h + (B.K.y || 0), k === "speedEnd" ? z + (i === 0 ? 1 : -1) * t.dir * 4.5 * sn : z, Q);
       if ((k === "locoP" || k === "locoF") && nk < 200) put(roofKit, nk++, x, BASE + B.K.h, z, Q);
-      if (i < T.cars - 1 && (k === "speed" || k === "speedEnd" || k === "pass" || k === "sub") && ng < 600) { const gl = B.len / 2 + 0.5, gx = x - t.dir * gl * cs; put(gangs, ng++, gx, BASE + 1.4, z + t.dir * gl * sn, Q); }
+      if (i < T.cars - 1 && (k === "speed" || k === "speedEnd" || k === "pass" || k === "sub") && ng < 600) { const gl = B.len / 2 + gap / 2, gx = x - t.dir * gl * cs; put(gangs, ng++, gx, BASE + (talgo ? 0.5 : 1.4), z + t.dir * gl * sn, Q); }
     }
     /* the front: headlights, and the high-speed train's long nose with its windscreen; tail lights at the back */
     const [zf] = zAt(t, t.s), xf = t.s * KM;
@@ -1142,10 +1271,12 @@ function placeTrains(fk) {
       const col = c ? (t.rail === "КЖ" && Math.floor(performance.now() / 400) % 2 ? c[1] : c[0]) : "#3a3f46";
       for (const g of [-G2, G2]) { put(coilBox, nq, xq, RAIL_TOP + 0.18, zq + g, Q.identity()); put(coilLed, nq, xq, RAIL_TOP + 0.4, zq + g, Q.identity()); coilLed.setColorAt(nq++, CODEC.set(col).multiplyScalar(lit ? 1.6 : 0.18)); }
     }
-    const hs = t.type === "speed", tip = hs ? xf + t.dir * 0.06 : xf - t.dir * 0.5;
-    for (const g of hs ? [-0.36, 0.36] : [-0.85, 0.85]) if (nh < 120) put(headL, nh++, tip + t.dir * 0.05, BASE + (hs ? 0.8 : 0.85), zf + g, Q.identity());
-    const xt = t.s * KM - t.dir * (acc - 1.0) + t.dir * 0.5, [zt] = zAt(t, xt / KM);
-    for (const g of hs ? [-0.36, 0.36] : [-1.1, 1.1]) if (nt < 120) put(tailL, nt++, hs ? xt - t.dir * 0.56 : xt - t.dir * 0.05, BASE + (hs ? 0.8 : 0.9), zt + g, Q.identity());
+    /* head and tail lamps: on the Talgo snout, low on its front; on the locomotives, in the lamp cluster under the windscreens */
+    const hs = t.type === "speed", glb = !!trainMesh.locoP.glb;
+    const [lx, ly, lz] = glb ? (hs ? [0.2, 1.19, 0.55] : t.type === "pass" ? [0.02, 2.25, 0.53] : t.type === "sub" ? [0.02, 1.9, 1.0] : [0.02, 2.05, 0.99]) : [hs ? -0.2 : 0.02, hs ? 0.9 : t.type === "pass" ? 2.29 : 2.05, hs ? 0.5 : 0.55];
+    for (const g of [-lz, lz]) if (nh < 120) put(headL, nh++, xf + t.dir * lx, RAIL_TOP + ly, zf + g, Q.identity());
+    const xe = t.s * KM - t.dir * (acc - gap), xt = xe - t.dir * (hs ? lx : 0.02), [zt] = zAt(t, xt / KM), [ty, tz] = hs ? [ly, lz] : t.type === "sub" ? [1.9, 1.0] : [1.85, 1.1];
+    for (const g of [-tz, tz]) if (nt < 120) put(tailL, nt++, xt, RAIL_TOP + ty, zt + g, Q.identity());
     seen.add(t.uid);
     if (sel === "tr:" + t.uid) { if (lastShot === "cab") { const s = labels.get(t.uid); if (s) s.visible = false; } else placeTag(t, xf, zf); }
   }
@@ -1533,7 +1664,7 @@ function placeShot(now) {
   const xf = t.s * KM, d = t.dir, [z] = zAt(t, t.s), cut = k !== lastShot; lastShot = k;
   const gy = (x, zz) => { const P = W(x, 0, zz); return groundA(P.x + ORG.x, P.z + ORG.z) - frameA(x).y; };     // ground below a point, relative to the formation
   if (k === "cab") {         // the driver's seat: right-hand side of the leading cab, at eye height
-    const [bx, by] = t.type === "speed" ? [7.0, 1.9] : t.type === "sub" ? [1.7, 2.1] : [1.9, 2.4];
+    const [bx, by] = t.type === "speed" ? [6.2, 1.75] : t.type === "sub" ? [1.7, 2.1] : [1.8, 2.3];
     W(xf - d * bx, BASE + by, z + d * 0.55, CP); W(xf + d * 200, BASE + by - 1.2, z + d * 0.55, CL);
   }
   else if (k === "chase") { W(xf - d * 70, BASE + 13, z + 16, CP); W(xf + d * 25, BASE + 1.5, z, CL); }
@@ -1978,7 +2109,7 @@ async function build() {
     } catch (e) { console.warn("3D far terrain", e); }
   }
   const fa0 = frameA(focusKm() * KM); ORG.x = Math.round(fa0.x); ORG.z = Math.round(fa0.z); if (farMesh) farMesh.position.set(-ORG.x, 0, -ORG.z);
-  await step(35); layout(); buildSleepers(); buildMasts(); buildLandscape(); buildPower(); buildKmPosts(); await step(50); buildTrains(); buildStage2(); buildCrossings(); await step(60);
+  await step(35); layout(); buildSleepers(); buildMasts(); buildLandscape(); buildPower(); buildKmPosts(); await step(50); await loadTrainModels(); buildTrains(); buildStage2(); buildCrossings(); await step(60);
   SIM.ST.forEach((st, i) => {
     const lb = label(SIM.stName(st), 44, "#e6ebf5", "rgba(11,18,32,0.72)", st.big ? 2.0 : st.op ? 1.1 : 1.5);
     Object.assign(lb.userData, { st: i, x: st.k * KM, y: st.op ? 9 : st.big ? 20 : 12, z: -(outerZ(st.k, -1) + 14) }); scene.add(lb); stLabels.push(lb);

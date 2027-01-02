@@ -459,7 +459,7 @@ function freqText(t) {
 }
 /* train categories: design speed km/h, acceleration and service braking m/s², length m, headway min */
 const TYPES = {
-  speed: { vmax: 350, a: 0.6, b: 0.9, len: 250, cars: 10, dwell: 90, color: "#49d6ff", stops: () => false, hw: 150 },
+  speed: { vmax: 350, a: 0.6, b: 0.9, len: 184, cars: 13, dwell: 90, color: "#49d6ff", stops: () => false, hw: 150 },
   pass: { vmax: 160, a: 0.3, b: 0.5, len: 380, cars: 15, dwell: 120, color: "#dfe7f5", stops: st => !!st.big, hw: 110 },
   sub: { vmax: 120, a: 0.55, b: 0.7, len: 160, cars: 6, dwell: 40, color: "#7ee787", stops: () => true, hw: 50 },
   freight: { vmax: 90, a: 0.12, b: 0.3, len: 850, cars: 57, dwell: 0, color: "#c79a6b", stops: () => false, hw: 40 }
