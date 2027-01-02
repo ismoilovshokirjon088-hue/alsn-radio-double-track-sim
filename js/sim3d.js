@@ -1671,12 +1671,20 @@ function buildCamBar() {
   camBar = document.createElement("div"); camBar.className = "cam3d"; camBar.setAttribute("role", "group");
   for (const d of [-1, 1]) { const b = document.createElement("button"); b.type = "button"; b.dataset.step = d; b.textContent = d < 0 ? "◀" : "▶"; camBar.appendChild(b); }
   for (const k of SHOTS) { const b = document.createElement("button"); b.type = "button"; b.dataset.shot = k; camBar.appendChild(b); }
-  camBar.addEventListener("click", e => { const b = e.target.closest("[data-shot],[data-step]"); if (!b) return; if (b.dataset.step) stepTrain(+b.dataset.step); else setShot(b.dataset.shot); });
+  { const b = document.createElement("button"); b.type = "button"; b.dataset.fs = "1"; b.textContent = "⛶"; camBar.appendChild(b); }
+  camBar.addEventListener("click", e => { const b = e.target.closest("[data-shot],[data-step],[data-fs]"); if (!b) return; if (b.dataset.fs) toggleFull(); else if (b.dataset.step) stepTrain(+b.dataset.step); else setShot(b.dataset.shot); });
   host.appendChild(camBar); labelCamBar();
+}
+/* full screen: the 3D view (with its buttons and panels) fills the screen; F toggles it, Esc leaves */
+function toggleFull() {
+  const d = document, on = d.fullscreenElement || d.webkitFullscreenElement;
+  if (on) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+  else { const r = host.requestFullscreen || host.webkitRequestFullscreen; if (r) r.call(host).catch?.(() => {}); }
 }
 function labelCamBar() {
   camBar.setAttribute("aria-label", t_("v3.cam"));
   for (const b of camBar.children) {
+    if (b.dataset.fs) { const full = !!(document.fullscreenElement || document.webkitFullscreenElement), t = t_(full ? "v3.fsOff" : "v3.fsOn"); b.title = t; b.setAttribute("aria-label", t); b.setAttribute("aria-pressed", String(full)); continue; }
     if (b.dataset.step) { const t = t_(+b.dataset.step < 0 ? "v3.prevT" : "v3.nextT"); b.title = t; b.setAttribute("aria-label", t); continue; }
     b.textContent = t_(SHOTK[b.dataset.shot]); b.setAttribute("aria-pressed", String(b.dataset.shot === shot));
   }
@@ -2248,7 +2256,10 @@ async function build() {
     if (h.tr != null) { SIM.select("tr:" + h.tr); SIM.setFollow(h.tr); } else SIM.select(h.obj);
   });
   renderer.domElement.addEventListener("dblclick", e => { const h = hit(e); if (!h) return; if (h.tr != null) SIM.openCab(h.tr); else if (h.obj.startsWith("cam:")) cctv(+h.obj.slice(4)); else SIM.openObj(h.obj); });
+  document.addEventListener("fullscreenchange", () => { labelCamBar(); resize(); });
+  document.addEventListener("webkitfullscreenchange", () => { labelCamBar(); resize(); });
   renderer.domElement.addEventListener("keydown", e => {
+    if ((e.key === "f" || e.key === "F") && shot !== "walk") { e.preventDefault(); toggleFull(); return; }
     if (e.key === "[" || e.key === "]" || e.key === "PageUp" || e.key === "PageDown") { e.preventDefault(); stepTrain(e.key === "]" || e.key === "PageDown" ? 1 : -1); return; }
     const step = { ArrowLeft: -0.2, ArrowRight: 0.2 }[e.key]; if (!step) return;
     e.preventDefault(); SIM.setFollow(null); SIM.V.k0 = Math.max(-SIM.V.w / 2, Math.min(SIM.LEN - SIM.V.w / 2, SIM.V.k0 + step)); SIM.viewChanged();
