@@ -1741,7 +1741,7 @@ function placeShot(now) {
    from the feed end of the section (its far end for the direction of traffic) towards the train, in the colour of the
    code the 2D model feeds: З green, three pulses in a cycle; Ж yellow, two; КЖ red-yellow, one long (the numeric code's
    pulse pattern; the cycle is the KPTSh-5 1.6 s, slowed here so the eye can follow it). A dim line marks the section. */
-const CODE_N = 2400, PULSE = { "З": 3, "Ж": 2, "КЖ": 1 }, CYC = 1.6, VIS = 45;
+const CODE_N = 9000, PULSE = { "З": 3, "Ж": 2, "КЖ": 1 }, CYC = 1.6, VIS = 45;
 let codeStrip;
 function buildCodes() {
   const g = new THREE.BoxGeometry(1, 0.03, 0.09); g.translate(0.5, 0, 0);
@@ -1749,24 +1749,34 @@ function buildCodes() {
   codeStrip.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CODE_N * 3), 3); codeStrip.frustumCulled = false; codeStrip.count = 0; codeStrip.renderOrder = 2; scene.add(codeStrip);
 }
 function placeCodes(fk, now) {
-  let n = 0; const C = CODEC, BJ = SIM.BJ, t = now / 1000, slow = 2.5;
+  let n = 0; const C = CODEC, BJ = SIM.BJ, t = now / 1000, slow = 2.5, STEP = 3;
   if (!WEA.codes) { codeStrip.count = 0; return; }
-  const seg = (x0, x1, tr, col, k) => {        // one dash on both rail heads
-    for (const g of [-G2, G2]) { if (n >= CODE_N) return; V3.set(x0, RAIL_TOP + 0.012, TRZ[tr] + g); SC.set(Math.max(0.2, x1 - x0), 1, 1); M4.compose(V3, Q.identity(), SC); codeStrip.setMatrixAt(n, wM(M4)); codeStrip.setColorAt(n++, C.set(col).multiplyScalar(k)); }
+  const seg = (x0, x1, tr, col) => {        // one dash on both rail heads, cut into short pieces so that it follows curves and grades
+    C.set(col);
+    for (let a = x0; a < x1 - 0.05; a += STEP) { const b = Math.min(x1, a + STEP);
+      for (const g of [-G2, G2]) { if (n >= CODE_N) return; V3.set(a, RAIL_TOP + 0.012, TRZ[tr] + g); SC.set(b - a + 0.02, 1, 1); M4.compose(V3, Q.identity(), SC); codeStrip.setMatrixAt(n, wM(M4)); codeStrip.setColorAt(n++, C); } }
   };
   for (const tr of [1, 2]) {
-    const d = tr === 2 ? 1 : -1;
+    const d = tr === 2 ? 1 : -1, on = SIM.S.trains.filter(q => q.tr === tr);
     for (let b = 0; b < SIM.NB; b++) {
       const a0 = BJ[b] * KM, e0 = BJ[b + 1] * KM; if (e0 < (fk - 3) * KM || a0 > (fk + 3) * KM) continue;
       const code = SIM.railCode(tr, b), c = SIM.CODES[code], np = PULSE[code] || 0, lo = Math.max(a0, (fk - 3) * KM), hi = Math.min(e0, (fk + 3) * KM);
       if (!c || !np) continue;
-      const span = VIS * CYC * slow, pl = code === "КЖ" ? 0.55 * span : 0.16 * span, gap = 0.08 * span, feed = d > 0 ? e0 : a0;
+      const feed = d > 0 ? e0 : a0, blen = e0 - a0;
+      /* the code current runs from the feed end only as far as the first wheelset of a train in the block: the wheels shunt it, so there is none under or behind the train */
+      let uMax = blen;
+      for (const q of on) { const h = q.s * KM, tl = SIM.tailOf(q) * KM, uh = d * (feed - h), ut = d * (feed - tl), u0 = Math.min(uh, ut), u1 = Math.max(uh, ut);
+        if (u1 < 0 || u0 > blen) continue; uMax = Math.min(uMax, Math.max(0, u0)); }
+      if (uMax < 0.5) continue;
+      const span = VIS * CYC * slow, pl = code === "КЖ" ? 0.55 * span : 0.16 * span, gap = 0.08 * span;
       const off = (t * VIS) % span;       // the pattern moves away from the feed end, towards the train
-      for (let k = -1; k * span < (e0 - a0) + span; k++) for (let p = 0; p < np; p++) {
-        const u0 = k * span + off + p * (pl + gap), u1 = u0 + pl;          // distance from the feed end
+      const col = code === "КЖ" ? (Math.floor(t / 0.4) % 2 ? c[1] : c[0]) : c[0];
+      for (let k = -1; k * span < blen + span; k++) for (let p = 0; p < np; p++) {
+        const u0 = Math.max(0, k * span + off + p * (pl + gap)), u1 = Math.min(uMax, k * span + off + p * (pl + gap) + pl);          // distance from the feed end
+        if (u1 - u0 < 0.3) continue;
         let x0 = feed - d * u1, x1 = feed - d * u0; if (x0 > x1) [x0, x1] = [x1, x0];
         x0 = Math.max(x0, lo); x1 = Math.min(x1, hi); if (x1 - x0 < 0.3) continue;
-        seg(x0, x1, tr, code === "КЖ" ? (Math.floor(t / 0.4) % 2 ? c[1] : c[0]) : c[0], 1);
+        seg(x0, x1, tr, col);
       }
     }
   }
@@ -2160,15 +2170,19 @@ function walkStart() {
   camera.near = 0.05; camera.updateProjectionMatrix();
   if (!walkBox) {
     walkBox = document.createElement("div"); walkBox.className = "walk3d";
-    walkBox.innerHTML = '<div class="wk-t"></div><div class="wk-h"></div><div class="wk-b"><button type="button" data-w="f">▲</button><button type="button" data-w="l">◀</button><button type="button" data-w="r">▶</button><button type="button" data-w="b">▼</button><button type="button" class="wk-x"></button></div><div class="wk-n"></div>';
+    walkBox.innerHTML = '<div class="wk-t"></div><div class="wk-h"></div><div class="wk-b"><button type="button" data-w="f">▲</button><button type="button" data-w="l">◀</button><button type="button" data-w="r">▶</button><button type="button" data-w="b">▼</button><button type="button" class="wk-x"></button></div><div class="wk-j"><button type="button" data-j="-1"></button><button type="button" data-j="1"></button></div><div class="wk-n"></div>';
     host.appendChild(walkBox);
     walkBox.querySelector(".wk-x").addEventListener("click", () => setShot("cab"));
+    for (const b of walkBox.querySelectorAll("[data-j]")) b.addEventListener("click", () => walkJump(+b.dataset.j));
     for (const b of walkBox.querySelectorAll("[data-w]")) {
       const k = { f: "w", b: "s", l: "a", r: "d" }[b.dataset.w];
       b.addEventListener("pointerdown", e => { e.preventDefault(); walkKeys.add(k); }); for (const ev of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(ev, () => walkKeys.delete(k));
     }
     window.addEventListener("keydown", e => { if (shot !== "walk") return; const k = { w: "w", W: "w", ArrowUp: "w", s: "s", S: "s", ArrowDown: "s", a: "a", A: "a", ArrowLeft: "a", d: "d", D: "d", ArrowRight: "d", Shift: "shift" }[e.key];
-      if (e.key === "Escape") { setShot("cab"); return; } if (!k) return; e.preventDefault(); e.stopPropagation(); walkKeys.add(k); }, true);
+      if (e.key === "Escape") { setShot("cab"); return; }
+      if (e.key === "n" || e.key === "N" || e.key === "PageDown") { e.preventDefault(); walkJump(1); return; }
+      if (e.key === "p" || e.key === "P" || e.key === "PageUp") { e.preventDefault(); walkJump(-1); return; }
+      if (!k) return; e.preventDefault(); e.stopPropagation(); walkKeys.add(k); }, true);
     window.addEventListener("keyup", e => { const k = { w: "w", W: "w", ArrowUp: "w", s: "s", S: "s", ArrowDown: "s", a: "a", A: "a", ArrowLeft: "a", d: "d", D: "d", ArrowRight: "d", Shift: "shift" }[e.key]; if (k) walkKeys.delete(k); });
     let drag = null;
     renderer.domElement.addEventListener("pointerdown", e => { if (shot === "walk") drag = [e.clientX, e.clientY]; });
@@ -2178,6 +2192,15 @@ function walkStart() {
   walkBox.hidden = false; return true;
 }
 function walkEnd() { if (walkLamp) walkLamp.visible = false; walk = null; walkKeys.clear(); if (walkBox) walkBox.hidden = true; camera.near = 0.3; camera.updateProjectionMatrix(); }
+/* jump to the next car back (+1) or the one ahead (-1): you stand just inside its door, looking down the aisle the way you go */
+function walkJump(dir) {
+  const t = walk && SIM.S.trains.find(x => x.uid === walk.uid); if (!t) return;
+  const cars = walkCars(t); let ci = cars.findIndex(c => walk.d < c.b + 0.5); if (ci < 0) ci = cars.length - 1;
+  const ni = Math.max(0, Math.min(cars.length - 1, ci + dir));
+  if (ni === 0) { walk.d = t.type === "hsr" ? 6.3 : t.type === "speed" ? 6.2 : t.type === "sub" ? 1.7 : 1.8; walk.look = 0; }       // back to the driver's seat
+  else { const c = cars[ni]; walk.d = dir > 0 ? c.a + 1.6 : c.b - 1.6; walk.look = dir > 0 ? Math.PI : 0; }
+  walk.pitch = -0.08; walk.y = null;
+}
 function placeWalk(now) {
   const t = walk && SIM.S.trains.find(x => x.uid === walk.uid); if (!t) { setShot("free"); return; }
   const dt = Math.min(0.1, (now - walk.last) / 1000); walk.last = now;
@@ -2202,6 +2225,7 @@ function placeWalk(now) {
     const nCar = cars.filter((q, i) => i <= ci && q.k !== "locoP" && q.k !== "speedEnd").length, nAll = cars.filter(q => q.k !== "locoP" && q.k !== "speedEnd").length;
     walkBox.querySelector(".wk-t").textContent = t.no + " · " + (c.k === "locoP" || c.k === "speedEnd" ? t_(cabZone ? "v3.wkCab" : "v3.wkLoco") : t_("v3.wkCar", { n: nCar, m: nAll }));
     walkBox.querySelector(".wk-h").textContent = t_("v3.wkHint"); walkBox.querySelector(".wk-x").textContent = "✕ " + t_("v3.wkExit");
+    { const [bp, bn] = walkBox.querySelectorAll("[data-j]"); bp.textContent = "⏮ " + t_(ci <= 1 ? "v3.wkToCab" : "v3.wkPrev"); bn.textContent = t_("v3.wkNext") + " ⏭"; bp.disabled = ci === 0; bn.disabled = ci === cars.length - 1; }
     walkBox.querySelector(".wk-n").textContent = c.k === "locoP" || c.k === "speedEnd" || ci === 1 && walk.d < cars[1].a + 1 ? t_("v3.wkNote") : "";
   }
 }
