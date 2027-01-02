@@ -51,12 +51,13 @@ const texR = (name, rx, ry, srgb = true) => { const t = tex(name, srgb).clone();
    z south, formation height (Copernicus GLO-30, smoothed). Everything along the line is built in "line coordinates"
    (x = metres along the line, z = metres to the right of the line's direction, y = metres above the formation) and
    bent onto the real curve here. A floating origin ORG near the focus keeps the numbers small for the GPU. */
-const GEO = { ok: false, n: 0, step: 10, P: null, C: null, S: null, scale: 1, meta: null, base: "" };
+const GEO = { ok: false, n: 0, step: 10, P: null, C: null, S: null, scale: 1, meta: null, base: "", rp: "" };
 const ORG = { x: 0, z: 0 };
 async function loadGeo() {
   try {
     GEO.base = new URL("../geo/", import.meta.url).href;
-    const get = u => globalThis.LOADGEO ? globalThis.LOADGEO(u) : fetch(GEO.base + u).then(r => { if (!r.ok) throw new Error(u + " " + r.status); return u.endsWith(".json") ? r.json() : r.arrayBuffer(); });
+    GEO.rp = globalThis.SEC && /^[a-z0-9-]+$/.test(globalThis.SEC.key || "") ? "r/" + globalThis.SEC.key + "/" : "";   // a section of the network: its own alignment and tiles
+    const get = u => (u = GEO.rp + u, globalThis.LOADGEO) ? globalThis.LOADGEO(u) : fetch(GEO.base + u).then(r => { if (!r.ok) throw new Error(u + " " + r.status); return u.endsWith(".json") ? r.json() : r.arrayBuffer(); });
     const [meta, buf] = await Promise.all([get("meta.json"), get("route.bin")]);
     const a = new Float32Array(buf), n = a.length / 3, C = new Float32Array(n), S = new Float32Array(n);
     for (let i = 0; i < n; i++) {
@@ -700,7 +701,7 @@ function buildTile(t) {
 async function loadTile(k) {
   const t = TILES.get(k); if (t.loading || t.h) return; t.loading = true;
   try {
-    const d = globalThis.LOADGEO ? await globalThis.LOADGEO("t/" + k + ".json") : await (await fetch(GEO.base + "t/" + k + ".json")).json();
+    const d = globalThis.LOADGEO ? await globalThis.LOADGEO(GEO.rp + "t/" + k + ".json") : await (await fetch(GEO.base + GEO.rp + "t/" + k + ".json")).json();
     const b = atob(d.h), a = new Int16Array(TN * TN); for (let i = 0; i < a.length; i++) a[i] = (b.charCodeAt(i * 2) | (b.charCodeAt(i * 2 + 1) << 8)) << 16 >> 16;
     Object.assign(t, { x: d.x, z: d.z, f: d.f, h: a });
   } catch (e) { console.warn("3D tile", k, e); t.failed = true; }
@@ -2490,7 +2491,7 @@ async function build() {
   if (GEO.ok) {
     GEO.tiles = new Set(GEO.meta.tiles.map(([a, b]) => tileKey(a, b)));
     try {
-      const fb = globalThis.LOADGEO ? await globalThis.LOADGEO("far.bin") : await (await fetch(GEO.base + "far.bin")).arrayBuffer();
+      const fb = globalThis.LOADGEO ? await globalThis.LOADGEO(GEO.rp + "far.bin") : await (await fetch(GEO.base + GEO.rp + "far.bin")).arrayBuffer();
       FAR = Object.assign({}, GEO.meta.far, { h: new Int16Array(fb) }); buildFar();
     } catch (e) { console.warn("3D far terrain", e); }
   }

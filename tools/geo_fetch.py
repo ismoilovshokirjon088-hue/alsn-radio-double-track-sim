@@ -2,7 +2,8 @@
 keeping only row groups whose bbox overlaps BB. Usage: python3 -I ov.py <theme> <type> <out.parquet>"""
 import sys, re, io, json, requests, pyarrow.parquet as pq, pyarrow as pa, concurrent.futures as cf
 REL = "release/2026-12-16.0"; B = "https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/"
-BB = (67.70, 40.02, 69.40, 41.40)   # lon/lat: Tashkent – Jizzakh corridor
+import os
+BB = tuple(map(float, os.environ["GEO_BB"].split(","))) if os.environ.get("GEO_BB") else (67.70, 40.02, 69.40, 41.40)   # lon/lat; default: Tashkent – Jizzakh corridor
 S = requests.Session()
 class HF(io.RawIOBase):
     def __init__(s, url, size): s.url, s.size, s.pos, s.cache = url, size, 0, {}

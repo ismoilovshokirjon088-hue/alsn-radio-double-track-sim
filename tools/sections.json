@@ -1,0 +1,8 @@
+{
+  "jizzax-samarqand": {
+    "ru": "Джизак — Самарканд", "uz": "Jizzax — Samarqand", "en": "Jizzakh — Samarkand",
+    "via": [[40.09779, 67.84202], [39.686, 66.929]],
+    "types": ["speed", "hsr", "pass", "freight"],
+    "note": "Tashkent–Samarkand main line, double track, electrified 25 kV AC"
+  }
+}
