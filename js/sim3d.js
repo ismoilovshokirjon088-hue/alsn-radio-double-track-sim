@@ -1754,8 +1754,8 @@ function placeShot(now) {
     const [bx, by] = t.type === "hsr" ? [6.3, 1.9] : t.type === "speed" ? [6.2, 1.75] : t.type === "sub" ? [1.7, 2.1] : [1.8, 2.3];
     W(xf - d * bx, BASE + by, z + d * 0.55, CP); W(xf + d * 200, BASE + by - 1.2, z + d * 0.55, CL);
   }
-  else if (k === "chase") { W(xf - d * 70, BASE + 13, z + 16, CP); W(xf + d * 25, BASE + 1.5, z, CL); }
-  else if (k === "air") { W(xf - d * 260, BASE + 140, z + 190, CP); W(xf + d * 60, 0, z, CL); }
+  else if (k === "chase") { W(xf - d * 70, Math.max(BASE + 13, gy(xf - d * 70, z + 16) + 8), z + 16, CP); W(xf + d * 25, BASE + 1.5, z, CL); }      // kept above the ground in the mountains
+  else if (k === "air") { W(xf - d * 260, Math.max(BASE + 140, gy(xf - d * 260, z + 190) + 60), z + 190, CP); W(xf + d * 60, 0, z, CL); }
   else if (k === "low") { W(xf + d * 36, 0.55, z + d * 3.6, CP); W(xf, BASE + 1.4, z, CL); }
   else if (k === "side") {
     if (!sidePt || (sidePt.x - xf) * d < -140) { const x = xf + d * (220 + rnd(xf) * 120), zz = (rnd(xf * 3) < 0.5 ? -1 : 1) * (22 + rnd(xf * 7) * 14); sidePt = { x, z: zz, y: Math.max(gy(x, zz), -6) + 1.7 }; }
