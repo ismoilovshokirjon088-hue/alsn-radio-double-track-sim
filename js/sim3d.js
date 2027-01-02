@@ -1782,6 +1782,117 @@ function placeCodes(fk, now) {
   }
   SC.set(1, 1, 1); codeStrip.count = n; codeStrip.instanceMatrix.needsUpdate = true; codeStrip.instanceColor.needsUpdate = true;
 }
+
+/* ---------- passengers: people waiting on the platforms, and getting off and on a stopped train through its doors ----------
+   Everyone moves in simulation time, so at ×1 they walk at a normal pace (1.2–1.5 m/s) and the boarding fits in the stop. */
+const PPL_N = 700, COAT = ["#1d2430", "#2c2f36", "#3b3f47", "#4a3a2e", "#5b2a2f", "#2f3d2c", "#6b6255", "#24344f", "#7a6a52", "#3a2f45", "#8a8d92", "#5a4636"],
+  TROU = ["#1b1e24", "#2a2d33", "#23283a", "#3a3430", "#2e3138"], SKIN = ["#c99a76", "#b5835f", "#d8ab86", "#a8754f", "#e0b896"];
+let ppl = null;
+function buildPeople() {
+  const mk = (g, n) => { const m = new THREE.InstancedMesh(g, mat("#ffffff", { roughness: 0.85 }), n); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); m.castShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); return m; };
+  const torso = new THREE.CylinderGeometry(0.17, 0.2, 0.68, 10); torso.translate(0, 1.2, 0); torso.scale(1, 1, 0.72);
+  const head = new THREE.SphereGeometry(0.105, 12, 10); head.translate(0, 1.66, 0);
+  const leg = new THREE.CylinderGeometry(0.075, 0.058, 0.88, 8); leg.translate(0, -0.44, 0);
+  const arm = new THREE.CylinderGeometry(0.052, 0.042, 0.62, 6); arm.translate(0, -0.31, 0);
+  ppl = { torso: mk(torso, PPL_N), head: mk(head, PPL_N), leg: mk(leg, PPL_N * 2), arm: mk(arm, PPL_N * 2), crowds: new Map() };
+}
+const PM = new THREE.Matrix4(), PM2 = new THREE.Matrix4(), PQ = new THREE.Quaternion(), PV = new THREE.Vector3(), PS = new THREE.Vector3(1, 1, 1), PAX = new THREE.Vector3(0, 0, 1), PYX = new THREE.Vector3(0, 1, 0);
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const hashS = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+/* the platform beside a track at a station: side, the z of its edge by the track, length; null where the track has no platform beside it */
+function platformBy(L, z) {
+  const s = Math.sign(z), zo = Math.max(...[2.05, ...L.sid.map(n => SIDZ[n] * s).filter(v => v > 0)]);
+  if (Math.abs(Math.abs(z) - zo) > 0.3) return null;
+  return { s, edge: s * (zo + 1.75), far: s * (zo + 1.75 + 4.6), pl: Math.min(2 * L.h, 400), k: L.k, big: L.st.big, op: L.st.op };
+}
+function doorsOf(t) {            // distance of each door from the head of the train (metres), on the passenger cars
+  const out = []; if (!["pass", "sub", "speed", "hsr"].includes(t.type)) return out;
+  const gap = t.type === "speed" ? 0.1 : t.type === "hsr" ? 0.5 : 1.0; let acc = 0;
+  for (let i = 0; i < t.ty.cars; i++) { const k = kindOf(t, i), L = trainMesh[k].len, a = acc, b = acc + L; acc += L + gap;
+    if (k === "locoP") continue;
+    if (k === "sub") out.push(a + L * 0.27, a + L * 0.73);
+    else if (k === "speed") out.push(a + 1.0);
+    else if (k === "speedEnd" || k === "hsrEnd") out.push(i === 0 ? b - 2.2 : a + 2.2);
+    else out.push(a + 1.3, b - 1.3);
+  }
+  return out;
+}
+function crowdFor(t, L, P, clock) {
+  const key = t.uid + ":" + L.i; let c = ppl.crowds.get(key); if (c) return c;
+  const R = rng(hashS(key)), dw = Math.max(t.dwell, 20), T0 = clock, list = [];
+  for (const dd of doorsOf(t)) {
+    const x = t.s * KM - t.dir * dd; if (Math.abs(x - P.k) > P.pl / 2 - 2) continue;        // this door is off the end of the platform
+    const nOff = Math.floor(R() * (P.big ? 5 : P.op ? 2 : 3)), nOn = Math.floor(R() * (P.big ? 5 : P.op ? 2 : 3));
+    for (let j = 0; j < nOff; j++) { const ex = x + (R() < 0.5 ? -1 : 1) * (10 + R() * 25), v = 1.2 + R() * 0.3;
+      list.push({ off: true, x, ex, t0: T0 + 2 + R() * dw * 0.35 + j * 1.6, v, zw: P.edge + P.s * (1.2 + R() * 2.2), c: [R(), R(), R()] }); }
+    for (let j = 0; j < nOn; j++) { const wx = x + (R() - 0.5) * 8, v = 1.2 + R() * 0.3;
+      list.push({ off: false, x, wx, wz: P.edge + P.s * (0.9 + R() * 2.6), t0: T0 + dw * (0.3 + R() * 0.45) + j * 1.4, v, c: [R(), R(), R()] }); }
+  }
+  c = { list, P, dir: t.dir, zt: 0 }; ppl.crowds.set(key, c); return c;
+}
+function placePeople(fk, now) {
+  if (!ppl) return;
+  const S = SIM.S, clock = S.clock, near = [];
+  let n = 0;
+  const put = (x, y, z, fx, fz, walk, ph, col) => {       // one person at line coordinates, facing (fx, fz); walk 0..1 sets the stride
+    if (n >= PPL_N) return;
+    const yaw = Math.atan2(-fz, fx), sw = walk * 0.42 * Math.sin(ph), bob = walk * 0.025 * Math.abs(Math.cos(ph));
+    PQ.setFromAxisAngle(PYX, yaw); PV.set(x, y + bob, z); PM.compose(PV, PQ, PS);
+    ppl.torso.setMatrixAt(n, wM(PM)); ppl.head.setMatrixAt(n, wM(PM));
+    CODEC.set(COAT[Math.floor(col[0] * COAT.length)]); ppl.torso.setColorAt(n, CODEC);
+    CODEC.set(SKIN[Math.floor(col[1] * SKIN.length)]); ppl.head.setColorAt(n, CODEC);
+    for (const [j, side] of [[0, -1], [1, 1]]) {
+      PM2.makeRotationZ(side * sw); PM2.setPosition(0, 0.88, side * 0.095); const L = PM.clone().multiply(PM2);
+      ppl.leg.setMatrixAt(2 * n + j, wM(L)); CODEC.set(TROU[Math.floor(col[2] * TROU.length)]); ppl.leg.setColorAt(2 * n + j, CODEC);
+      PM2.makeRotationZ(-side * sw * 0.8); PM2.setPosition(0, 1.5, side * 0.2); const A = PM.clone().multiply(PM2);
+      ppl.arm.setMatrixAt(2 * n + j, wM(A)); CODEC.set(COAT[Math.floor(col[0] * COAT.length)]); ppl.arm.setColorAt(2 * n + j, CODEC);
+    }
+    n++;
+  };
+  /* people waiting on the platforms of the stations near the view: a few stand about, some walk slowly up and down */
+  for (const L of LAY.st) {
+    if (Math.abs(L.k / KM - fk) > 1.6) continue;
+    for (const s of [-1, 1]) {
+      const P = platformBy(L, s * Math.max(...[2.05, ...L.sid.map(q => SIDZ[q] * s).filter(v => v > 0)])); if (!P) continue;
+      const R = rng(hashS("amb" + L.i + ":" + s)), m = P.big ? 18 : P.op ? 4 : 7, span = Math.min(P.pl, P.big ? 160 : P.op ? 14 : 50);
+      for (let j = 0; j < m; j++) {
+        const x0 = P.k + (R() - 0.5) * span, z = P.edge + P.s * (1.0 + R() * 3.2), col = [R(), R(), R()], walker = R() < 0.3;
+        if (walker) { const len = 6 + R() * 14, sp = 0.9 + R() * 0.4, u = (clock * sp / len + R()) % 2, f = u < 1 ? u : 2 - u, dirx = u < 1 ? 1 : -1;
+          put(x0 + (f - 0.5) * len, 1.1, z, dirx, 0, 1, clock * sp * 2.6 + j, col); }
+        else put(x0, 1.1, z, (R() - 0.5) * 0.6, -P.s, 0, 0, col);
+      }
+    }
+  }
+  /* trains standing at a platform: people get off through the doors, then the waiting ones get on */
+  const live = new Set();
+  for (const t of S.trains) {
+    if (t.dwell <= 0 || Math.abs(t.s - fk) > 1.5 || !doorsOf(t).length) continue;
+    const L = LAY.st.find(q => Math.abs(q.k - t.s * KM) < Math.min(2 * q.h, 400)); if (!L) continue;
+    const [zt] = zAt(t, t.s - t.dir * 30 / KM), P = platformBy(L, zt); if (!P) continue;
+    const c = crowdFor(t, L, P, clock); live.add(t.uid + ":" + L.i); c.zt = zt;
+    const zd = zt + P.s * 1.45, yd = RAIL_TOP + 1.3;
+    for (const q of c.list) {
+      const e = clock - q.t0;
+      if (q.off) {
+        if (e < 0) continue;
+        const d1 = Math.abs(P.edge + P.s * 0.6 - zd), d2 = Math.abs(q.zw - (P.edge + P.s * 0.6)), d3 = Math.abs(q.ex - q.x), dist = e * q.v;
+        if (dist > d1 + d2 + d3) continue;                         // walked off along the platform
+        if (dist < d1) { const f = dist / d1; put(q.x, yd + (1.1 - yd) * f, zd + (P.edge + P.s * 0.6 - zd) * f, 0, P.s, 1, dist * 2.6, q.c); }
+        else if (dist < d1 + d2) { const f = (dist - d1) / d2; put(q.x, 1.1, P.edge + P.s * 0.6 + (q.zw - P.edge - P.s * 0.6) * f, 0, P.s, 1, dist * 2.6, q.c); }
+        else { const f = (dist - d1 - d2) / d3; put(q.x + (q.ex - q.x) * f, 1.1, q.zw, Math.sign(q.ex - q.x), 0, 1, dist * 2.6, q.c); }
+      } else {
+        if (e < 0) { put(q.wx, 1.1, q.wz, q.x - q.wx, zd - q.wz, 0, 0, q.c); continue; }      // waiting near the door, facing it
+        const d1 = Math.hypot(q.x - q.wx, (P.edge + P.s * 0.5) - q.wz), d2 = Math.abs(P.edge + P.s * 0.5 - zd), dist = e * q.v;
+        if (dist > d1 + d2) continue;                             // inside
+        if (dist < d1) { const f = dist / d1; put(q.wx + (q.x - q.wx) * f, 1.1, q.wz + (P.edge + P.s * 0.5 - q.wz) * f, q.x - q.wx, (P.edge + P.s * 0.5) - q.wz, 1, dist * 2.6, q.c); }
+        else { const f = (dist - d1) / d2; put(q.x, 1.1 + (yd - 1.1) * f, P.edge + P.s * 0.5 + (zd - P.edge - P.s * 0.5) * f, 0, -P.s, 1, dist * 2.6, q.c); }
+      }
+    }
+  }
+  for (const k of ppl.crowds.keys()) if (!live.has(k)) ppl.crowds.delete(k);
+  for (const m of [ppl.torso, ppl.head]) { m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+  for (const m of [ppl.leg, ppl.arm]) { m.count = 2 * n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+}
 /* ---------- extras: faults shown where they are, weather, night lighting, sound ---------- */
 const WEA = { kind: "clear", snow: { value: 0 }, wet: 0, codes: true };
 /* picture quality: low / medium / high, or auto (starts by the screen, steps down by itself when frames get slow) */
@@ -2012,7 +2123,7 @@ function loop(now) {
   /* the camera never goes under the ground */
   const gy = groundA(camera.position.x + ORG.x, camera.position.z + ORG.z) + (shot === "low" ? 0.35 : shot === "free" ? 1.6 : 0.8); if (camera.position.y < gy) camera.position.y = gy;
   const fx = fk * KM;
-  placeTrains(fk); placeStage2(fk, now); placeCrossings(fk, now); sweepTags(); placeMasts(fx); placeTrees(fw); placeRoadCars(fw, now); placePower(fw); placeSleepers(fx); placeKmLabels(fx); placeFaults(fk, now); placeCodes(fk, now); placeDesk(now); weather(now); light(fx); placeLights(fk, now); sound(fk);
+  placeTrains(fk); placeStage2(fk, now); placeCrossings(fk, now); sweepTags(); placeMasts(fx); placeTrees(fw); placeRoadCars(fw, now); placePower(fw); placeSleepers(fx); placeKmLabels(fx); placeFaults(fk, now); placeCodes(fk, now); placePeople(fk, now); placeDesk(now); weather(now); light(fx); placeLights(fk, now); sound(fk);
   skyMesh.position.copy(camera.position);
   for (const s of stLabels) { s.visible = Math.abs(s.userData.x - fx) < 6000; if (s.visible) W(s.userData.x, s.userData.y, s.userData.z, s.position); }
   hud.textContent = t_("v3.where", { km: fk.toFixed(2) });
@@ -2288,7 +2399,7 @@ async function build() {
     const step = { ArrowLeft: -0.2, ArrowRight: 0.2 }[e.key]; if (!step) return;
     e.preventDefault(); SIM.setFollow(null); SIM.V.k0 = Math.max(-SIM.V.w / 2, Math.min(SIM.LEN - SIM.V.w / 2, SIM.V.k0 + step)); SIM.viewChanged();
   });
-  buildCamBar(); buildExtras(); buildCodes(); buildDesk(); buildInteriors();
+  buildCamBar(); buildExtras(); buildCodes(); buildPeople(); buildDesk(); buildInteriors();
   /* after-effects where the browser has WebGL 2: a 4x multisampled frame, a soft glow (bloom) on lamps, lit windows and the
      sun's glints, then tone mapping; switched off by itself if the frame rate drops */
   if (renderer.capabilities.isWebGL2 && !globalThis.LOADGEO) try {
@@ -2321,4 +2432,4 @@ export async function show(v) {
 export const ready = () => built;
 export { cctv };
 export function focus(uid) { SIM.select("tr:" + uid); SIM.setFollow(uid); setShot("chase"); }
-export const debug = { walkTo(d, look = 0, pitch = -0.08) { if (walk) Object.assign(walk, { d, look, pitch }); }, setQ: k => { qSet = k; QL = k === "auto" ? qAuto() : QK.indexOf(k) - 1; applyQ(); labelEnvBar(); }, q: () => ({ set: qSet, QL, slow: Math.round(qSlow) }), setShot: k => setShot(k), setWeather: k => { WEA.kind = k; labelEnvBar(); }, get camera() { return camera; }, get controls() { return controls; }, W, focusKm, get chunks() { return CHUNKS; }, get tiles() { return TILES; } };
+export const debug = { pplPos: k => { const m = new THREE.Matrix4(), v = new THREE.Vector3(), o = []; for (let i = 0; i < Math.min(k, ppl.torso.count); i++) { ppl.torso.getMatrixAt(i, m); v.setFromMatrixPosition(m); o.push(v.toArray().map(a => +a.toFixed(1))); } return o; }, pplN: () => ppl ? ppl.torso.count : -1, pplAt: () => { if (!ppl) return null; for (const c of ppl.crowds.values()) if (c.list.length) return { x: c.list[c.list.length >> 1].x, z: c.P.edge, s: c.P.s, n: c.list.length }; return null; }, walkTo(d, look = 0, pitch = -0.08) { if (walk) Object.assign(walk, { d, look, pitch }); }, setQ: k => { qSet = k; QL = k === "auto" ? qAuto() : QK.indexOf(k) - 1; applyQ(); labelEnvBar(); }, q: () => ({ set: qSet, QL, slow: Math.round(qSlow) }), setShot: k => setShot(k), setWeather: k => { WEA.kind = k; labelEnvBar(); }, get camera() { return camera; }, get controls() { return controls; }, W, focusKm, get chunks() { return CHUNKS; }, get tiles() { return TILES; } };
