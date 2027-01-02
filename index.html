@@ -723,6 +723,7 @@ function spawn(type, tr) {
   const n = S.numc[tr]++, no = "UZT " + String((2 * n + (tr === 2 ? 0 : 1)) % 1000).padStart(3, "0");
   const t = { uid: ++UID, no, type, ty, tr, dir: d, s: head, v: 0, served: new Set([from]), from, to,
     dwell: type === "pass" || type === "sub" ? 30 : 0, bs: null, rail: "З", radio: null, eff: "З", mis: false, blk: null, allow: 0, tgt: null, done: false, lastStop: from, hold: false, radioFail: false, alsnFail: false, sid: null, sidSt: null, vlim: 0 };
+  if (GATES.length) { const g = GATES.find(q => (d > 0 ? q.a : q.b) === from); if (g && !grant(t, g)) { UID--; S.numc[tr]--; return false; } }   // a single line: it starts only onto a stretch set for it
   S.trains.push(t);
   log("log.dep", { t: t.no, k: type, s: ST[from] });
   return true;
@@ -759,8 +760,9 @@ function moveTrain(t, dt) {
   t.mis = mis; t.blk = hb;
   const ns = nextStop(t);
   // siding: a stopping train takes a free siding when it comes to a station with one
+  if (t.rsv && t.rsv.length && !t.sid) { const [F, n] = t.rsv[0]; if (Math.abs(t.s - ST[F].k) < stEdge(ST[F]) + 1.2 && (ST[F].k - t.s) * t.dir > -yardHalf(ST[F])) { t.sid = n; t.sidSt = F; t.rsv.shift(); } }   // the siding kept for it on a single line
   if (ns && !t.sid && Math.abs(t.s - ST[ns.i].k) < stEdge(ST[ns.i]) + 1.2 && ns.d < 2.5) { const n = pickSiding(t, ns.i); if (n) { t.sid = n; t.sidSt = ns.i; S.sid[ns.i + ":" + n] = t; } }
-  if (t.sid && t.dwell <= 0 && !inYardAll(t) && t.sidSt !== (ns && ns.i)) { delete S.sid[t.sidSt + ":" + t.sid]; t.sid = null; t.sidSt = null; }
+  if (t.sid && t.dwell <= 0 && !inYardAll(t) && t.sidSt !== (ns && ns.i) && (t.meetAt !== t.sidSt) && (!singleSt.has(t.sidSt) || (tailOf(t) - ST[t.sidSt].k) * t.dir > yardHalf(ST[t.sidSt]))) { if (S.sid[t.sidSt + ":" + t.sid] === t) delete S.sid[t.sidSt + ":" + t.sid]; t.sid = null; t.sidSt = null; }
   if (t.sid && t.dwell <= 0 && inYardAll(t) && S.closed.has("s" + t.tr + ":" + t.sidSt + "-" + t.sid)) { t.v = 0; t.allow = 0; t.tgt = [0, 0]; return; }
   if (t.dwell > 0) { t.v = 0; t.allow = 0; t.tgt = null; if (!t.hold) t.dwell -= dt; if (t.dwell <= 0 && t.lastStop === t.to) t.done = true; return; }
   if (t.meetAt != null && t.lastStop === t.meetAt && t.served.has(t.meetAt)) { t.v = 0; t.allow = 0; t.tgt = [0, 0]; t.wait = (t.wait || 0) + dt; return; }   // waiting for the meet
@@ -805,10 +807,9 @@ function step(dt) {
     occ();
     for (const t of S.trains) moveTrain(t, h);
     S.trains = S.trains.filter(t => {
-      if (t.done) { if (t.sid) delete S.sid[t.sidSt + ":" + t.sid]; return false; }
+      if (t.done) { for (const k in S.sid) if (S.sid[k] === t) delete S.sid[k]; return false; }
       const a = Math.min(t.s, tailOf(t)), b = Math.max(t.s, tailOf(t));
-      if (t.dir > 0 && a > LEN) { log("log.end", { t: t.no, s: ST[ST.length - 1] }); return false; }
-      if (t.dir < 0 && b < 0) { log("log.end", { t: t.no, s: ST[0] }); return false; }
+      if ((t.dir > 0 && a > LEN) || (t.dir < 0 && b < 0)) { log("log.end", { t: t.no, s: ST[t.dir > 0 ? ST.length - 1 : 0] }); for (const k in S.sid) if (S.sid[k] === t) delete S.sid[k]; return false; }
       return true;
     });
     occ();
@@ -821,6 +822,29 @@ function step(dt) {
   let on = 0; for (const s of T.sen) if (senRoute(s)) on++;
   S.msgs += on * dt * S.k / 60; S.senOn = on;
 }
+const free = (g, d) => (g.occ === 0 || g.occ === d) && (!g.res || g.res.dir === d);
+/* what a train of direction d must take to enter g: g itself and, at the station at its far end when that station has
+   one main track, either a siding kept for it there (it may have to wait there for the meet) or, when no siding is
+   free, the next stretch too, set through the station, and so on. null: the train may not enter now. So a train that
+   waits at a station with one main track always stands in a siding, and the main track stays free for the train it
+   meets: two trains never face each other. */
+const gateBeyond = (F, d) => GATES.find(q => (d > 0 ? q.a : q.b) === F);
+const freeSiding = F => ["3", "4", "5", "6"].slice(0, ST[F].y).find(n => !S.sid[F + ":" + n]);
+function plan(g, d, depth = 0) {
+  const F = d > 0 ? g.b : g.a;
+  if (!singleSt.has(F) || F === 0 || F === ST.length - 1) return { gates: [g], sid: null };
+  const n = freeSiding(F); if (n) return { gates: [g], sid: [F, n] };
+  const gb = gateBeyond(F, d); if (!gb || depth > 6 || !free(gb, d)) return null;
+  const sub = plan(gb, d, depth + 1); return sub ? { gates: [g, ...sub.gates], sid: sub.sid } : null;
+}
+const reserve = (g, d, u) => { if (!g.res) g.res = { dir: d, uids: new Set() }; g.res.uids.add(u); };
+function grant(t, g) {          // set the stretches of the plan for train t and keep its siding; false if it may not go
+  if (!free(g, t.dir)) return false;
+  const p = plan(g, t.dir); if (!p) return false;
+  for (const q of p.gates) reserve(q, t.dir, t.uid);
+  if (p.sid) { S.sid[p.sid[0] + ":" + p.sid[1]] = t; (t.rsv = t.rsv || []).push(p.sid); }
+  return true;
+}
 function gateStep() {
   if (!GATES.length) return;
   const span = t => { const lo = Math.max(0, Math.min(t.s, tailOf(t))), hi = Math.min(LEN - 1e-6, Math.max(t.s, tailOf(t))); return [blockAt(lo), blockAt(hi)]; };
@@ -830,25 +854,7 @@ function gateStep() {
     for (const u of [...g.res.uids]) { const t = S.trains.find(x => x.uid === u); if (!t) { g.res.uids.delete(u); continue; } const [bl, bh] = span(t); if (t.dir > 0 ? bl > g.b1 : bh < g.b0) g.res.uids.delete(u); }
     if (!g.res.uids.size) g.res = null;
   }
-  const free = (g, d) => (g.occ === 0 || g.occ === d) && (!g.res || g.res.dir === d);
-  /* the stretches a train of direction d must have set to enter g: none if the station at the far end can take it (it
-     has two main tracks, or a siding free for the train to wait in); otherwise the next stretch too, set through the
-     station, and so on. null: the train may not enter now. The main track of a station with one main track stays free
-     for the train it meets. */
-  const gateBeyond = (F, d) => GATES.find(q => (d > 0 ? q.a : q.b) === F);
-  const chain = (g, d, depth = 0) => {
-    const F = d > 0 ? g.b : g.a; if (!singleSt.has(F) || F === 0 || F === ST.length - 1) return [];
-    if (S.trains.some(x => x.meetAt === F && !onSiding(x) && stAt(x.s) === F)) return null;
-    const gb = gateBeyond(F, d); if (!gb) return [];
-    const thru = gb.res && gb.res.dir === d ? gb.res.uids : new Set();
-    const used = ["3", "4", "5", "6"].slice(0, ST[F].y).filter(n => S.sid[F + ":" + n]).length;
-    const coming = g.res && g.res.dir === d ? [...g.res.uids].filter(u => !thru.has(u)).length : 0;
-    if (ST[F].y - used - coming > 0) return [];
-    if (depth > 6 || !free(gb, d)) return null;
-    const sub = chain(gb, d, depth + 1); return sub ? [gb, ...sub] : null;
-  };
-  for (const g of GATES) for (const d of [1, -1]) { g.ch = g.ch || {}; g.ch[d] = free(g, d) ? chain(g, d) : null; g.open[d] = !!g.ch[d]; }
-  const reserve = (g, d, u) => { if (!g.res) g.res = { dir: d, uids: new Set() }; g.res.uids.add(u); };
+  for (const g of GATES) for (const d of [1, -1]) g.open[d] = free(g, d) && !!plan(g, d);
   for (const t of S.trains) {
     const hb = blockAt(Math.max(0, Math.min(LEN - 1e-6, t.s)));
     let g = null, best = 5;
@@ -858,7 +864,7 @@ function gateStep() {
       if (dist >= 0 && dist < best) { best = dist; g = q; }
     }
     if (!g) { if (t.meetAt != null && !GATES.some(q => (t.dir > 0 ? q.a : q.b) === t.meetAt && !(q.res && q.res.uids.has(t.uid)))) t.meetAt = null; continue; }
-    if (g.open[t.dir]) { reserve(g, t.dir, t.uid); for (const q of g.ch[t.dir]) reserve(q, t.dir, t.uid); if (t.meetAt != null) { log("log.meetGo", { t: t.no, s: ST[t.meetAt] }); t.meetAt = null; } }
+    if (grant(t, g)) { if (t.meetAt != null) { log("log.meetGo", { t: t.no, s: ST[t.meetAt] }); t.meetAt = null; } }
     else if (t.meetAt == null) { t.meetAt = t.dir > 0 ? g.a : g.b; log("log.meet", { t: t.no, s: ST[t.meetAt] }); }
   }
 }

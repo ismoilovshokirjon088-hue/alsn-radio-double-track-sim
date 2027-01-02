@@ -183,7 +183,7 @@ const RS = { sim: ["tj"], afrosiyob: [...JN, "navoiy-buxoro"], karshi: [...J, "s
   andijon: ["toshkent-pop", "pop-andijon"], termiz: [...J, "samarqand-qarshi", "qarshi-termiz-1", "qarshi-termiz-2"], nukus: [...JN, "navoiy-miskin-1", "navoiy-miskin-2", "navoiy-miskin-3", "miskin-qongirot-1", "miskin-qongirot-2"],
   fargona: ["qoqon-andijon"], f_sariosiyo: ["termiz-sariosiyo"], f_kitob: ["qarshi-kitob"], f_zarafshon: ["navoiy-zarafshon"], f_olot: ["buxoro-olot"], f_bekobod: ["xovos-bekobod"], f_xojakent: ["toshkent-xojakent"],
   x_xujand: ["bekobod-qoqon"], x_farob: ["buxoro-olot", "olot-turkmanobod"], x_kerki: ["qarshi-termiz-kerki-1", "qarshi-termiz-kerki-2"], x_dashoguz: ["nukus-urganch"], x_shymkent: ["toshkent-shymkent"], x_osh: ["andijon-osh"], x_dushanbe: ["termiz-sariosiyo", "sariosiyo-dushanbe"] };
-let SECI = {}; fetch("geo/r/index.json?v=20270102i").then(r => r.ok ? r.json() : {}).then(j => { SECI = j || {}; info(); }).catch(() => {});
+let SECI = {}; (window.fetch ? fetch("geo/r/index.json?v=20270102i") : Promise.reject(new Error("no fetch"))).then(r => r.ok ? r.json() : {}).then(j => { SECI = j || {}; info(); }).catch(() => {});
 const secHref = k => k === "tj" ? "index.html" : "index.html?r=" + encodeURIComponent(k);
 const secAvail = k => k === "tj" || !!SECI[k];
 const secLinks = k => (RS[k] || []).filter(secAvail).map(q => { const x = SECI[q], nm = q === "tj" ? t_("i.tj") : x.name[I18N.lang] || x.name.ru;

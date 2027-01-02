@@ -208,7 +208,7 @@ function placeSleepers(fx) {
 }
 
 /* station buildings: plastered walls with windows drawn on a canvas */
-const LAY = { tracks: [], diags: [], st: [], bridges: [] };
+const LAY = { tracks: [], diags: [], st: [], bridges: [], tunnels: [] };
 function layout() {
   const L = SIM.LEN * KM;
   LAY.tracks.push([0, L, TRZ[1]]);
@@ -225,9 +225,11 @@ function layout() {
     LAY.st.push({ st, i, k, h, sid });
   });
   if (GEO.ok) for (const [a, b] of GEO.meta.bridges) LAY.bridges.push([a * KM / GEO.scale, b * KM / GEO.scale]);
+  if (GEO.ok) for (const [a, b] of GEO.meta.tunnels || []) LAY.tunnels.push([a * KM / GEO.scale, b * KM / GEO.scale]);
   TRACKS.push(...LAY.tracks);
 }
 const onBridge = x => LAY.bridges.some(([a, b]) => x > a - 2 && x < b + 2);
+const inTunnel = x => LAY.tunnels.some(([a, b]) => x > a + 12 && x < b - 12);      // the ground stays over the line there
 /* single-track stretches of a network section (SIM.sglRanges, km): one main track there, the one at TRZ[1]; trains of
    track II move over to it through the station throat (ramp of 150 m) */
 const SGLR = () => SIM.sglRanges || [];
@@ -356,6 +358,17 @@ function formation(grp, a, b) {
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(U, 2)); g.computeVertexNormals();
   const m = new THREE.Mesh(g, M.earth); m.receiveShadow = true; grp.add(m);
 }
+/* tunnel portals: a concrete frame with the dark bore behind it, at both ends of a tunnel OpenStreetMap shows */
+let boreM = null;
+function tunnelParts(grp, a, b) {
+  if (!boreM) boreM = new THREE.MeshBasicMaterial({ color: "#050505" });
+  for (const [x0, x1] of LAY.tunnels) for (const [x, o] of [[x0 + 12, 1], [x1 - 12, -1]]) {
+    if (x < a || x >= b) continue;
+    for (const z of [-5.6, 5.6]) grp.add(box(2.4, 9.5, 2.2, M.concrete, x, 4.75, z));
+    grp.add(box(2.4, 3.2, 13.4, M.concrete, x, 10.4, 0));
+    grp.add(box(0.3, 8.8, 9.0, boreM, x + o * 1.4, 4.4, 0));
+  }
+}
 /* bridges: a concrete deck with parapets on piers every 22 m */
 function bridgeParts(grp, a, b) {
   for (const [x0, x1] of LAY.bridges) {
@@ -378,7 +391,7 @@ function buildChunk(c) {
   }
   for (const d of LAY.diags) if (d[0] >= a && d[0] < b) diag(grp, ...d);
   for (const L of LAY.st) if (L.k >= a && L.k < b) stationParts(grp, L);
-  formation(grp, a, b); bridgeParts(grp, a, b);
+  formation(grp, a, b); bridgeParts(grp, a, b); tunnelParts(grp, a, b);
   bend(grp, a); scene.add(grp); return grp;
 }
 function chunks(fk) {
@@ -478,7 +491,7 @@ function nearRoute(x, z) {      // lateral distance (signed, + to the right) and
 /* ground under draped things: the formation and its slopes near the line, the natural ground elsewhere */
 function groundA(x, z) {
   const g = demA(x, z), r = nearRoute(x, z);
-  if (r.d > 120 || r.km < 0 || r.km > SIM.LEN || onBridge(r.km * KM)) return g;
+  if (r.d > 120 || r.km < 0 || r.km > SIM.LEN || onBridge(r.km * KM) || inTunnel(r.km * KM)) return g;
   const F = frameA(r.km * KM), hw = formHalf(r.km, r.n < 0 ? -1 : 1);
   if (r.d <= hw) return F.y;
   const toe = hw + Math.max(0.8, Math.abs(g - F.y) * 1.5);
@@ -623,7 +636,7 @@ function buildTile(t) {
   for (let j = 0; j < TN; j++) for (let i = 0; i < TN; i++) {
     const k = j * TN + i, x = ox + i * TSTEP, z = oz + j * TSTEP; let y = H[k] / 10;
     const r = nearRoute(x, z);
-    if (r.d < 150 && r.km > -0.2 && r.km < SIM.LEN + 0.2 && !onBridge(r.km * KM)) { const F = frameA(r.km * KM), hw = formHalf(Math.max(0, Math.min(SIM.LEN, r.km)), r.n < 0 ? -1 : 1); if (r.d < hw + 22) y = Math.min(y, F.y - 1.2); }
+    if (r.d < 150 && r.km > -0.2 && r.km < SIM.LEN + 0.2 && !onBridge(r.km * KM) && !inTunnel(r.km * KM)) { const F = frameA(r.km * KM), hw = formHalf(Math.max(0, Math.min(SIM.LEN, r.km)), r.n < 0 ? -1 : 1); if (r.d < hw + 22) y = Math.min(y, F.y - 1.2); }
     P[k * 3] = i * TSTEP; P[k * 3 + 1] = y; P[k * 3 + 2] = j * TSTEP; U[k * 2] = i / (TN - 1); U[k * 2 + 1] = j / (TN - 1);
     if (i < TN - 1 && j < TN - 1) I.push(k, k + TN, k + 1, k + 1, k + TN, k + TN + 1);
   }

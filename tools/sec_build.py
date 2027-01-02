@@ -28,7 +28,7 @@ S = np.arange(0, d2[-1], 10.0); X = np.interp(S, d2, x2); Z = np.interp(S, d2, z
 LINE = sg.LineString(np.c_[X, Z]); LENM = LINE.length
 print(KEY, "alignment", round(LENM / 1000, 2), "km, tmerc lon_0", LON0)
 # OSM rails near the line (metric): bridges and the number of parallel tracks
-rt = pq.read_table(NET + "/rail_uz.parquet").to_pylist()
+rt = pq.read_table(NET + "/rail_uz.parquet").to_pylist() + (pq.read_table(NET + "/rail_near.parquet").to_pylist() if os.path.exists(NET + "/rail_near.parquet") else [])     # Uzbekistan and its neighbours near the border
 lon0, lat0, lon1, lat1 = LL[:, 0].min() - .05, LL[:, 1].min() - .05, LL[:, 0].max() + .05, LL[:, 1].max() + .05
 def flags(r, k): return set(v for f in (r.get(k) or []) for v in f["values"] if f["between"] is None)
 def flag_parts(g, r, k, v):       # the parts of line g that carry flag v (a flag may cover only a share of the segment)
@@ -38,7 +38,7 @@ def flag_parts(g, r, k, v):       # the parts of line g that carry flag v (a fla
         if f["between"] is None: out.append(g)
         else: out.append(ops.substring(g, f["between"][0], f["between"][1], normalized=True))
     return out
-rails, brs = [], []
+rails, brs, tns = [], [], []
 for r in rt:
     b = r["bbox"]
     if b["xmax"] < lon0 or b["xmin"] > lon1 or b["ymax"] < lat0 or b["ymin"] > lat1: continue
@@ -46,19 +46,22 @@ for r in rt:
     if fl & {"is_abandoned", "is_disused"}: continue
     g = ops.transform(lambda x, y, z=None: FW.transform(x, y), shapely.from_wkb(r["geometry"]))
     rails.append(g)
-    brs += flag_parts(g, r, "rail_flags", "is_bridge")
+    brs += flag_parts(g, r, "rail_flags", "is_bridge"); tns += flag_parts(g, r, "rail_flags", "is_tunnel")
 RAILS = shapely.union_all(rails); shapely.prepare(RAILS)
 BRG = shapely.union_all(brs).buffer(8) if brs else sg.Polygon(); shapely.prepare(BRG)
 BR = shapely.contains_xy(BRG, X, Z) if brs else np.zeros(len(X), bool)
+TNG = shapely.union_all(tns).buffer(12) if tns else sg.Polygon(); shapely.prepare(TNG)
+TN = shapely.contains_xy(TNG, X, Z) if tns else np.zeros(len(X), bool)
+TN = ndimage.binary_closing(TN, np.ones(5)) if TN.any() else TN     # short gaps between tunnel ways are one tunnel
 hd = np.arctan2(np.gradient(Z), np.gradient(X)); NX, NZ = -np.sin(hd), np.cos(hd)     # left normal
 def ntracks(i, w):
     t = sg.LineString([(X[i] - NX[i] * w, Z[i] - NZ[i] * w), (X[i] + NX[i] * w, Z[i] + NZ[i] * w)])
     p = t.intersection(RAILS); return len(getattr(p, "geoms", [p])) if not p.is_empty else 0
-SI = list(range(50, len(X) - 50, 20)); samp = [ntracks(i, 14) for i in SI]
+SI = list(range(50, len(X) - 50, 20)); samp = [ntracks(i, 30) for i in SI]     # ±30 m: also a second track laid a little apart
 TRACKS = int(np.median(samp)) if samp else 1
 def single_share(ka, kb):     # share of transects between two chainages (km) that cross one track only
     v = [n == 1 for i, n in zip(SI, samp) if ka * 100 <= i <= kb * 100]; return float(np.mean(v)) if v else 0.0
-print("main tracks (median of", len(samp), "transects ±14 m):", TRACKS, "share single", round(np.mean(np.array(samp) == 1), 2))
+print("main tracks (median of", len(samp), "transects ±30 m):", TRACKS, "share single", round(np.mean(np.array(samp) == 1), 2))
 # ---------- stations ----------
 TR = dict(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюяўқғҳ", ["a","b","v","g","d","e","yo","zh","z","i","y","k","l","m","n","o","p","r","s","t","u","f","kh","ts","ch","sh","shch","","y","","e","yu","ya","u","k","g","kh"]))
 def lat_ru(s):
@@ -71,7 +74,7 @@ EN = {"Джизак": "Jizzakh", "Ташкент-Пассажирский": "Tas
 UZ = dict(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюяўқғҳ", ["a","b","v","g","d","e","yo","j","z","i","y","k","l","m","n","o","p","r","s","t","u","f","x","s","ch","sh","sh","","i","","e","yu","ya","oʻ","q","gʻ","h"]))
 def uzl(t): return "".join((UZ.get(c.lower(), c).capitalize() if c != c.lower() else UZ.get(c, c)) for c in t)
 sts = []
-for s in json.load(open(NET + "/stations_uz.json")):
+for s in json.load(open(NET + "/stations_uz.json")) + [dict(x, cls="railway_station") for x in (json.load(open(NET + "/stations_near.json")) if os.path.exists(NET + "/stations_near.json") else [])]:
     e, n = FW.transform(s["lon"], s["lat"]); pt = sg.Point(e, n)
     if LINE.distance(pt) > 400: continue
     k = LINE.project(pt) / 1000; ru = s["ru"] or s["name"] or ""; nm = s["name"] or s["ru"] or ""
@@ -120,6 +123,14 @@ def dem(lon, lat):
     return ndimage.map_coordinates(OPEN, [(LAT_T - np.asarray(lat)) * 3600 - 0.5, (np.asarray(lon) - LON_L) * 3600 - 0.5], order=1, mode="nearest")
 lon, lat = BW.transform(X, Z); G = dem(lon, lat)
 H = ndimage.median_filter(G, 31, mode="nearest"); H = ndimage.uniform_filter1d(H, 61, mode="nearest")
+# in a tunnel the line runs straight (in grade) between the portals, under the ground the surface model shows
+i = 0
+while i < len(TN):
+    if TN[i]:
+        j = i
+        while j < len(TN) and TN[j]: j += 1
+        a, b = max(i - 5, 0), min(j + 5, len(G) - 1); H[a:b + 1] = np.linspace(H[a], H[b], b - a + 1); i = j
+    i += 1
 i = 0
 while i < len(BR):
     if BR[i]:
@@ -143,6 +154,7 @@ while i < len(BR):
         spans.append([round(i * 0.01, 3), round(j * 0.01, 3)]); i = j
     i += 1
 grade = np.abs(np.diff(ndimage.uniform_filter1d(H, 100))) / 10 * 1000
+print("tunnels (km):", [[round(a), round(b)] for a, b in []] if not TN.any() else int(TN.sum()) / 100)
 print("formation", round(H.min()), "-", round(H.max()), "m; max grade (1 km mean)", round(grade.max(), 1), "‰; bridges", len(spans))
 # ---------- C. tiles ----------
 line = sg.LineString(R[:, :2].astype(float)); TS = 4096
@@ -170,7 +182,9 @@ def add(tx, tz, kind, cls, g, extra=None):
             if p.area >= 4: out.append([cls, [sum((qq(c, tx, tz) for c in p.exterior.coords[:-1]), [])] + [sum((qq(c, tx, tz) for c in r.coords[:-1]), []) for r in p.interiors]] + ([extra] if extra is not None else []))
         elif p.geom_type == "Point": out.append([cls, qq(p.coords[0], tx, tz)] + ([extra] if extra is not None else []))
         elif p.geom_type in ("MultiLineString", "MultiPolygon", "GeometryCollection"): add(tx, tz, kind, cls, p, extra)
+ONLY = os.environ.get("ONLY") == "sec"      # only section.js (stations, tracks, crossings): no tiles
 def place(kind, cls, g, buf, simp=0.0, extra=None, scene=False):
+    if ONLY: return
     if not scene: g = to_scene(g)
     if simp: g = g.simplify(simp)
     if not BUF[buf].intersects(g): return
@@ -204,6 +218,16 @@ for r in pq.read_table(W + "/seg.parquet").to_pylist():
         gs = gs.difference(BUF["rail"])
         if not gs.is_empty: place("rail", "b" if "is_bridge" in fl else "r", gs, "mid", 0.5, scene=True)
 xs.sort(); print("roads done; level crossings at grade:", len(xs))
+if ONLY:
+    XG = []
+    for km, c, nm in sorted(xs):
+        if c not in "mtpseur" or any(a - 0.03 <= km <= b + 0.03 for a, b in spans): continue
+        if XG and km - XG[-1][0] < 0.08: continue
+        XG.append([km, c, nm])
+    sec = json.loads(open(OUT + "/section.js").read().split("=", 1)[1].strip().rstrip(";"))
+    sec.update(tracks=TRACKS, single=SGL, st=ST, xg=XG, len=round(LENM / 1000, 2))
+    open(OUT + "/section.js", "w").write("/* generated by tools/sec_build.py: OSM data via Overture Maps (ODbL), OpenRailRouting, Copernicus GLO-30 */\nwindow.SEC = " + json.dumps(sec, ensure_ascii=False) + ";\n")
+    print("done (section only)", KEY, sec["len"], "km,", len(ST), "stations,", len(XG), "crossings, single stretches", len(SGL), "km", round(sum(b - a for a, b in SGL), 1)); sys.exit(0)
 WAT = {"river": "R", "canal": "C", "stream": "S", "ditch": "D", "drain": "D"}
 for r in pq.read_table(W + "/water.parquet").to_pylist():
     g = shapely.from_wkb(r["geometry"]); c = r["class"]
@@ -257,7 +281,15 @@ px = (np.array([tx_(v) for v in flon]) - X0) * 256 - 0.5; py = (np.array([ty_(v)
 HF = ndimage.map_coordinates(mos, [py, px], order=1, mode="nearest").reshape(GZ.shape)
 np.round(HF).astype("<i2").tofile(OUT + "/far.bin")
 R.astype("<f4").tofile(OUT + "/route.bin")
-meta = {"key": KEY, "proj": PROJ, "origin": O, "step": 10, "n": len(R), "len_km": round(LENM / 1000, 3), "bridges": spans,
+tunnels = []; i = 0
+while i < len(TN):
+    if TN[i]:
+        j = i
+        while j < len(TN) and TN[j]: j += 1
+        if j - i >= 5: tunnels.append([round(i * 0.01, 3), round(j * 0.01, 3)])
+        i = j
+    i += 1
+meta = {"key": KEY, "proj": PROJ, "origin": O, "step": 10, "n": len(R), "len_km": round(LENM / 1000, 3), "bridges": spans, "tunnels": tunnels,
         "stations": [[s["ru"], s["k"], s["k"]] for s in ST], "hmin": float(H.min()), "hmax": float(H.max()), "tile": TS,
         "tiles": sorted([list(k) for k in T]), "tz": 1, "far": {"x0": float(gx[0]), "z0": float(gz[0]), "step": FS, "nx": len(gx), "nz": len(gz)},
         "attribution": "© OpenStreetMap contributors (ODbL), via Overture Maps 2026-12-16; route: OpenRailRouting (GraphHopper) over the OSM rails; terrain: Copernicus DEM GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; far terrain: Mapzen/Tilezen terrain tiles (SRTM, GMTED2010)"}
