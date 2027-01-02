@@ -30,13 +30,13 @@ def nearest_station(lon, lat, big=True):
         d = math.hypot((s["lon"] - lon) * math.cos(math.radians(lat)), s["lat"] - lat) * 111.2
         if best is None or d < best[0]: best = (d, s)
     return best
-UZ = dict(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюяўқғҳ", ["a","b","v","g","d","e","yo","j","z","i","y","k","l","m","n","o","p","r","s","t","u","f","x","s","ch","sh","sh","","i","","e","yu","ya","oʻ","q","gʻ","h"]))
+UZ = dict(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюяўқғҳҷӣӯәөүұің", ["a","b","v","g","d","e","yo","j","z","i","y","k","l","m","n","o","p","r","s","t","u","f","x","s","ch","sh","sh","","i","","e","yu","ya","oʻ","q","gʻ","h","j","i","u","a","o","u","u","i","ng"]))
 def uzl(t): return "".join((UZ.get(c.lower(), c).capitalize() if c != c.lower() else UZ.get(c, c)) for c in t)
 def nm(s):
     ru = s.get("ru") or s.get("name") or "?"; uz = s.get("uz") or s.get("name") or ru
     if re.search("[а-яА-ЯёЁ]", uz): uz = uzl(uz)
     return ru, uz
-TR = dict(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюяўқғҳ", ["a","b","v","g","d","e","yo","zh","z","i","y","k","l","m","n","o","p","r","s","t","u","f","kh","ts","ch","sh","shch","","y","","e","yu","ya","u","k","g","kh"]))
+TR = dict(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюяўқғҳҷӣӯәөүұің", ["a","b","v","g","d","e","yo","zh","z","i","y","k","l","m","n","o","p","r","s","t","u","f","kh","ts","ch","sh","shch","","y","","e","yu","ya","u","k","g","kh","j","i","u","a","o","u","u","i","ng"]))
 def en(ru): return "".join((TR.get(c.lower(), c).capitalize() if c != c.lower() else TR.get(c, c)) for c in ru)
 out = json.load(open(HERE + "/sections.json"))
 for key, seq, types in C:

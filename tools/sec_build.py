@@ -63,7 +63,7 @@ def single_share(ka, kb):     # share of transects between two chainages (km) th
     v = [n == 1 for i, n in zip(SI, samp) if ka * 100 <= i <= kb * 100]; return float(np.mean(v)) if v else 0.0
 print("main tracks (median of", len(samp), "transects ±30 m):", TRACKS, "share single", round(np.mean(np.array(samp) == 1), 2))
 # ---------- stations ----------
-TR = dict(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюяўқғҳ", ["a","b","v","g","d","e","yo","zh","z","i","y","k","l","m","n","o","p","r","s","t","u","f","kh","ts","ch","sh","shch","","y","","e","yu","ya","u","k","g","kh"]))
+TR = dict(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюяўқғҳҷӣӯәөүұің", ["a","b","v","g","d","e","yo","zh","z","i","y","k","l","m","n","o","p","r","s","t","u","f","kh","ts","ch","sh","shch","","y","","e","yu","ya","u","k","g","kh","j","i","u","a","o","u","u","i","ng"]))
 def lat_ru(s):
     o = ""
     for c in s:
@@ -71,7 +71,7 @@ def lat_ru(s):
         o += t.capitalize() if c != lc and t else t
     return o
 EN = {"Джизак": "Jizzakh", "Ташкент-Пассажирский": "Tashkent-Passazhirsky", "Бухара-1": "Bukhara-1", "Карши": "Karshi", "Термез": "Termez", "Коканд": "Kokand", "Андижан-1": "Andijan-1", "Ургенч": "Urgench", "Хива": "Khiva", "Навои": "Navoi"}
-UZ = dict(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюяўқғҳ", ["a","b","v","g","d","e","yo","j","z","i","y","k","l","m","n","o","p","r","s","t","u","f","x","s","ch","sh","sh","","i","","e","yu","ya","oʻ","q","gʻ","h"]))
+UZ = dict(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюяўқғҳҷӣӯәөүұің", ["a","b","v","g","d","e","yo","j","z","i","y","k","l","m","n","o","p","r","s","t","u","f","x","s","ch","sh","sh","","i","","e","yu","ya","oʻ","q","gʻ","h","j","i","u","a","o","u","u","i","ng"]))
 def uzl(t): return "".join((UZ.get(c.lower(), c).capitalize() if c != c.lower() else UZ.get(c, c)) for c in t)
 sts = []
 for s in json.load(open(NET + "/stations_uz.json")) + [dict(x, cls="railway_station") for x in (json.load(open(NET + "/stations_near.json")) if os.path.exists(NET + "/stations_near.json") else [])]:
