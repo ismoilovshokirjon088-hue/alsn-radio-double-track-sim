@@ -232,7 +232,7 @@ const syncK = () => document.querySelectorAll("#kSeg [data-k]").forEach(b => b.s
 document.getElementById("names").addEventListener("click", e => { showNames = !showNames; e.currentTarget.setAttribute("aria-pressed", String(showNames)); draw(); });
 document.getElementById("fit").addEventListener("click", () => { fit(); draw(); });
 new ResizeObserver(() => { resize(); draw(); }).observe(cv);
-I18N.onChange(() => { lists(); info(); document.getElementById("note").textContent = t_("note"); document.getElementById("play").textContent = t_(play ? "n.pause" : "n.play"); document.title = t_("n.title"); });
+I18N.onChange(() => { lists(); info(); document.getElementById("nTr").textContent = t_("n.trains", { n: trains.length }); document.getElementById("note").textContent = t_("note"); document.getElementById("play").textContent = t_(play ? "n.pause" : "n.play"); document.title = t_("n.title"); });
 (async () => {
   I18N.apply(); syncK(); resize(); fit();
   { const d = new Date(); clock = d.getHours() * 3600 + d.getMinutes() * 60; }
